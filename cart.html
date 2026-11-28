@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cart &amp; Checkout - Ronaq Deals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <img src="/images/logo.png" alt="Ronaq Deals logo" onerror="this.style.display='none'">
+      <span>
+        <span class="brand-name">RONAQ DEALS</span><br>
+        <span class="brand-tag">PAKISTAN • MAILSI, PUNJAB</span>
+      </span>
+    </a>
+    <nav>
+      <a href="/#shop">Shop</a>
+      <a href="/#track">Track Order</a>
+      <a href="/#about">About</a>
+      <a href="/#contact">Contact</a>
+      <a class="cart-link" href="/cart">🛒 Cart<span class="cart-count" id="cartCount">0</span></a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <h1>Your Cart 🛒</h1>
+
+  <div id="cartSection">
+    <div class="table-wrap section" style="margin-top:0">
+      <table id="cartTable">
+        <thead>
+          <tr><th>Product</th><th>Price</th><th>Qty</th><th>Total</th><th></th></tr>
+        </thead>
+        <tbody id="cartBody"></tbody>
+      </table>
+      <div class="empty hidden" id="cartEmpty">Your cart is empty. <a href="/#shop">Continue shopping</a>.</div>
+    </div>
+
+    <div class="section" id="checkoutSection">
+      <h2>Checkout</h2>
+      <p>Fill in your delivery details. Your order is saved in the store system as soon as you place it, and the store will confirm it on WhatsApp.</p>
+      <form id="checkoutForm">
+        <label for="coName">Full name</label>
+        <input id="coName" name="name" required autocomplete="name">
+
+        <label for="coPhone">Phone number</label>
+        <input id="coPhone" name="phone" placeholder="03XXXXXXXXX" required autocomplete="tel">
+
+        <label for="coCity">City</label>
+        <input id="coCity" name="city" placeholder="e.g. Mailsi" required>
+
+        <label for="coAddress">Full delivery address</label>
+        <textarea id="coAddress" name="address" required></textarea>
+
+        <label for="coNotes">Order notes (optional) — sizes, colours, delivery instructions</label>
+        <textarea id="coNotes" name="notes" style="min-height:60px"></textarea>
+
+        <label>Payment method</label>
+        <div class="radio-row" id="payMethods">
+          <label class="radio-card"><input type="radio" name="payment_method" value="COD" checked> 💵 Cash on Delivery</label>
+          <label class="radio-card"><input type="radio" name="payment_method" value="JazzCash"> 📱 JazzCash</label>
+          <label class="radio-card"><input type="radio" name="payment_method" value="Easypaisa"> 📱 Easypaisa</label>
+        </div>
+        <div class="pay-note hidden" id="payNote"></div>
+
+        <label for="coCoupon">Coupon code (optional)</label>
+        <input id="coCoupon" name="coupon" placeholder="Enter code if you have one">
+
+        <div class="totals" id="totalsBox">
+          <div class="row"><span>Items total</span><span id="tItems">Rs 0</span></div>
+          <div class="row"><span>Discount</span><span id="tDiscount">Rs 0</span></div>
+          <div class="row"><span>Delivery charges</span><span id="tDelivery">—</span></div>
+          <div class="row grand"><span>Total</span><span id="tTotal">Rs 0</span></div>
+          <p style="font-size:13px;color:var(--muted)" id="freeDeliveryHint"></p>
+        </div>
+
+        <div style="margin-top:16px">
+          <button class="btn btn-gold" type="submit" id="placeOrderBtn">Place Order</button>
+        </div>
+        <div class="form-error hidden" id="checkoutError"></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="section hidden" id="confirmationSection">
+    <h2>✅ Order Placed!</h2>
+    <p><strong>Your order has been saved.</strong> The store can see it in the admin panel and will confirm it on WhatsApp.</p>
+    <p>Order number: <strong id="confirmNumber"></strong></p>
+    <p>Total: <strong id="confirmTotal"></strong> &nbsp;•&nbsp; Payment: <strong id="confirmPay"></strong></p>
+    <p id="confirmPayNote"></p>
+    <p>Please save your order number. You can track your order anytime from the <a href="/#track">Track Order</a> section with your order number and phone number.</p>
+    <p>To confirm faster, send your order details to the store on WhatsApp:</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn btn-ghost" type="button" id="copyOrderBtn">📋 Copy Order Details</button>
+      <a class="btn btn-wa" href="https://wa.me/923372856143" target="_blank" rel="noopener">💬 Open WhatsApp &amp; Paste</a>
+    </div>
+    <p style="font-size:13px;color:var(--muted)" id="copyOrderOk"></p>
+    <div style="margin-top:14px"><a class="btn btn-gold" href="/#shop">Continue Shopping</a></div>
+  </div>
+</div>
+
+<footer class="footer">
+  <p>© 2026 Ronaq Deals. All rights reserved. — Mailsi, District Vehari, Punjab. Delivery across Pakistan.</p>
+</footer>
+
+<a class="wa-float" href="https://wa.me/923372856143" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">💬</a>
+
+<nav class="bottomnav" aria-label="Store navigation">
+  <div class="bottomnav-inner">
+    <a href="/"><span class="ic">🏠</span>Home</a>
+    <a href="/#shop"><span class="ic">🛍️</span>Shop</a>
+    <a href="/cart"><span class="ic">🛒</span>Cart</a>
+    <a href="/#track"><span class="ic">📦</span>Track</a>
+  </div>
+</nav>
+
+<script src="/js/store.js"></script>
+<script src="/js/checkout.js"></script>
+</body>
+</html>

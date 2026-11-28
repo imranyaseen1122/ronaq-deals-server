@@ -1,0 +1,26 @@
+# Ronaq Deals - Render service (free plan).
+# Deploy from this directory. The admin login is created on first startup from
+# ADMIN_EMAIL + ADMIN_PASSWORD (see DEPLOY-README.md in the repo root).
+# Secrets (DATABASE_URL, ADMIN_EMAIL, ADMIN_PASSWORD) are set by hand in the
+# Render dashboard (Environment tab) - they are NEVER written in this file.
+# The admin email address must never appear in any file in this repo.
+services:
+  - type: web
+    name: ronaq-deals
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: STORE_WHATSAPP
+        value: +923372856143
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

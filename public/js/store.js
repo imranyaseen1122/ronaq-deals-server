@@ -1,0 +1,389 @@
+// Ronaq Deals - storefront logic (product grid, cart, tracking, contact).
+(function () {
+  'use strict';
+
+  var CART_KEY = 'sdp_cart';
+  var productsById = {};
+  var activeCategory = '';
+  var searchTerm = '';
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatRs(amount) {
+    return 'Rs ' + Number(amount || 0).toLocaleString('en-PK');
+  }
+
+  // ---- Cart (stored on the customer's own phone until checkout) ----
+  function getCart() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(CART_KEY) || '{}');
+      if (raw && typeof raw === 'object') return raw;
+    } catch (err) { /* ignore */ }
+    return {};
+  }
+
+  function saveCart(cart) {
+    localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    updateCartBadge();
+  }
+
+  function cartCount() {
+    var cart = getCart();
+    var total = 0;
+    Object.keys(cart).forEach(function (id) { total += cart[id]; });
+    return total;
+  }
+
+  function updateCartBadge() {
+    var el = document.getElementById('cartCount');
+    if (el) el.textContent = String(cartCount());
+  }
+
+  function addToCart(id, qty) {
+    var product = productsById[id];
+    if (!product) return;
+    var cart = getCart();
+    var current = cart[id] || 0;
+    var next = current + (qty || 1);
+    if (next > product.stock) {
+      alert('Only ' + product.stock + ' left in stock for this product.');
+      return;
+    }
+    cart[id] = next;
+    saveCart(cart);
+    alert('Added to cart: ' + product.name);
+  }
+
+  // Expose cart helpers for the checkout page.
+  window.SDP = {
+    getCart: getCart,
+    saveCart: saveCart,
+    updateCartBadge: updateCartBadge,
+    formatRs: formatRs,
+    escapeHtml: escapeHtml,
+    productsById: productsById,
+  };
+
+  // ---- Product grid ----
+  var grid = document.getElementById('productGrid');
+  if (grid) {
+    loadProducts();
+  }
+
+  function loadProducts() {
+    var params = new URLSearchParams();
+    if (activeCategory) params.set('category', activeCategory);
+    if (searchTerm) params.set('q', searchTerm);
+    fetch('/api/products?' + params.toString())
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data.error) throw new Error(data.error);
+        renderChips(data.categories || []);
+        renderGrid(data.products || []);
+      })
+      .catch(function (err) {
+        document.getElementById('loadingState').textContent =
+          'Could not load products: ' + err.message + ' The store setup may not be finished yet.';
+      });
+  }
+
+  function renderChips(categories) {
+    var wrap = document.getElementById('categoryChips');
+    if (!wrap || wrap.dataset.built) return;
+    wrap.dataset.built = '1';
+    var all = document.createElement('button');
+    all.className = 'chip' + (activeCategory === '' ? ' active' : '');
+    all.textContent = 'All Products';
+    all.addEventListener('click', function () { activeCategory = ''; loadProducts(); refreshChips(); });
+    wrap.appendChild(all);
+    categories.forEach(function (cat) {
+      var chip = document.createElement('button');
+      chip.className = 'chip';
+      chip.textContent = cat;
+      chip.dataset.cat = cat;
+      chip.addEventListener('click', function () { activeCategory = cat; loadProducts(); refreshChips(); });
+      wrap.appendChild(chip);
+    });
+  }
+
+  function refreshChips() {
+    var wrap = document.getElementById('categoryChips');
+    if (!wrap) return;
+    Array.prototype.forEach.call(wrap.children, function (chip) {
+      var cat = chip.dataset.cat || '';
+      chip.classList.toggle('active', cat === activeCategory);
+    });
+  }
+
+  var TAG_LABELS = { best: 'BEST SELLER', deal: 'HOT DEAL', featured: 'FEATURED', new: 'NEW', special: 'SPECIAL OFFER' };
+
+  function tagBadge(product) {
+    if (!product.tag || !TAG_LABELS[product.tag]) return '';
+    return '<div class="tag-badge">' + TAG_LABELS[product.tag] + '</div>';
+  }
+
+  function savePercent(product) {
+    if (!product.old_price || product.old_price <= product.price) return 0;
+    return Math.round((1 - product.price / product.old_price) * 100);
+  }
+
+  function priceHtml(product) {
+    var html = formatRs(product.price);
+    if (product.old_price && product.old_price > product.price) {
+      html += '<span class="card-old">' + formatRs(product.old_price) + '</span>';
+      var pct = savePercent(product);
+      if (pct > 0) html += '<span class="save-badge">SAVE ' + pct + '%</span>';
+    }
+    return html;
+  }
+
+  // Plain WhatsApp link only - no prefilled text. Shown only when the admin
+  // left the product's WhatsApp button ON (whatsapp_enabled, default Yes).
+  function waButtonHtml(product, label) {
+    if (product.whatsapp_enabled === false) return '';
+    return '<a class="btn btn-wa btn-small" href="https://wa.me/923372856143" target="_blank" rel="noopener">' +
+      (label || '💬 WhatsApp') + '</a>';
+  }
+
+  function stockLabel(product) {
+    if (product.stock <= 0) return '<div class="card-stock out">Out of stock</div>';
+    if (product.stock <= 2) return '<div class="card-stock low">Only ' + product.stock + ' left!</div>';
+    return '<div class="card-stock">In stock: ' + product.stock + '</div>';
+  }
+
+  function renderGrid(products) {
+    document.getElementById('loadingState').classList.add('hidden');
+    var countEl = document.getElementById('shopCount');
+    if (countEl) countEl.textContent = products.length + ' products — price shown on every card';
+    var empty = document.getElementById('emptyState');
+    grid.innerHTML = '';
+    products.forEach(function (p) { productsById[p.id] = p; });
+    if (products.length === 0) {
+      empty.classList.remove('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+    products.forEach(function (p) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      var imgHtml = p.image
+        ? '<div class="card-img-wrap">' + tagBadge(p) + '<img class="card-img" src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '" loading="lazy"></div>'
+        : '<div class="card-img-wrap">' + tagBadge(p) + '<div class="card-img-empty">📦<br>Photo coming soon</div></div>';
+      var waHtml = waButtonHtml(p, '💬 WhatsApp');
+      card.innerHTML =
+        imgHtml +
+        '<div class="card-body">' +
+          '<div class="card-cat">' + escapeHtml(p.category) + '</div>' +
+          '<div class="card-name">' + escapeHtml(p.name) + '</div>' +
+          '<div class="card-price">' + priceHtml(p) + '</div>' +
+          stockLabel(p) +
+          '<div class="card-actions">' +
+            '<button class="btn btn-gold btn-small" data-add="' + p.id + '"' + (p.stock <= 0 ? ' disabled' : '') + '>Add to Cart</button>' +
+            '<button class="btn btn-ghost btn-small" data-view="' + p.id + '">Details</button>' +
+          '</div>' +
+          (waHtml ? '<div class="card-wa">' + waHtml + '</div>' : '') +
+        '</div>';
+      grid.appendChild(card);
+    });
+    grid.querySelectorAll('[data-add]').forEach(function (btn) {
+      btn.addEventListener('click', function () { addToCart(parseInt(btn.dataset.add, 10), 1); });
+    });
+    grid.querySelectorAll('[data-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openProductModal(parseInt(btn.dataset.view, 10)); });
+    });
+    grid.querySelectorAll('.card-img, .card-name').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var card = el.closest('.card');
+        var viewBtn = card && card.querySelector('[data-view]');
+        if (viewBtn) openProductModal(parseInt(viewBtn.dataset.view, 10));
+      });
+    });
+  }
+
+  var searchBox = document.getElementById('searchBox');
+  if (searchBox) {
+    var timer = null;
+    searchBox.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        searchTerm = searchBox.value.trim();
+        loadProducts();
+      }, 300);
+    });
+  }
+
+  // ---- Product details modal + reviews ----
+  var modal = document.getElementById('productModal');
+  var modalContent = document.getElementById('modalContent');
+  var modalClose = document.getElementById('modalClose');
+
+  function closeModal() {
+    if (modal) modal.classList.remove('open');
+  }
+  if (modalClose) modalClose.addEventListener('click', closeModal);
+  if (modal) {
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+
+  function openProductModal(id) {
+    var p = productsById[id];
+    if (!p) return;
+    var imgHtml = p.image
+      ? '<img src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '">'
+      : '<div class="card-img-empty">📦<br>Photo coming soon</div>';
+    modalContent.innerHTML =
+      imgHtml +
+      '<h3 style="margin-top:12px">' + escapeHtml(p.name) + '</h3>' +
+      '<div class="card-cat">' + escapeHtml(p.category) + '</div>' +
+      '<p style="font-size:20px;font-weight:800;color:var(--navy)">' + priceHtml(p) + '</p>' +
+      stockLabel(p) +
+      '<p>' + escapeHtml(p.description || '') + '</p>' +
+      '<button class="btn btn-gold" id="modalAdd"' + (p.stock <= 0 ? ' disabled' : '') + '>Add to Cart</button> ' +
+      waButtonHtml(p, '💬 Order on WhatsApp') +
+      '<h3 style="margin-top:20px">Customer Reviews</h3>' +
+      '<div id="reviewList">Loading reviews...</div>' +
+      '<h3 style="margin-top:18px">Write a Review</h3>' +
+      '<form id="reviewForm">' +
+        '<label for="rvName">Your name</label><input id="rvName" required>' +
+        '<label for="rvRating">Rating</label>' +
+        '<select id="rvRating"><option value="5">⭐⭐⭐⭐⭐ (5)</option><option value="4">⭐⭐⭐⭐ (4)</option><option value="3">⭐⭐⭐ (3)</option><option value="2">⭐⭐ (2)</option><option value="1">⭐ (1)</option></select>' +
+        '<label for="rvComment">Review</label><textarea id="rvComment" required></textarea>' +
+        '<div style="margin-top:12px"><button class="btn btn-red btn-small" type="submit">Submit Review</button></div>' +
+        '<div class="form-error hidden" id="rvError"></div>' +
+        '<div class="form-ok hidden" id="rvOk"></div>' +
+      '</form>';
+    modal.classList.add('open');
+
+    document.getElementById('modalAdd').addEventListener('click', function () {
+      addToCart(p.id, 1);
+    });
+
+    fetch('/api/products/' + p.id + '/reviews')
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        var list = document.getElementById('reviewList');
+        if (!list) return;
+        if (!data.reviews || data.reviews.length === 0) {
+          list.innerHTML = '<p style="color:var(--muted)">No reviews yet — reviews appear here after real orders.</p>';
+          return;
+        }
+        list.innerHTML = data.reviews.map(function (r) {
+          return '<div style="border-top:1px solid var(--line);padding:8px 0">' +
+            '<strong>' + escapeHtml(r.name) + '</strong> ' + '⭐'.repeat(r.rating) +
+            '<div>' + escapeHtml(r.comment) + '</div></div>';
+        }).join('');
+      })
+      .catch(function () {
+        var list = document.getElementById('reviewList');
+        if (list) list.textContent = 'Could not load reviews.';
+      });
+
+    document.getElementById('reviewForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var errEl = document.getElementById('rvError');
+      var okEl = document.getElementById('rvOk');
+      errEl.classList.add('hidden');
+      okEl.classList.add('hidden');
+      fetch('/api/products/' + p.id + '/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('rvName').value,
+          rating: document.getElementById('rvRating').value,
+          comment: document.getElementById('rvComment').value,
+        }),
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data.error) { errEl.textContent = data.error; errEl.classList.remove('hidden'); return; }
+          okEl.textContent = data.message || 'Review submitted.';
+          okEl.classList.remove('hidden');
+          e.target.reset();
+        })
+        .catch(function () {
+          errEl.textContent = 'Could not submit the review. Please try again.';
+          errEl.classList.remove('hidden');
+        });
+    });
+  }
+
+  // ---- Order tracking ----
+  var trackForm = document.getElementById('trackForm');
+  if (trackForm) {
+    trackForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var errEl = document.getElementById('trackError');
+      var resultEl = document.getElementById('trackResult');
+      errEl.classList.add('hidden');
+      resultEl.classList.add('hidden');
+      var number = document.getElementById('trackNumber').value.trim();
+      var phone = document.getElementById('trackPhone').value.trim();
+      fetch('/api/orders/track?number=' + encodeURIComponent(number) + '&phone=' + encodeURIComponent(phone))
+        .then(function (res) { return res.json().then(function (data) { return { status: res.status, data: data }; }); })
+        .then(function (wrapped) {
+          if (wrapped.data.error) {
+            errEl.textContent = wrapped.data.error;
+            errEl.classList.remove('hidden');
+            return;
+          }
+          var o = wrapped.data.order;
+          var itemsHtml = (o.items || []).map(function (it) {
+            return '<tr><td>' + escapeHtml(it.name) + '</td><td>' + it.quantity + '</td><td>' + formatRs(it.price * it.quantity) + '</td></tr>';
+          }).join('');
+          resultEl.innerHTML =
+            '<p><strong>Order:</strong> ' + escapeHtml(o.order_number) + ' &nbsp; <span class="badge ' + escapeHtml(o.status) + '">' + escapeHtml(o.status) + '</span></p>' +
+            '<p><strong>Payment:</strong> ' + escapeHtml(o.payment_method) + ' (' + escapeHtml(o.payment_status) + ') &nbsp;•&nbsp; <strong>City:</strong> ' + escapeHtml(o.city) + '</p>' +
+            '<div class="table-wrap"><table><thead><tr><th>Item</th><th>Qty</th><th>Total</th></tr></thead><tbody>' + itemsHtml + '</tbody></table></div>' +
+            '<p><strong>Items:</strong> ' + formatRs(o.items_total) + ' &nbsp;•&nbsp; <strong>Delivery:</strong> ' + formatRs(o.delivery_fee) +
+            ' &nbsp;•&nbsp; <strong>Discount:</strong> ' + formatRs(o.discount) + ' &nbsp;•&nbsp; <strong>Total: ' + formatRs(o.total) + '</strong></p>';
+          resultEl.classList.remove('hidden');
+        })
+        .catch(function () {
+          errEl.textContent = 'Could not track the order. Please try again.';
+          errEl.classList.remove('hidden');
+        });
+    });
+  }
+
+  // ---- Contact form ----
+  var contactForm = document.getElementById('contactForm');
+  if (contactForm) {
+    contactForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var errEl = document.getElementById('contactError');
+      var okEl = document.getElementById('contactOk');
+      errEl.classList.add('hidden');
+      okEl.classList.add('hidden');
+      fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('contactName').value,
+          phone: document.getElementById('contactPhone').value,
+          message: document.getElementById('contactMessage').value,
+        }),
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data.error) { errEl.textContent = data.error; errEl.classList.remove('hidden'); return; }
+          okEl.textContent = data.message || 'Message sent.';
+          okEl.classList.remove('hidden');
+          e.target.reset();
+        })
+        .catch(function () {
+          errEl.textContent = 'Could not send the message. Please try again.';
+          errEl.classList.remove('hidden');
+        });
+    });
+  }
+
+  updateCartBadge();
+})();

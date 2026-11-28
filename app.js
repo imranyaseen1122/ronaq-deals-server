@@ -1,0 +1,1161 @@
+// Ronaq Deals - Express app: storefront API, checkout, order tracking,
+// contact messages and the server-side admin panel (password + TOTP 2FA).
+//
+// All admin authentication happens here on the server. No password, secret or
+// credential is ever sent to the browser. The storefront never shows the
+// store contact email address.
+
+require('dotenv').config();
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const session = require('express-session');
+const bcrypt = require('bcryptjs');
+const speakeasy = require('speakeasy');
+const QRCode = require('qrcode');
+const { Pool } = require('pg');
+
+const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// ---------------------------------------------------------------------------
+// Database
+// ---------------------------------------------------------------------------
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL || '',
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
+});
+
+pool.on('error', (err) => console.error('Database pool error:', err.message));
+
+function dbAvailable() {
+  return Boolean(process.env.DATABASE_URL);
+}
+
+async function query(text, params) {
+  if (!dbAvailable()) {
+    const err = new Error('Database is not configured (DATABASE_URL is missing).');
+    err.code = 'DB_NOT_CONFIGURED';
+    throw err;
+  }
+  return pool.query(text, params);
+}
+
+// ---------------------------------------------------------------------------
+// Middleware
+// ---------------------------------------------------------------------------
+
+app.use(express.json({ limit: '256kb' }));
+app.use(express.urlencoded({ extended: false, limit: '256kb' }));
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
+
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+if (!process.env.SESSION_SECRET) {
+  console.warn('WARNING: SESSION_SECRET is not set. Admin sessions will not survive a restart.');
+}
+
+app.use(
+  session({
+    name: 'ronaq_admin',
+    secret: SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 12 * 60 * 60 * 1000,
+    },
+  })
+);
+
+// Simple in-memory login rate limit: 8 attempts per IP per 15 minutes.
+const loginAttempts = new Map();
+function loginRateLimit(req, res, next) {
+  const key = req.ip || 'unknown';
+  const now = Date.now();
+  const entry = loginAttempts.get(key) || { count: 0, resetAt: now + 15 * 60 * 1000 };
+  if (now > entry.resetAt) {
+    entry.count = 0;
+    entry.resetAt = now + 15 * 60 * 1000;
+  }
+  entry.count += 1;
+  loginAttempts.set(key, entry);
+  if (entry.count > 8) {
+    return res.status(429).json({ error: 'Too many login attempts. Please wait 15 minutes and try again.' });
+  }
+  next();
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const CATEGORIES = [
+  'Electronics',
+  'Fashion',
+  'Home & Kitchen',
+  'Beauty & Personal Care',
+  'Mobile Accessories',
+  'Sports & Fitness',
+  'Toys & Gifts',
+  'Other Products',
+];
+
+const ORDER_STATUSES = ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
+const PAYMENT_METHODS = ['COD', 'JazzCash', 'Easypaisa'];
+const DEFAULT_SETTINGS = {
+  free_delivery_min: '5000',
+  delivery_fees: JSON.stringify({ default: 200 }),
+  jazzcash_instructions: 'JazzCash number WhatsApp par milega. Order ke baad WhatsApp par rabta karein.',
+  easypaisa_instructions: 'Easypaisa number WhatsApp par milega. Order ke baad WhatsApp par rabta karein.',
+  store_whatsapp: '+923372856143',
+  store_city: 'Mailsi, District Vehari, Punjab',
+};
+
+let settingsCache = null;
+let settingsCacheAt = 0;
+
+async function getSettings() {
+  const now = Date.now();
+  if (settingsCache && now - settingsCacheAt < 60 * 1000) return settingsCache;
+  const merged = { ...DEFAULT_SETTINGS };
+  try {
+    const res = await query('SELECT key, value FROM settings', []);
+    for (const row of res.rows) merged[row.key] = row.value;
+  } catch (err) {
+    if (err.code !== 'DB_NOT_CONFIGURED') throw err;
+  }
+  settingsCache = merged;
+  settingsCacheAt = now;
+  return merged;
+}
+
+function clearSettingsCache() {
+  settingsCache = null;
+}
+
+function parseDeliveryFees(raw) {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') return parsed;
+  } catch (err) {
+    // fall through to default
+  }
+  return { default: 200 };
+}
+
+function deliveryFeeFor(itemsTotal, city, settings) {
+  const threshold = parseInt(settings.free_delivery_min, 10) || 5000;
+  if (itemsTotal >= threshold) return 0;
+  const fees = parseDeliveryFees(settings.delivery_fees);
+  const wanted = (city || '').trim().toLowerCase();
+  for (const key of Object.keys(fees)) {
+    if (key.toLowerCase() === wanted) {
+      const fee = parseInt(fees[key], 10);
+      if (!Number.isNaN(fee) && fee >= 0) return fee;
+    }
+  }
+  const fallback = parseInt(fees.default, 10);
+  return Number.isNaN(fallback) || fallback < 0 ? 200 : fallback;
+}
+
+function normalizePhone(raw) {
+  const digits = String(raw || '').replace(/[^0-9]/g, '');
+  if (/^03\d{9}$/.test(digits)) return digits;
+  if (/^92\d{10}$/.test(digits)) return '0' + digits.slice(2);
+  return null;
+}
+
+function generateOrderNumber() {
+  const rand = crypto.randomInt(100000, 999999);
+  return 'SDP-' + Date.now().toString().slice(-6) + rand.toString().slice(0, 2);
+}
+
+function publicProduct(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    price: row.price,
+    old_price: row.old_price == null ? null : row.old_price,
+    tag: row.tag || '',
+    category: row.category,
+    image: row.image,
+    stock: row.stock,
+    // The public store only shows a WhatsApp order button for this product
+    // when whatsapp_enabled is true (set in the admin panel, default Yes).
+    whatsapp_enabled: row.whatsapp_enabled !== false,
+  };
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.session || !req.session.adminId) {
+    return res.status(401).json({ error: 'Admin login required.' });
+  }
+  next();
+}
+
+function handleError(res, err) {
+  if (err.code === 'DB_NOT_CONFIGURED') {
+    return res.status(503).json({ error: 'Database is not set up yet. Please finish the Supabase + Render setup in the README.' });
+  }
+  console.error(err);
+  return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+}
+
+// ---------------------------------------------------------------------------
+// Public pages
+// ---------------------------------------------------------------------------
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.get('/cart', (req, res) => {
+  res.sendFile(path.join(__dirname, 'cart.html'));
+});
+
+app.get('/track', (req, res) => {
+  res.redirect('/#track');
+});
+
+app.get('/admin', (req, res) => {
+  res.sendFile(path.join(__dirname, 'admin.html'));
+});
+
+// ---------------------------------------------------------------------------
+// Public API: products, reviews, settings
+// ---------------------------------------------------------------------------
+
+app.get('/api/products', async (req, res) => {
+  try {
+    const category = String(req.query.category || '').trim();
+    const search = String(req.query.q || '').trim();
+    const clauses = ['active = TRUE'];
+    const params = [];
+    if (category && CATEGORIES.includes(category)) {
+      params.push(category);
+      clauses.push('category = $' + params.length);
+    }
+    if (search) {
+      params.push('%' + search.toLowerCase() + '%');
+      clauses.push('(LOWER(name) LIKE $' + params.length + ' OR LOWER(description) LIKE $' + params.length + ')');
+    }
+    const result = await query(
+      'SELECT id, name, description, price, old_price, tag, category, image, stock, whatsapp_enabled FROM products WHERE ' +
+        clauses.join(' AND ') + ' ORDER BY id ASC',
+      params
+    );
+    res.json({ products: result.rows.map(publicProduct), categories: CATEGORIES });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.get('/api/products/:id', async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid product.' });
+    const result = await query(
+      'SELECT id, name, description, price, old_price, tag, category, image, stock, whatsapp_enabled FROM products WHERE id = $1 AND active = TRUE',
+      [id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Product not found.' });
+    res.json({ product: publicProduct(result.rows[0]) });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.get('/api/products/:id/reviews', async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid product.' });
+    const result = await query(
+      'SELECT id, name, rating, comment, created_at FROM reviews WHERE product_id = $1 AND approved = TRUE ORDER BY created_at DESC LIMIT 50',
+      [id]
+    );
+    res.json({ reviews: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.post('/api/products/:id/reviews', async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const name = String(req.body.name || '').trim().slice(0, 60);
+    const comment = String(req.body.comment || '').trim().slice(0, 500);
+    const rating = parseInt(req.body.rating, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid product.' });
+    if (!name || !comment || !(rating >= 1 && rating <= 5)) {
+      return res.status(400).json({ error: 'Please give your name, a rating from 1 to 5, and a short review.' });
+    }
+    const product = await query('SELECT id FROM products WHERE id = $1 AND active = TRUE', [id]);
+    if (product.rows.length === 0) return res.status(404).json({ error: 'Product not found.' });
+    await query(
+      'INSERT INTO reviews (product_id, name, rating, comment, approved) VALUES ($1, $2, $3, $4, FALSE)',
+      [id, name, rating, comment]
+    );
+    res.json({ ok: true, message: 'Thank you! Your review will appear after the store checks it.' });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Only safe, public settings are exposed here. The contact email is never sent.
+app.get('/api/public-settings', async (req, res) => {
+  try {
+    const settings = await getSettings();
+    res.json({
+      free_delivery_min: parseInt(settings.free_delivery_min, 10) || 5000,
+      delivery_fees: parseDeliveryFees(settings.delivery_fees),
+      jazzcash_instructions: settings.jazzcash_instructions,
+      easypaisa_instructions: settings.easypaisa_instructions,
+      store_whatsapp: settings.store_whatsapp,
+      store_city: settings.store_city,
+    });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Checkout + orders
+// ---------------------------------------------------------------------------
+
+async function validateCoupon(client, code, itemsTotal) {
+  if (!code) return { discount: 0, code: '' };
+  const res = await client.query(
+    'SELECT code, discount_type, discount_value, min_order, active, expires_at FROM coupons WHERE UPPER(code) = UPPER($1)',
+    [code]
+  );
+  if (res.rows.length === 0) return { error: 'Coupon code not found.' };
+  const coupon = res.rows[0];
+  if (!coupon.active) return { error: 'This coupon is no longer active.' };
+  if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
+    return { error: 'This coupon has expired.' };
+  }
+  if (itemsTotal < coupon.min_order) {
+    return { error: 'This coupon needs a minimum order of Rs ' + coupon.min_order + '.' };
+  }
+  let discount = 0;
+  if (coupon.discount_type === 'percent') {
+    discount = Math.floor((itemsTotal * coupon.discount_value) / 100);
+  } else {
+    discount = coupon.discount_value;
+  }
+  discount = Math.min(discount, itemsTotal);
+  return { discount, code: coupon.code };
+}
+
+app.post('/api/checkout-quote', async (req, res) => {
+  try {
+    const items = Array.isArray(req.body.items) ? req.body.items : [];
+    const city = String(req.body.city || '');
+    const couponCode = String(req.body.coupon || '').trim();
+    if (items.length === 0) return res.status(400).json({ error: 'Your cart is empty.' });
+    const ids = [];
+    const quantities = new Map();
+    for (const item of items) {
+      const id = parseInt(item.id, 10);
+      const qty = parseInt(item.quantity, 10);
+      if (Number.isNaN(id) || !(qty > 0 && qty <= 20)) {
+        return res.status(400).json({ error: 'Invalid cart item.' });
+      }
+      ids.push(id);
+      quantities.set(id, qty);
+    }
+    const result = await query(
+      'SELECT id, price, stock, active FROM products WHERE id = ANY($1::int[])',
+      [ids]
+    );
+    const found = new Map(result.rows.map((r) => [r.id, r]));
+    let itemsTotal = 0;
+    for (const id of ids) {
+      const row = found.get(id);
+      if (!row || !row.active) return res.status(400).json({ error: 'A product in your cart is no longer available.' });
+      const qty = quantities.get(id);
+      if (row.stock < qty) {
+        return res.status(400).json({ error: 'Not enough stock for one of the products in your cart.' });
+      }
+      itemsTotal += row.price * qty;
+    }
+    const settings = await getSettings();
+    const client = await pool.connect();
+    let coupon;
+    try {
+      coupon = await validateCoupon(client, couponCode, itemsTotal);
+    } finally {
+      client.release();
+    }
+    if (coupon.error) return res.status(400).json({ error: coupon.error });
+    const fee = deliveryFeeFor(itemsTotal - coupon.discount, city, settings);
+    res.json({
+      items_total: itemsTotal,
+      discount: coupon.discount,
+      delivery_fee: fee,
+      total: itemsTotal - coupon.discount + fee,
+    });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.post('/api/orders', async (req, res) => {
+  if (!dbAvailable()) {
+    return res.status(503).json({ error: 'Database is not set up yet. Please finish the Supabase + Render setup in the README.' });
+  }
+  const client = await pool.connect();
+  try {
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    const phone = normalizePhone(req.body.phone);
+    const address = String(req.body.address || '').trim().slice(0, 300);
+    const city = String(req.body.city || '').trim().slice(0, 60);
+    const notes = String(req.body.notes || '').trim().slice(0, 500);
+    const paymentMethod = String(req.body.payment_method || '');
+    const couponCode = String(req.body.coupon || '').trim();
+    const items = Array.isArray(req.body.items) ? req.body.items : [];
+
+    if (!name) return res.status(400).json({ error: 'Please enter your name.' });
+    if (!phone) return res.status(400).json({ error: 'Please enter a valid Pakistani mobile number (03XXXXXXXXX).' });
+    if (!address) return res.status(400).json({ error: 'Please enter your full delivery address.' });
+    if (!city) return res.status(400).json({ error: 'Please enter your city.' });
+    if (!PAYMENT_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({ error: 'Please choose a payment method.' });
+    }
+    if (items.length === 0 || items.length > 30) {
+      return res.status(400).json({ error: 'Your cart is empty.' });
+    }
+
+    const quantities = new Map();
+    for (const item of items) {
+      const id = parseInt(item.id, 10);
+      const qty = parseInt(item.quantity, 10);
+      if (Number.isNaN(id) || !(qty > 0 && qty <= 20)) {
+        return res.status(400).json({ error: 'Invalid cart item.' });
+      }
+      quantities.set(id, (quantities.get(id) || 0) + qty);
+    }
+    const ids = [...quantities.keys()];
+
+    await client.query('BEGIN');
+    const locked = await client.query(
+      'SELECT id, name, price, stock, active FROM products WHERE id = ANY($1::int[]) FOR UPDATE',
+      [ids]
+    );
+    const found = new Map(locked.rows.map((r) => [r.id, r]));
+    let itemsTotal = 0;
+    const lines = [];
+    for (const id of ids) {
+      const row = found.get(id);
+      const qty = quantities.get(id);
+      if (!row || !row.active) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'A product in your cart is no longer available.' });
+      }
+      if (row.stock < qty) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Not enough stock for "' + row.name + '" (only ' + row.stock + ' left).' });
+      }
+      itemsTotal += row.price * qty;
+      lines.push({ product_id: id, product_name: row.name, price: row.price, quantity: qty });
+    }
+
+    const coupon = await validateCoupon(client, couponCode, itemsTotal);
+    if (coupon.error) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: coupon.error });
+    }
+    const settings = await getSettings();
+    const fee = deliveryFeeFor(itemsTotal - coupon.discount, city, settings);
+    const total = itemsTotal - coupon.discount + fee;
+
+    const customer = await client.query(
+      `INSERT INTO customers (name, phone, address, city) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name, address = EXCLUDED.address, city = EXCLUDED.city
+       RETURNING id`,
+      [name, phone, address, city]
+    );
+    const customerId = customer.rows[0].id;
+
+    let orderNumber = '';
+    let created = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      orderNumber = generateOrderNumber();
+      try {
+        created = await client.query(
+          `INSERT INTO orders (order_number, customer_id, customer_name, phone, address, city, notes,
+             items_total, delivery_fee, discount, total, payment_method, payment_status, status, coupon_code)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'Unpaid', 'Pending', $13)
+           RETURNING id, order_number`,
+          [orderNumber, customerId, name, phone, address, city, notes, itemsTotal, fee, coupon.discount, total, paymentMethod, coupon.code]
+        );
+        break;
+      } catch (err) {
+        if (err.code !== '23505') throw err;
+      }
+    }
+    if (!created) {
+      await client.query('ROLLBACK');
+      return res.status(500).json({ error: 'Could not create the order. Please try again.' });
+    }
+    const orderId = created.rows[0].id;
+    for (const line of lines) {
+      await client.query(
+        'INSERT INTO order_items (order_id, product_id, product_name, price, quantity) VALUES ($1, $2, $3, $4, $5)',
+        [orderId, line.product_id, line.product_name, line.price, line.quantity]
+      );
+      await client.query('UPDATE products SET stock = stock - $2 WHERE id = $1', [line.product_id, line.quantity]);
+    }
+    await client.query('COMMIT');
+
+    res.json({
+      ok: true,
+      order_number: orderNumber,
+      total,
+      delivery_fee: fee,
+      discount: coupon.discount,
+      payment_method: paymentMethod,
+      message: 'Your order has been saved. The store can see it in the admin panel.',
+    });
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackErr) {
+      // ignore - connection may already be released
+    }
+    handleError(res, err);
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/orders/track', async (req, res) => {
+  try {
+    const orderNumber = String(req.query.number || '').trim().toUpperCase();
+    const phone = normalizePhone(req.query.phone);
+    if (!orderNumber || !phone) {
+      return res.status(400).json({ error: 'Please enter your order number and phone number.' });
+    }
+    const result = await query(
+      `SELECT o.order_number, o.customer_name, o.city, o.items_total, o.delivery_fee, o.discount,
+              o.total, o.payment_method, o.payment_status, o.status, o.created_at,
+              COALESCE(json_agg(json_build_object('name', i.product_name, 'price', i.price, 'quantity', i.quantity)
+                ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
+       FROM orders o
+       LEFT JOIN order_items i ON i.order_id = o.id
+       WHERE o.order_number = $1 AND o.phone = $2
+       GROUP BY o.id`,
+      [orderNumber, phone]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'No order found with that number and phone number.' });
+    }
+    res.json({ order: result.rows[0] });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.post('/api/contact', async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    const phone = String(req.body.phone || '').trim().slice(0, 20);
+    const message = String(req.body.message || '').trim().slice(0, 1000);
+    if (!name || !message) {
+      return res.status(400).json({ error: 'Please enter your name and message.' });
+    }
+    await query(
+      'INSERT INTO contact_messages (name, phone, message) VALUES ($1, $2, $3)',
+      [name, phone, message]
+    );
+    res.json({ ok: true, message: 'Message received. The store will reply on WhatsApp.' });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Admin: setup, login, TOTP
+// ---------------------------------------------------------------------------
+
+app.get('/api/admin/status', async (req, res) => {
+  try {
+    const count = await query('SELECT COUNT(*)::int AS n FROM admin_users', []);
+    // The admin email address is NEVER sent to the browser, so it can never
+    // appear on any page. The panel only needs to know whether someone is in.
+    res.json({
+      has_admin: count.rows[0].n > 0,
+      logged_in: Boolean(req.session && req.session.adminId),
+      totp_enabled: Boolean(req.session && req.session.totpEnabled),
+    });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Create the FIRST admin account. Only works when no admin exists yet.
+// There is no preset password anywhere in this code.
+app.post('/api/admin/setup', loginRateLimit, async (req, res) => {
+  try {
+    // The admin login name is an email address. It is stored in admin_users
+    // and is never shown on any page.
+    const username = String(req.body.email || req.body.username || '').trim().slice(0, 120);
+    const password = String(req.body.password || '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    }
+    const count = await query('SELECT COUNT(*)::int AS n FROM admin_users', []);
+    if (count.rows[0].n > 0) {
+      return res.status(403).json({ error: 'An admin account already exists. Please log in.' });
+    }
+    const hash = await bcrypt.hash(password, 12);
+    const created = await query(
+      'INSERT INTO admin_users (username, password_hash) VALUES ($1, $2) RETURNING id, username',
+      [username, hash]
+    );
+    req.session.adminId = created.rows[0].id;
+    req.session.username = created.rows[0].username;
+    req.session.totpEnabled = false;
+    res.json({ ok: true, message: 'Admin account created. Please set up the authenticator code next.' });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(400).json({ error: 'That email already has an admin account.' });
+    }
+    handleError(res, err);
+  }
+});
+
+app.post('/api/admin/login', loginRateLimit, async (req, res) => {
+  try {
+    const username = String(req.body.email || req.body.username || '').trim();
+    const password = String(req.body.password || '');
+    const token = String(req.body.token || '').trim();
+    const result = await query(
+      'SELECT id, username, password_hash, totp_secret, totp_enabled FROM admin_users WHERE username = $1',
+      [username]
+    );
+    if (result.rows.length === 0) {
+      return res.status(401).json({ error: 'Wrong email or password.' });
+    }
+    const admin = result.rows[0];
+    const passwordOk = await bcrypt.compare(password, admin.password_hash);
+    if (!passwordOk) {
+      return res.status(401).json({ error: 'Wrong email or password.' });
+    }
+    if (admin.totp_enabled) {
+      if (!token) {
+        req.session.pendingAdminId = admin.id;
+        return res.json({ need_totp: true });
+      }
+      const verified = speakeasy.totp.verify({
+        secret: admin.totp_secret,
+        encoding: 'base32',
+        token,
+        window: 1,
+      });
+      if (!verified) {
+        return res.status(401).json({ error: 'Wrong authenticator code.' });
+      }
+    }
+    req.session.adminId = admin.id;
+    req.session.username = admin.username;
+    req.session.totpEnabled = Boolean(admin.totp_enabled);
+    delete req.session.pendingAdminId;
+    res.json({ ok: true, totp_setup_required: !admin.totp_enabled });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.post('/api/admin/totp-verify', loginRateLimit, async (req, res) => {
+  try {
+    const token = String(req.body.token || '').trim();
+    const pendingId = req.session ? req.session.pendingAdminId : null;
+    if (!pendingId) {
+      return res.status(400).json({ error: 'Please log in with your password first.' });
+    }
+    const result = await query(
+      'SELECT id, username, totp_secret, totp_enabled FROM admin_users WHERE id = $1',
+      [pendingId]
+    );
+    if (result.rows.length === 0) {
+      return res.status(401).json({ error: 'Admin account not found.' });
+    }
+    const admin = result.rows[0];
+    const verified = speakeasy.totp.verify({
+      secret: admin.totp_secret,
+      encoding: 'base32',
+      token,
+      window: 1,
+    });
+    if (!verified) {
+      return res.status(401).json({ error: 'Wrong authenticator code.' });
+    }
+    req.session.adminId = admin.id;
+    req.session.username = admin.username;
+    req.session.totpEnabled = true;
+    delete req.session.pendingAdminId;
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Step 1 of 2FA setup: show the QR code. Only for a logged-in admin.
+app.get('/api/admin/totp-setup', requireAdmin, async (req, res) => {
+  try {
+    const secret = speakeasy.generateSecret({ name: 'Ronaq Deals Admin' });
+    // NOTE: the secret name never contains the admin email address.
+    req.session.totpTempSecret = secret.base32;
+    const qr = await QRCode.toDataURL(secret.otpauth_url);
+    res.json({ qr, manual_key: secret.base32 });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Step 2 of 2FA setup: confirm the first code, then turn 2FA on.
+app.post('/api/admin/totp-enable', requireAdmin, async (req, res) => {
+  try {
+    const token = String(req.body.token || '').trim();
+    const tempSecret = req.session ? req.session.totpTempSecret : null;
+    if (!tempSecret) {
+      return res.status(400).json({ error: 'Please open the QR code step first.' });
+    }
+    const verified = speakeasy.totp.verify({
+      secret: tempSecret,
+      encoding: 'base32',
+      token,
+      window: 1,
+    });
+    if (!verified) {
+      return res.status(401).json({ error: 'Wrong code. Please try the current code from your authenticator app.' });
+    }
+    await query(
+      'UPDATE admin_users SET totp_secret = $1, totp_enabled = TRUE WHERE id = $2',
+      [tempSecret, req.session.adminId]
+    );
+    req.session.totpEnabled = true;
+    delete req.session.totpTempSecret;
+    res.json({ ok: true, message: 'Two-factor authentication is now on.' });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.post('/api/admin/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.clearCookie('ronaq_admin');
+    res.json({ ok: true });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Admin API: orders
+// ---------------------------------------------------------------------------
+
+app.get('/api/admin/orders', requireAdmin, async (req, res) => {
+  try {
+    const status = String(req.query.status || '').trim();
+    const clauses = [];
+    const params = [];
+    if (ORDER_STATUSES.includes(status)) {
+      params.push(status);
+      clauses.push('o.status = $' + params.length);
+    }
+    const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
+    const result = await query(
+      `SELECT o.id, o.order_number, o.customer_name, o.phone, o.address, o.city, o.notes,
+              o.items_total, o.delivery_fee, o.discount, o.total, o.payment_method,
+              o.payment_status, o.status, o.coupon_code, o.created_at,
+              COALESCE(json_agg(json_build_object('name', i.product_name, 'price', i.price, 'quantity', i.quantity)
+                ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
+       FROM orders o
+       LEFT JOIN order_items i ON i.order_id = o.id
+       ${where}
+       GROUP BY o.id ORDER BY o.created_at DESC LIMIT 200`,
+      params
+    );
+    res.json({ orders: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.put('/api/admin/orders/:id', requireAdmin, async (req, res) => {
+  if (!dbAvailable()) {
+    return res.status(503).json({ error: 'Database is not set up yet. Please finish the Supabase + Render setup in the README.' });
+  }
+  const client = await pool.connect();
+  try {
+    const id = parseInt(req.params.id, 10);
+    const status = String(req.body.status || '');
+    const paymentStatus = String(req.body.payment_status || '');
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid order.' });
+    if (status && !ORDER_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Invalid status.' });
+    }
+    if (paymentStatus && !['Unpaid', 'Paid', 'Refunded'].includes(paymentStatus)) {
+      return res.status(400).json({ error: 'Invalid payment status.' });
+    }
+    await client.query('BEGIN');
+    const current = await client.query('SELECT status FROM orders WHERE id = $1 FOR UPDATE', [id]);
+    if (current.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    // Restock items only when an active order is cancelled for the first time.
+    if (status === 'Cancelled' && current.rows[0].status !== 'Cancelled') {
+      const items = await client.query(
+        'SELECT product_id, quantity FROM order_items WHERE order_id = $1 AND product_id IS NOT NULL',
+        [id]
+      );
+      for (const item of items.rows) {
+        await client.query('UPDATE products SET stock = stock + $2 WHERE id = $1', [item.product_id, item.quantity]);
+      }
+    }
+    const sets = ['updated_at = NOW()'];
+    const params = [id];
+    if (status) {
+      params.push(status);
+      sets.push('status = $' + params.length);
+    }
+    if (paymentStatus) {
+      params.push(paymentStatus);
+      sets.push('payment_status = $' + params.length);
+    }
+    await client.query('UPDATE orders SET ' + sets.join(', ') + ' WHERE id = $1', params);
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackErr) {
+      // ignore
+    }
+    handleError(res, err);
+  } finally {
+    client.release();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Admin API: products
+// ---------------------------------------------------------------------------
+
+app.get('/api/admin/products', requireAdmin, async (req, res) => {
+  try {
+    const result = await query(
+      'SELECT id, name, description, price, old_price, tag, category, image, stock, whatsapp_enabled, active, created_at FROM products ORDER BY id ASC',
+      []
+    );
+    res.json({ products: result.rows, categories: CATEGORIES });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+const PRODUCT_TAGS = ['', 'best', 'deal', 'featured', 'new', 'special'];
+
+function validateProductInput(body) {
+  const name = String(body.name || '').trim().slice(0, 120);
+  const description = String(body.description || '').trim().slice(0, 1000);
+  const price = parseInt(body.price, 10);
+  const category = String(body.category || '').trim();
+  const image = String(body.image || '').trim().slice(0, 300);
+  const stock = parseInt(body.stock, 10);
+  const active = body.active !== false && body.active !== 'false';
+  // WhatsApp button toggle from the admin form: Yes (default) = the product
+  // shows a WhatsApp order button on the public store; No = it does not.
+  const whatsappEnabled = body.whatsapp_enabled !== false && body.whatsapp_enabled !== 'false' && body.whatsapp_enabled !== 'no';
+  const oldPriceRaw = body.old_price === '' || body.old_price == null ? null : parseInt(body.old_price, 10);
+  const oldPrice = oldPriceRaw == null ? null : oldPriceRaw;
+  const tag = PRODUCT_TAGS.includes(String(body.tag || '').trim()) ? String(body.tag).trim() : '';
+  if (!name) return { error: 'Product name is required.' };
+  if (Number.isNaN(price) || price < 0) return { error: 'Price must be 0 or more.' };
+  if (oldPrice != null && (Number.isNaN(oldPrice) || oldPrice < 0)) {
+    return { error: 'Old price must be empty or 0 or more.' };
+  }
+  if (!CATEGORIES.includes(category)) return { error: 'Please choose a valid category.' };
+  if (Number.isNaN(stock) || stock < 0) return { error: 'Stock must be 0 or more.' };
+  return { name, description, price, old_price: oldPrice, tag, category, image, stock, active, whatsapp_enabled: whatsappEnabled };
+}
+
+app.post('/api/admin/products', requireAdmin, async (req, res) => {
+  try {
+    const input = validateProductInput(req.body);
+    if (input.error) return res.status(400).json({ error: input.error });
+    const result = await query(
+      'INSERT INTO products (name, description, price, old_price, tag, category, image, stock, whatsapp_enabled, active) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id',
+      [input.name, input.description, input.price, input.old_price, input.tag, input.category, input.image, input.stock, input.whatsapp_enabled, input.active]
+    );
+    res.json({ ok: true, id: result.rows[0].id });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.put('/api/admin/products/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid product.' });
+    const input = validateProductInput(req.body);
+    if (input.error) return res.status(400).json({ error: input.error });
+    const result = await query(
+      'UPDATE products SET name = $2, description = $3, price = $4, old_price = $5, tag = $6, category = $7, image = $8, stock = $9, whatsapp_enabled = $10, active = $11, updated_at = NOW() WHERE id = $1',
+      [id, input.name, input.description, input.price, input.old_price, input.tag, input.category, input.image, input.stock, input.whatsapp_enabled, input.active]
+    );
+    if (result.rowCount === 0) return res.status(404).json({ error: 'Product not found.' });
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.delete('/api/admin/products/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid product.' });
+    // Keep order history safe: products in past orders are hidden, not deleted.
+    const used = await query('SELECT COUNT(*)::int AS n FROM order_items WHERE product_id = $1', [id]);
+    if (used.rows[0].n > 0) {
+      await query('UPDATE products SET active = FALSE WHERE id = $1', [id]);
+      return res.json({ ok: true, message: 'Product is in past orders, so it was hidden instead of deleted.' });
+    }
+    await query('DELETE FROM products WHERE id = $1', [id]);
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Admin API: settings, coupons, reviews, messages
+// ---------------------------------------------------------------------------
+
+const EDITABLE_SETTINGS = ['free_delivery_min', 'delivery_fees', 'jazzcash_instructions', 'easypaisa_instructions'];
+
+app.get('/api/admin/settings', requireAdmin, async (req, res) => {
+  try {
+    const settings = await getSettings();
+    const out = {};
+    for (const key of EDITABLE_SETTINGS) out[key] = settings[key];
+    res.json({ settings: out });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.put('/api/admin/settings', requireAdmin, async (req, res) => {
+  try {
+    const updates = req.body.settings || {};
+    for (const key of EDITABLE_SETTINGS) {
+      if (typeof updates[key] !== 'string') continue;
+      const value = updates[key].slice(0, 2000);
+      if (key === 'free_delivery_min') {
+        const n = parseInt(value, 10);
+        if (Number.isNaN(n) || n < 0) return res.status(400).json({ error: 'Free delivery amount must be 0 or more.' });
+      }
+      if (key === 'delivery_fees') {
+        try {
+          const parsed = JSON.parse(value);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error('bad format');
+          }
+        } catch (err) {
+          return res.status(400).json({ error: 'Delivery charges must be valid JSON, for example {"default": 200, "Lahore": 250}.' });
+        }
+      }
+      await query(
+        'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+        [key, value]
+      );
+    }
+    clearSettingsCache();
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.get('/api/admin/coupons', requireAdmin, async (req, res) => {
+  try {
+    const result = await query(
+      'SELECT id, code, discount_type, discount_value, min_order, active, expires_at FROM coupons ORDER BY id ASC',
+      []
+    );
+    res.json({ coupons: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.post('/api/admin/coupons', requireAdmin, async (req, res) => {
+  try {
+    const code = String(req.body.code || '').trim().toUpperCase().slice(0, 30);
+    const discountType = String(req.body.discount_type || '');
+    const discountValue = parseInt(req.body.discount_value, 10);
+    const minOrder = parseInt(req.body.min_order, 10) || 0;
+    const expiresAt = String(req.body.expires_at || '').trim() || null;
+    if (!/^[A-Z0-9]{3,30}$/.test(code)) {
+      return res.status(400).json({ error: 'Coupon code must be 3-30 letters/numbers.' });
+    }
+    if (!['percent', 'fixed'].includes(discountType) || Number.isNaN(discountValue) || discountValue <= 0) {
+      return res.status(400).json({ error: 'Invalid discount.' });
+    }
+    if (discountType === 'percent' && discountValue > 90) {
+      return res.status(400).json({ error: 'Percent discount cannot be more than 90.' });
+    }
+    await query(
+      'INSERT INTO coupons (code, discount_type, discount_value, min_order, expires_at) VALUES ($1, $2, $3, $4, $5)',
+      [code, discountType, discountValue, minOrder, expiresAt]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(400).json({ error: 'That coupon code already exists.' });
+    }
+    handleError(res, err);
+  }
+});
+
+app.delete('/api/admin/coupons/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid coupon.' });
+    await query('DELETE FROM coupons WHERE id = $1', [id]);
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.get('/api/admin/reviews', requireAdmin, async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT r.id, r.product_id, p.name AS product_name, r.name, r.rating, r.comment, r.approved, r.created_at
+       FROM reviews r JOIN products p ON p.id = r.product_id ORDER BY r.created_at DESC LIMIT 200`,
+      []
+    );
+    res.json({ reviews: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.put('/api/admin/reviews/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid review.' });
+    await query('UPDATE reviews SET approved = $2 WHERE id = $1', [id, Boolean(req.body.approved)]);
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.delete('/api/admin/reviews/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid review.' });
+    await query('DELETE FROM reviews WHERE id = $1', [id]);
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.get('/api/admin/messages', requireAdmin, async (req, res) => {
+  try {
+    const result = await query(
+      'SELECT id, name, phone, message, is_read, created_at FROM contact_messages ORDER BY created_at DESC LIMIT 200',
+      []
+    );
+    res.json({ messages: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.put('/api/admin/messages/:id/read', requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid message.' });
+    await query('UPDATE contact_messages SET is_read = TRUE WHERE id = $1', [id]);
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Fallback + error handler
+// ---------------------------------------------------------------------------
+
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ error: 'Not found.' });
+  }
+  res.status(404).sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: 'Something went wrong. Please try again.' });
+});
+
+// ---------------------------------------------------------------------------
+// First admin from environment variables.
+// On startup, if no admin user exists yet and ADMIN_EMAIL + ADMIN_PASSWORD are
+// set, create that admin (bcrypt hash, same as the setup form). This runs once
+// and never overwrites an existing admin. No password, email or secret is ever
+// logged or written to a file; the values come only from the environment.
+// ---------------------------------------------------------------------------
+async function ensureAdminFromEnv() {
+  const email = String(process.env.ADMIN_EMAIL || '').trim();
+  const password = String(process.env.ADMIN_PASSWORD || '');
+  if (!email || !password) return 'skipped-no-env';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    console.warn('WARNING: ADMIN_EMAIL is not a valid email address. Admin was not created.');
+    return 'skipped-bad-email';
+  }
+  if (password.length < 8) {
+    console.warn('WARNING: ADMIN_PASSWORD must be at least 8 characters. Admin was not created.');
+    return 'skipped-short-password';
+  }
+  if (!dbAvailable()) {
+    console.warn('WARNING: DATABASE_URL is not set, so the admin account could not be created yet.');
+    return 'skipped-no-db';
+  }
+  try {
+    const count = await query('SELECT COUNT(*)::int AS n FROM admin_users', []);
+    if (count.rows[0].n > 0) return 'already-exists';
+    const hash = await bcrypt.hash(password, 12);
+    await query('INSERT INTO admin_users (username, password_hash) VALUES ($1, $2)', [email, hash]);
+    console.log('Admin account created from environment (first admin).');
+    return 'created';
+  } catch (err) {
+    console.error('Could not create the admin account from environment:', err.message);
+    return 'error';
+  }
+}
+
+module.exports = app;
+module.exports.ensureAdminFromEnv = ensureAdminFromEnv;
