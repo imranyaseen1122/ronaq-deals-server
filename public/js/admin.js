@@ -396,6 +396,28 @@
       });
   });
 
+  // ---- Seed data (fills a fresh database from the admin panel) ----
+  document.getElementById('seedBtn').addEventListener('click', function () {
+    if (!confirm('Load the 76 products into the database? Existing products are updated, never duplicated.')) return;
+    var btn = document.getElementById('seedBtn');
+    var errEl = document.getElementById('seedError');
+    var okEl = document.getElementById('seedOk');
+    btn.disabled = true;
+    errEl.classList.add('hidden');
+    okEl.classList.add('hidden');
+    api('/api/admin/seed', { method: 'POST' })
+      .then(function (data) {
+        okEl.textContent = 'Done. Products in database: ' + data.products + '.';
+        okEl.classList.remove('hidden');
+        loadProducts();
+      })
+      .catch(function (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      })
+      .finally(function () { btn.disabled = false; });
+  });
+
   // ---- Coupons ----
   function loadCoupons() {
     api('/api/admin/coupons')

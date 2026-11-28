@@ -10,10 +10,16 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
+const pgSession = require('connect-pg-simple')(session);
 const bcrypt = require('bcryptjs');
 const speakeasy = require('speakeasy');
 const QRCode = require('qrcode');
 const { Pool } = require('pg');
+
+// Seeding from the admin panel (POST /api/admin/seed) reuses the same
+// idempotent upsert as `npm run seed`. Requiring the module does not run
+// the seed - db/seed.js only seeds when run directly.
+const { seedDatabase } = require('./db/seed');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -62,12 +68,27 @@ if (!process.env.SESSION_SECRET) {
   console.warn('WARNING: SESSION_SECRET is not set. Admin sessions will not survive a restart.');
 }
 
+// Sessions live in Postgres (connect-pg-simple) so an admin login survives
+// across serverless invocations on Vercel, where each request may run in a
+// fresh instance and in-memory sessions would be lost. The `session` table
+// is created by migrations/003-session-table.sql - run it in Supabase once,
+// next to the base schema and migration 002. When no DATABASE_URL is set
+// (local boot without a database) the built-in memory store is used instead,
+// exactly as before, and the app still boots with an honest 503.
+const sessionStore = dbAvailable()
+  ? new pgSession({ pool, tableName: 'session', createTableIfMissing: false })
+  : undefined;
+if (sessionStore) {
+  sessionStore.on('error', (err) => console.error('Session store error:', err.message));
+}
+
 app.use(
   session({
     name: 'ronaq_admin',
     secret: SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
+    store: sessionStore,
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
@@ -764,6 +785,20 @@ app.post('/api/admin/logout', (req, res) => {
     res.clearCookie('ronaq_admin');
     res.json({ ok: true });
   });
+});
+
+// Seed the store data from the admin panel (Vercel has no server shell, so
+// `npm run seed` cannot be run there). Admin-only: requires a logged-in
+// admin session, exactly like every other admin API. Runs the same
+// idempotent upsert as `npm run seed` and returns the counts, so the admin
+// can fill a fresh database from the panel itself.
+app.post('/api/admin/seed', requireAdmin, async (req, res) => {
+  try {
+    const counts = await seedDatabase(pool);
+    res.json({ ok: true, ...counts });
+  } catch (err) {
+    handleError(res, err);
+  }
 });
 
 // ---------------------------------------------------------------------------

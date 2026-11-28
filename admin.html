@@ -182,6 +182,13 @@
         <div class="form-error hidden" id="settingsError"></div>
         <div class="form-ok hidden" id="settingsOk"></div>
       </form>
+      <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:14px">
+        <h3>Seed Store Data</h3>
+        <p style="font-size:14px;color:var(--muted)">Loads the 76 products into the database. Safe to run again — existing products are updated, never duplicated. Use this after a fresh database setup (for example on Vercel, where there is no server shell to run <span class="mono">npm run seed</span>).</p>
+        <button class="btn btn-ghost" type="button" id="seedBtn">Seed data</button>
+        <div class="form-error hidden" id="seedError"></div>
+        <div class="form-ok hidden" id="seedOk"></div>
+      </div>
     </div>
 
     <div class="admin-card hidden" id="tab-coupons">

@@ -871,8 +871,15 @@ const SETTINGS = [
   ['store_city', 'Mailsi, District Vehari, Punjab'],
 ];
 
-async function main() {
-  const client = await pool.connect();
+// Runs the seed against the given pool (defaults to this file's own pool)
+// and returns the counts, e.g. { products: 76 }. Safe to run again:
+// products are matched by name and updated, never duplicated. Exported so
+// the admin panel (POST /api/admin/seed) can run the same seed without a
+// server shell. A pool passed in by the caller (the running server) is left
+// open; only this file's own pool is closed, and only on the CLI path.
+async function seedDatabase(externalPool) {
+  const seedPool = externalPool || pool;
+  const client = await seedPool.connect();
   try {
     await client.query('BEGIN');
     for (const p of PRODUCTS) {
@@ -896,16 +903,30 @@ async function main() {
       );
     }
     await client.query('COMMIT');
-    const count = await pool.query('SELECT COUNT(*)::int AS n FROM products');
-    console.log('Seed complete. Products in database:', count.rows[0].n);
+    const count = await seedPool.query('SELECT COUNT(*)::int AS n FROM products');
+    return { products: count.rows[0].n };
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error('Seed failed:', err.message);
-    process.exitCode = 1;
+    throw err;
   } finally {
     client.release();
-    await pool.end();
+    if (!externalPool) await pool.end();
   }
 }
 
-main();
+// CLI entry point: `npm run seed` (or `node db/seed.js`).
+async function main() {
+  try {
+    const counts = await seedDatabase();
+    console.log('Seed complete. Products in database:', counts.products);
+  } catch (err) {
+    console.error('Seed failed:', err.message);
+    process.exitCode = 1;
+  }
+}
+
+if (require.main === module) {
+  main();
+}
+
+module.exports = { seedDatabase };

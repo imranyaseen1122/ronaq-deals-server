@@ -1,0 +1,1 @@
+{"$schema":"https://json.schemastore.org/vercel","rewrites":[{"destination":"/api/index.js","source":"/(.*)"}]}

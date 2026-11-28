@@ -113,6 +113,11 @@ The database is empty until you run the seed script once. Two ways:
 2. Run: `npm run seed`
 3. You should see: `Seed complete. Products in database: 76`.
 
+**C) From the admin panel (the only way on Vercel — it has no shell):**
+log in to `/admin` → **Settings** tab → **Seed data** button. It runs
+the same seed and shows the count. (You must have an admin account first —
+on Vercel, create it with the **Create Admin Account** form on `/admin`.)
+
 (The 14 Ronaq Digital services are seeded the same way from the
 `digital/` folder: `npm run seed` there shows
 `Seed complete. Services in database: 14`.)
