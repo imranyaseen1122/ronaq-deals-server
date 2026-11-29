@@ -170,11 +170,14 @@
       return;
     }
     empty.classList.add('hidden');
-    products.forEach(function (p) {
+    products.forEach(function (p, i) {
       var card = document.createElement('div');
       card.className = 'card';
+      // First screen photos load at once (eager); the rest load on scroll (lazy)
+      // so the store opens fast instead of downloading all 76 photos up front.
+      var loading = i < 6 ? 'eager' : 'lazy';
       var imgHtml = p.image
-        ? '<div class="card-img-wrap">' + tagBadge(p) + '<img class="card-img" src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '" loading="lazy"></div>'
+        ? '<div class="card-img-wrap">' + tagBadge(p) + '<img class="card-img" src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '" loading="' + loading + '"></div>'
         : '<div class="card-img-wrap">' + tagBadge(p) + '<div class="card-img-empty">📦<br>Photo coming soon</div></div>';
       var waHtml = waButtonHtml(p, '💬 WhatsApp');
       card.innerHTML =
