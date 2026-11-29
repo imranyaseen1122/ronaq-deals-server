@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ronaq Deals — Quality Products at Amazing Prices</title>
+<meta name="description" content="Ronaq Deals — electronics, fashion, abaya & hijab, home & kitchen, beauty and more. Delivery across Pakistan. Cash on Delivery, JazzCash & Easypaisa.">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-QLBFBW1STJ"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-QLBFBW1STJ');
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <img src="/images/logo.png" alt="Ronaq Deals logo" onerror="this.style.display='none'">
+      <span>
+        <span class="brand-name">RONAQ DEALS</span><br>
+        <span class="brand-tag">PAKISTAN • MAILSI, PUNJAB</span>
+      </span>
+    </a>
+    <nav>
+      <a href="/#shop">Shop</a>
+      <a href="/#track">Track Order</a>
+      <a href="/#about">About</a>
+      <a href="/#contact">Contact</a>
+      <a class="cart-link" href="/cart">🛒 Cart<span class="cart-count" id="cartCount">0</span></a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>Luxury Picks at <span class="gold">Honest Prices</span></h1>
+    <p>Electronics, fashion, home essentials and more — delivered to your doorstep anywhere in Pakistan. Every product shows its price — the price you see is the price you pay.</p>
+    <p>🚚 <strong>FREE delivery on orders above Rs 5,000</strong> &nbsp;•&nbsp; 💵 Cash on Delivery &nbsp;•&nbsp; 📱 JazzCash &amp; Easypaisa</p>
+    <div class="hero-cta">
+      <a class="btn btn-gold" href="#shop">Shop Now</a>
+      <a class="btn btn-green" href="https://wa.me/923372856143" target="_blank" rel="noopener">💬 Chat on WhatsApp</a>
+    </div>
+  </div>
+
+  <div class="notice" id="deliveryNotice">
+    Delivery across Pakistan from Mailsi, District Vehari, Punjab. Orders placed here are saved in the store system and confirmed on WhatsApp.
+  </div>
+
+  <div class="offers">
+    <div class="offer"><div class="offer-icon">🚚</div><strong>Nationwide Delivery</strong><span>Dispatched in 1–2 working days</span></div>
+    <div class="offer"><div class="offer-icon">💵</div><strong>Cash on Delivery</strong><span>Pay at your doorstep</span></div>
+    <div class="offer"><div class="offer-icon">↩️</div><strong>7-Day Easy Return</strong><span>For damaged or wrong items</span></div>
+    <div class="offer"><div class="offer-icon">💬</div><strong>WhatsApp Support</strong><span>+92 337 2856143</span></div>
+  </div>
+
+  <section id="shop">
+    <div class="toolbar">
+      <input type="search" id="searchBox" placeholder="Search products..." aria-label="Search products">
+    </div>
+    <div class="chips" id="categoryChips"></div>
+    <p class="shop-count" id="shopCount"></p>
+    <div class="grid" id="productGrid"></div>
+    <div class="empty hidden" id="emptyState">No products found. Try a different search or category.</div>
+    <div class="empty" id="loadingState">Loading products...</div>
+  </section>
+
+  <section class="section" id="track">
+    <h2>Track Your Order 📦</h2>
+    <p>Enter your order number and the phone number you used when ordering.</p>
+    <form id="trackForm">
+      <label for="trackNumber">Order number</label>
+      <input id="trackNumber" name="number" placeholder="e.g. SDP-12345678" required>
+      <label for="trackPhone">Phone number</label>
+      <input id="trackPhone" name="phone" placeholder="03XXXXXXXXX" required>
+      <div style="margin-top:14px"><button class="btn btn-gold" type="submit">Track Order</button></div>
+      <div class="form-error hidden" id="trackError"></div>
+    </form>
+    <div id="trackResult" class="hidden" style="margin-top:14px"></div>
+  </section>
+
+  <section class="section" id="reviews">
+    <h2>Customer Reviews ⭐</h2>
+    <p>What our customers say.</p>
+    <p style="color:var(--muted)">Customer reviews will appear here after real orders are delivered. We never post made-up reviews.</p>
+  </section>
+
+  <section class="section" id="about">
+    <h2>About Ronaq Deals</h2>
+    <p>Ronaq Deals is an online store based in Mailsi, District Vehari, Punjab, delivering quality products at amazing prices to customers all across Pakistan.</p>
+    <ul>
+      <li><strong>Delivery:</strong> FREE on orders above Rs 5,000. For orders of Rs 5,000 or less, delivery charges depend on your city and are shown at checkout before you place the order.</li>
+      <li><strong>Payment:</strong> Cash on Delivery, JazzCash and Easypaisa. For JazzCash/Easypaisa you will get the payment number on WhatsApp — there is no online card payment on this store.</li>
+      <li><strong>Orders:</strong> Every order placed on this website is saved in the store system and the store confirms it on WhatsApp. You can track your order above with your order number and phone number.</li>
+      <li><strong>Returns:</strong> If a product arrives damaged or wrong, contact us on WhatsApp within 7 days of delivery with a photo and your order number.</li>
+    </ul>
+  </section>
+
+  <section class="section" id="contact">
+    <h2>Contact Us</h2>
+    <p><strong>WhatsApp:</strong> <a href="https://wa.me/923372856143" target="_blank" rel="noopener">+92 337 2856143</a> (chat only — tap to open WhatsApp)</p>
+    <p><strong>Location:</strong> Mailsi, District Vehari, Punjab, Pakistan</p>
+    <p>Or send a message here and the store will reply on WhatsApp:</p>
+    <form id="contactForm">
+      <label for="contactName">Your name</label>
+      <input id="contactName" name="name" required>
+      <label for="contactPhone">Phone number (optional)</label>
+      <input id="contactPhone" name="phone" placeholder="03XXXXXXXXX">
+      <label for="contactMessage">Message</label>
+      <textarea id="contactMessage" name="message" required></textarea>
+      <div style="margin-top:14px"><button class="btn btn-gold" type="submit">Send Message</button></div>
+      <div class="form-error hidden" id="contactError"></div>
+      <div class="form-ok hidden" id="contactOk"></div>
+    </form>
+  </section>
+</div>
+
+<footer class="footer">
+  <p>© 2026 Ronaq Deals. All rights reserved. — Mailsi, District Vehari, Punjab. Delivery across Pakistan.</p>
+  <p>Cash on Delivery • JazzCash • Easypaisa &nbsp;|&nbsp; <a href="/admin">Store Admin</a></p>
+</footer>
+
+<a class="wa-float" href="https://wa.me/923372856143" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">💬</a>
+
+<nav class="bottomnav" aria-label="Store navigation">
+  <div class="bottomnav-inner">
+    <a href="/"><span class="ic">🏠</span>Home</a>
+    <a href="/#shop"><span class="ic">🛍️</span>Shop</a>
+    <a href="/cart"><span class="ic">🛒</span>Cart</a>
+    <a href="/#track"><span class="ic">📦</span>Track</a>
+  </div>
+</nav>
+
+<div class="modal-backdrop" id="productModal">
+  <div class="modal">
+    <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script src="/js/store.js"></script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Ronaq Deals</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <img src="/images/logo.png" alt="Ronaq Deals logo" onerror="this.style.display='none'">
+      <span>
+        <span class="brand-name">RONAQ DEALS</span><br>
+        <span class="brand-tag">Admin Panel</span>
+      </span>
+    </a>
+    <nav>
+      <a href="/">View Store</a>
+      <a href="#" id="logoutLink" class="hidden">Log Out</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- SETUP: shown only when no admin account exists yet -->
+  <div class="admin-card hidden" id="setupCard">
+    <h3>Create Admin Account</h3>
+    <p>No admin account exists yet. Create one now — enter your email address and a strong password (at least 8 characters). <strong>There is no preset password.</strong> Keep your password safe and do not share it with anyone. Your email address is never shown anywhere on the store.</p>
+    <form id="setupForm">
+      <label for="setupUser">Email</label>
+      <input id="setupUser" type="email" autocomplete="username" required>
+      <label for="setupPass">Password</label>
+      <input id="setupPass" type="password" autocomplete="new-password" required>
+      <div style="margin-top:14px"><button class="btn btn-red" type="submit">Create Admin Account</button></div>
+      <div class="form-error hidden" id="setupError"></div>
+    </form>
+  </div>
+
+  <!-- LOGIN -->
+  <div class="admin-card hidden" id="loginCard">
+    <h3>Admin Login</h3>
+    <form id="loginForm">
+      <label for="loginUser">Email</label>
+      <input id="loginUser" type="email" autocomplete="username" required>
+      <label for="loginPass">Password</label>
+      <input id="loginPass" type="password" autocomplete="current-password" required>
+      <div style="margin-top:14px"><button class="btn btn-red" type="submit">Log In</button></div>
+      <div class="form-error hidden" id="loginError"></div>
+    </form>
+  </div>
+
+  <!-- TOTP CODE -->
+  <div class="admin-card hidden" id="totpCard">
+    <h3>Authenticator Code</h3>
+    <p>Enter the 6-digit code from your authenticator app (Google Authenticator / Microsoft Authenticator).</p>
+    <form id="totpForm">
+      <label for="totpCode">6-digit code</label>
+      <input id="totpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <div style="margin-top:14px"><button class="btn btn-red" type="submit">Verify</button></div>
+      <div class="form-error hidden" id="totpError"></div>
+    </form>
+  </div>
+
+  <!-- TOTP SETUP -->
+  <div class="admin-card hidden" id="totpSetupCard">
+    <h3>Set Up Two-Factor Authentication</h3>
+    <p>Scan this QR code with your authenticator app, then enter the 6-digit code it shows. This extra step keeps the admin panel safe even if someone learns your password.</p>
+    <div class="qr-box"><img id="totpQr" alt="Authenticator QR code"></div>
+    <p>If you cannot scan: enter this key by hand in your authenticator app:<br><span class="mono" id="totpKey"></span></p>
+    <form id="totpEnableForm">
+      <label for="totpEnableCode">6-digit code from the app</label>
+      <input id="totpEnableCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-red" type="submit">Turn On 2FA</button>
+        <button class="btn btn-ghost" type="button" id="totpSkipBtn">Skip for now</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted)">You can turn on 2FA later. Skipping does not log you out.</p>
+      <div class="form-error hidden" id="totpSetupError"></div>
+    </form>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="hidden">
+    <div class="tabs">
+      <button class="tab active" data-tab="orders">📦 Orders</button>
+      <button class="tab" data-tab="products">🛍️ Products</button>
+      <button class="tab" data-tab="settings">⚙️ Settings</button>
+      <button class="tab" data-tab="coupons">🎟️ Coupons</button>
+      <button class="tab" data-tab="reviews">⭐ Reviews</button>
+      <button class="tab" data-tab="messages">✉️ Messages</button>
+    </div>
+
+    <div class="admin-card" id="tab-orders">
+      <h3>Orders</h3>
+      <label for="orderFilter">Filter by status</label>
+      <select id="orderFilter" class="inline">
+        <option value="">All orders</option>
+        <option>Pending</option>
+        <option>Confirmed</option>
+        <option>Shipped</option>
+        <option>Delivered</option>
+        <option>Cancelled</option>
+      </select>
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th></th></tr></thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="ordersEmpty">No orders yet. Orders placed on the website will appear here.</div>
+    </div>
+
+    <div class="admin-card hidden" id="tab-products">
+      <h3>Products</h3>
+      <button class="btn btn-red btn-small" id="addProductBtn">+ Add Product</button>
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>WhatsApp</th><th>Shown</th><th></th></tr></thead>
+          <tbody id="productsBody"></tbody>
+        </table>
+      </div>
+
+      <div id="productFormWrap" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+        <h3 id="productFormTitle">Add Product</h3>
+        <form id="productForm">
+          <input type="hidden" id="pfId">
+          <label for="pfName">Name</label>
+          <input id="pfName" required>
+          <label for="pfDesc">Description</label>
+          <textarea id="pfDesc"></textarea>
+          <label for="pfPrice">Price (PKR)</label>
+          <input id="pfPrice" type="number" min="0" step="1" required>
+          <label for="pfOld">Old price (PKR) — strikethrough price, leave empty for none</label>
+          <input id="pfOld" type="number" min="0" step="1" placeholder="e.g. 3999">
+          <label for="pfTag">Badge</label>
+          <select id="pfTag">
+            <option value="">No badge</option>
+            <option value="best">Best Seller</option>
+            <option value="deal">Hot Deal</option>
+            <option value="featured">Featured</option>
+            <option value="new">New</option>
+            <option value="special">Special Offer</option>
+          </select>
+          <label>WhatsApp button — show an order button for this product on the store?</label>
+          <div class="radio-row" id="pfWaRow">
+            <label class="radio-card"><input type="radio" name="pfWa" value="yes" checked> Yes</label>
+            <label class="radio-card"><input type="radio" name="pfWa" value="no"> No</label>
+          </div>
+          <label for="pfCategory">Category</label>
+          <select id="pfCategory"></select>
+          <label for="pfImage">Image path (e.g. /images/earbuds.jpg — leave empty for no photo)</label>
+          <input id="pfImage" placeholder="/images/...">
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+            <button class="btn btn-ghost" type="button" id="pfImageBtn">📷 Add image</button>
+            <span style="font-size:13px;color:#666">Gallery se photo chuno</span>
+          </div>
+          <input type="file" id="pfImageFile" accept="image/*" class="hidden">
+          <img id="pfImagePreview" class="hidden" alt="Product photo preview" style="max-width:140px;max-height:140px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid #ddd">
+          <label for="pfStock">Stock</label>
+          <input id="pfStock" type="number" min="0" step="1" required>
+          <label><input type="checkbox" id="pfActive" checked style="width:auto"> Show on store</label>
+          <div style="margin-top:14px;display:flex;gap:8px">
+            <button class="btn btn-red" type="submit">Save Product</button>
+            <button class="btn btn-ghost" type="button" id="productFormCancel">Cancel</button>
+          </div>
+          <div class="form-error hidden" id="productFormError"></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="admin-card hidden" id="tab-settings">
+      <h3>Store Settings</h3>
+      <form id="settingsForm">
+        <label for="setFreeMin">Free delivery when order total reaches (PKR)</label>
+        <input id="setFreeMin" type="number" min="0" step="1">
+        <label for="setFees">Delivery charges by city (JSON)</label>
+        <textarea id="setFees" class="mono" style="min-height:70px"></textarea>
+        <p style="font-size:13px;color:var(--muted)">Example: {"default": 200, "Lahore": 250, "Karachi": 300}. "default" is used for cities not listed.</p>
+        <label for="setJazz">JazzCash payment instructions (shown at checkout)</label>
+        <textarea id="setJazz"></textarea>
+        <label for="setEasy">Easypaisa payment instructions (shown at checkout)</label>
+        <textarea id="setEasy"></textarea>
+        <div style="margin-top:14px"><button class="btn btn-red" type="submit">Save Settings</button></div>
+        <div class="form-error hidden" id="settingsError"></div>
+        <div class="form-ok hidden" id="settingsOk"></div>
+      </form>
+      <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:14px">
+        <h3>Seed Store Data</h3>
+        <p style="font-size:14px;color:var(--muted)">Loads the 76 products into the database. Safe to run again — existing products are updated, never duplicated. Use this after a fresh database setup (for example on Vercel, where there is no server shell to run <span class="mono">npm run seed</span>).</p>
+        <button class="btn btn-ghost" type="button" id="seedBtn">Seed data</button>
+        <div class="form-error hidden" id="seedError"></div>
+        <div class="form-ok hidden" id="seedOk"></div>
+      </div>
+    </div>
+
+    <div class="admin-card hidden" id="tab-coupons">
+      <h3>Coupons</h3>
+      <p style="font-size:14px;color:var(--muted)">No coupon codes exist unless you create one here. Only share codes you create.</p>
+      <form id="couponForm">
+        <label for="cpCode">Code (letters/numbers, 3–30)</label>
+        <input id="cpCode" required>
+        <label for="cpType">Discount type</label>
+        <select id="cpType"><option value="percent">Percent (%)</option><option value="fixed">Fixed amount (Rs)</option></select>
+        <label for="cpValue">Discount value</label>
+        <input id="cpValue" type="number" min="1" step="1" required>
+        <label for="cpMin">Minimum order (Rs, 0 = no minimum)</label>
+        <input id="cpMin" type="number" min="0" step="1" value="0">
+        <label for="cpExp">Expiry date (optional)</label>
+        <input id="cpExp" type="date">
+        <div style="margin-top:14px"><button class="btn btn-red" type="submit">Create Coupon</button></div>
+        <div class="form-error hidden" id="couponError"></div>
+      </form>
+      <div class="table-wrap" style="margin-top:14px">
+        <table>
+          <thead><tr><th>Code</th><th>Discount</th><th>Min order</th><th>Expires</th><th></th></tr></thead>
+          <tbody id="couponsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="admin-card hidden" id="tab-reviews">
+      <h3>Customer Reviews</h3>
+      <p style="font-size:14px;color:var(--muted)">Reviews from customers appear here first. Only reviews you approve are shown on the store.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Product</th><th>Name</th><th>Rating</th><th>Review</th><th>Approved</th><th></th></tr></thead>
+          <tbody id="reviewsBody"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="reviewsEmpty">No reviews yet.</div>
+    </div>
+
+    <div class="admin-card hidden" id="tab-messages">
+      <h3>Contact Messages</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>From</th><th>Phone</th><th>Message</th><th>Date</th><th></th></tr></thead>
+          <tbody id="messagesBody"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="messagesEmpty">No messages yet.</div>
+    </div>
+  </div>
+
+  <div class="form-error hidden" id="fatalError"></div>
+</div>
+
+<script src="/js/admin.js"></script>
+</body>
+</html>
