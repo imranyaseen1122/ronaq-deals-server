@@ -297,6 +297,51 @@
       .catch(function (err) { alert(err.message); });
   }
 
+  // "Add image" button: pick a photo from the phone/gallery, shrink it in the
+  // browser (max 900px, JPEG) and store it with the product. Vercel has no
+  // persistent disk, so the photo travels as a data URL in the image field.
+  function bindImagePicker(btnId, fileId, inputId, previewId) {
+    var btn = document.getElementById(btnId);
+    var file = document.getElementById(fileId);
+    var input = document.getElementById(inputId);
+    var preview = document.getElementById(previewId);
+    if (!btn || !file || !input) return;
+    btn.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { alert('Please choose an image file.'); return; }
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var img = new Image();
+        img.onload = function () {
+          var max = 900, w = img.width, h = img.height;
+          if (w > max || h > max) { var s = Math.min(max / w, max / h); w = Math.round(w * s); h = Math.round(h * s); }
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          var dataUrl = c.toDataURL('image/jpeg', 0.8);
+          input.value = dataUrl;
+          if (preview) { preview.src = dataUrl; preview.classList.remove('hidden'); }
+        };
+        img.onerror = function () { alert('Could not read that image. Try another photo.'); };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(f);
+    });
+  }
+
+  function showImagePreview(inputId, previewId) {
+    var input = document.getElementById(inputId);
+    var preview = document.getElementById(previewId);
+    if (!input || !preview) return;
+    var v = (input.value || '').trim();
+    if (v) { preview.src = v; preview.classList.remove('hidden'); }
+    else { preview.removeAttribute('src'); preview.classList.add('hidden'); }
+  }
+
+  bindImagePicker('pfImageBtn', 'pfImageFile', 'pfImage', 'pfImagePreview');
+
   function openProductForm(product) {
     var wrap = document.getElementById('productFormWrap');
     document.getElementById('productFormTitle').textContent = product ? 'Edit Product' : 'Add Product';
@@ -311,6 +356,7 @@
     document.querySelector('input[name="pfWa"][value="no"]').checked = !waYes;
     document.getElementById('pfCategory').value = product ? product.category : categories[0];
     document.getElementById('pfImage').value = product ? product.image : '';
+    showImagePreview('pfImage', 'pfImagePreview');
     document.getElementById('pfStock').value = product ? product.stock : 0;
     document.getElementById('pfActive').checked = product ? Boolean(product.active) : true;
     document.getElementById('productFormError').classList.add('hidden');

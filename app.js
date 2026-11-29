@@ -53,8 +53,8 @@ async function query(text, params) {
 // Middleware
 // ---------------------------------------------------------------------------
 
-app.use(express.json({ limit: '256kb' }));
-app.use(express.urlencoded({ extended: false, limit: '256kb' }));
+app.use(express.json({ limit: '512kb' }));
+app.use(express.urlencoded({ extended: false, limit: '512kb' }));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -913,7 +913,7 @@ function validateProductInput(body) {
   const description = String(body.description || '').trim().slice(0, 1000);
   const price = parseInt(body.price, 10);
   const category = String(body.category || '').trim();
-  const image = String(body.image || '').trim().slice(0, 300);
+  const image = String(body.image || '').trim().slice(0, 400000);
   const stock = parseInt(body.stock, 10);
   const active = body.active !== false && body.active !== 'false';
   // WhatsApp button toggle from the admin form: Yes (default) = the product

@@ -154,6 +154,12 @@
           <select id="pfCategory"></select>
           <label for="pfImage">Image path (e.g. /images/earbuds.jpg — leave empty for no photo)</label>
           <input id="pfImage" placeholder="/images/...">
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+            <button class="btn btn-ghost" type="button" id="pfImageBtn">📷 Add image</button>
+            <span style="font-size:13px;color:#666">Gallery se photo chuno</span>
+          </div>
+          <input type="file" id="pfImageFile" accept="image/*" class="hidden">
+          <img id="pfImagePreview" class="hidden" alt="Product photo preview" style="max-width:140px;max-height:140px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid #ddd">
           <label for="pfStock">Stock</label>
           <input id="pfStock" type="number" min="0" step="1" required>
           <label><input type="checkbox" id="pfActive" checked style="width:auto"> Show on store</label>
