@@ -602,6 +602,35 @@ app.get('/api/orders/track', async (req, res) => {
   }
 });
 
+// Private watch feed for the owner's 6-hourly order checks: returns the
+// newest orders, but ONLY with the secret ORDERS_WATCH_TOKEN (set in
+// Vercel env). Without the token it answers 404, so the endpoint is
+// invisible to everyone else. No admin session is needed - a scheduled
+// check cannot log in as the admin (the password is the owner's).
+app.get('/api/watch/orders', async (req, res) => {
+  try {
+    const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
+    const provided = String(req.query.token || '');
+    if (!expected || provided.length !== expected.length ||
+        !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) {
+      return res.status(404).json({ error: 'Not found.' });
+    }
+    const result = await query(
+      `SELECT o.id, o.order_number, o.customer_name, o.phone, o.total, o.payment_method,
+              o.payment_status, o.status, o.created_at,
+              COALESCE(json_agg(json_build_object('name', i.product_name, 'quantity', i.quantity)
+                ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
+       FROM orders o
+       LEFT JOIN order_items i ON i.order_id = o.id
+       GROUP BY o.id ORDER BY o.created_at DESC LIMIT 50`,
+      []
+    );
+    res.json({ orders: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
 app.post('/api/contact', async (req, res) => {
   try {
     const name = String(req.body.name || '').trim().slice(0, 80);
