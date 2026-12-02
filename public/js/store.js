@@ -75,6 +75,7 @@
   var grid = document.getElementById('productGrid');
   if (grid) {
     loadProducts();
+    loadFlashSale();
   }
 
   function loadProducts() {
@@ -171,43 +172,87 @@
     }
     empty.classList.add('hidden');
     products.forEach(function (p, i) {
-      var card = document.createElement('div');
-      card.className = 'card';
-      // First screen photos load at once (eager); the rest load on scroll (lazy)
-      // so the store opens fast instead of downloading all 76 photos up front.
-      var loading = i < 6 ? 'eager' : 'lazy';
-      var imgHtml = p.image
-        ? '<div class="card-img-wrap">' + tagBadge(p) + '<img class="card-img" src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '" loading="' + loading + '"></div>'
-        : '<div class="card-img-wrap">' + tagBadge(p) + '<div class="card-img-empty">📦<br>Photo coming soon</div></div>';
-      var waHtml = waButtonHtml(p, '💬 WhatsApp');
-      card.innerHTML =
-        imgHtml +
-        '<div class="card-body">' +
-          '<div class="card-cat">' + escapeHtml(p.category) + '</div>' +
-          '<div class="card-name">' + escapeHtml(p.name) + '</div>' +
-          '<div class="card-price">' + priceHtml(p) + '</div>' +
-          stockLabel(p) +
-          '<div class="card-actions">' +
-            '<button class="btn btn-gold btn-small" data-add="' + p.id + '"' + (p.stock <= 0 ? ' disabled' : '') + '>Add to Cart</button>' +
-            '<button class="btn btn-ghost btn-small" data-view="' + p.id + '">Details</button>' +
-          '</div>' +
-          (waHtml ? '<div class="card-wa">' + waHtml + '</div>' : '') +
-        '</div>';
-      grid.appendChild(card);
+      grid.appendChild(buildCard(p, i));
     });
-    grid.querySelectorAll('[data-add]').forEach(function (btn) {
+    bindCardButtons(grid);
+  }
+
+  // One card builder for the main grid and the Flash Sale row, so both
+  // show the same photo, price, struck-through old price and SAVE % badge.
+  function buildCard(p, i) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    // First screen photos load at once (eager); the rest load on scroll (lazy)
+    // so the store opens fast instead of downloading all 76 photos up front.
+    var loading = i < 6 ? 'eager' : 'lazy';
+    var imgHtml = p.image
+      ? '<div class="card-img-wrap">' + tagBadge(p) + '<img class="card-img" src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '" loading="' + loading + '"></div>'
+      : '<div class="card-img-wrap">' + tagBadge(p) + '<div class="card-img-empty">📦<br>Photo coming soon</div></div>';
+    var waHtml = waButtonHtml(p, '💬 WhatsApp');
+    card.innerHTML =
+      imgHtml +
+      '<div class="card-body">' +
+        '<div class="card-cat">' + escapeHtml(p.category) + '</div>' +
+        '<div class="card-name">' + escapeHtml(p.name) + '</div>' +
+        '<div class="card-price">' + priceHtml(p) + '</div>' +
+        stockLabel(p) +
+        '<div class="card-actions">' +
+          '<button class="btn btn-gold btn-small" data-add="' + p.id + '"' + (p.stock <= 0 ? ' disabled' : '') + '>Add to Cart</button>' +
+          '<button class="btn btn-ghost btn-small" data-view="' + p.id + '">Details</button>' +
+        '</div>' +
+        (waHtml ? '<div class="card-wa">' + waHtml + '</div>' : '') +
+      '</div>';
+    return card;
+  }
+
+  function bindCardButtons(container) {
+    container.querySelectorAll('[data-add]').forEach(function (btn) {
       btn.addEventListener('click', function () { addToCart(parseInt(btn.dataset.add, 10), 1); });
     });
-    grid.querySelectorAll('[data-view]').forEach(function (btn) {
+    container.querySelectorAll('[data-view]').forEach(function (btn) {
       btn.addEventListener('click', function () { openProductModal(parseInt(btn.dataset.view, 10)); });
     });
-    grid.querySelectorAll('.card-img, .card-name').forEach(function (el) {
+    container.querySelectorAll('.card-img, .card-name').forEach(function (el) {
       el.addEventListener('click', function () {
         var card = el.closest('.card');
         var viewBtn = card && card.querySelector('[data-view]');
         if (viewBtn) openProductModal(parseInt(viewBtn.dataset.view, 10));
       });
     });
+  }
+
+  // Flash Sale (the Daraz pattern): the most-discounted products, taken
+  // from the real catalogue — only products with a struck-through old price
+  // and stock qualify, sorted by biggest saving first. Fetched once from
+  // the full catalogue so searching/filtering never shrinks the row.
+  function loadFlashSale() {
+    var section = document.getElementById('flashSale');
+    var flashGrid = document.getElementById('flashGrid');
+    if (!section || !flashGrid) return;
+    fetch('/api/products')
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data.error) throw new Error(data.error);
+        renderFlashSale(data.products || []);
+      })
+      .catch(function () { section.classList.add('hidden'); });
+  }
+
+  function renderFlashSale(products) {
+    var section = document.getElementById('flashSale');
+    var flashGrid = document.getElementById('flashGrid');
+    if (!section || !flashGrid) return;
+    var discounted = products.filter(function (p) {
+      return p.old_price && p.old_price > p.price && p.stock > 0;
+    }).sort(function (a, b) { return savePercent(b) - savePercent(a); }).slice(0, 8);
+    flashGrid.innerHTML = '';
+    if (discounted.length === 0) { section.classList.add('hidden'); return; }
+    discounted.forEach(function (p, i) {
+      productsById[p.id] = p;
+      flashGrid.appendChild(buildCard(p, i));
+    });
+    bindCardButtons(flashGrid);
+    section.classList.remove('hidden');
   }
 
   var searchBox = document.getElementById('searchBox');
