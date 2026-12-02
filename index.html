@@ -156,6 +156,39 @@
   </div>
 </div>
 
+<div class="list-drawer" id="orderDrawer">
+  <div class="list-panel">
+    <button class="modal-close" id="orderClose" aria-label="Close">✕</button>
+    <h2>📝 Order Product</h2>
+    <p><strong id="orderProductName"></strong></p>
+    <p style="font-size:14px;color:var(--muted)" id="orderProductPrice"></p>
+    <form id="orderForm">
+      <label for="orderQty">Quantity</label>
+      <input id="orderQty" type="number" min="1" value="1" required>
+      <label for="orderName">Your name</label>
+      <input id="orderName" required>
+      <label for="orderPhone">Phone (03XXXXXXXXX)</label>
+      <input id="orderPhone" inputmode="tel" required>
+      <label for="orderCity">City</label>
+      <input id="orderCity" placeholder="e.g. Mailsi" required>
+      <label for="orderAddress">Full delivery address</label>
+      <textarea id="orderAddress" required></textarea>
+      <label for="orderNotes">Notes (optional)</label>
+      <textarea id="orderNotes" style="min-height:60px"></textarea>
+      <label>Payment method</label>
+      <div class="radio-row">
+        <label class="radio-card"><input type="radio" name="orderPay" value="COD" checked> 💵 Cash on Delivery</label>
+        <label class="radio-card"><input type="radio" name="orderPay" value="JazzCash"> 📱 JazzCash</label>
+        <label class="radio-card"><input type="radio" name="orderPay" value="Easypaisa"> 📱 Easypaisa</label>
+      </div>
+      <p style="font-size:13px;color:var(--muted)">Delivery FREE on orders above Rs 5,000. Cash on Delivery available. JazzCash/Easypaisa number WhatsApp par milega.</p>
+      <div style="margin-top:14px"><button class="btn btn-red" type="submit">Place Order</button></div>
+      <div class="form-error hidden" id="orderError"></div>
+    </form>
+    <div class="form-ok hidden" id="orderOk"></div>
+  </div>
+</div>
+
 <script src="/js/store.js"></script>
 <script>window.RONAQ_ASSISTANT = { kind: 'deals' };</script>
 <script src="/js/assistant.js" defer></script>

@@ -199,6 +199,7 @@
         '<div class="card-actions">' +
           '<button class="btn btn-gold btn-small" data-add="' + p.id + '"' + (p.stock <= 0 ? ' disabled' : '') + '>Add to Cart</button>' +
           '<button class="btn btn-ghost btn-small" data-view="' + p.id + '">Details</button>' +
+          '<button class="btn btn-red btn-small" data-order="' + p.id + '"' + (p.stock <= 0 ? ' disabled' : '') + '>📝 Order</button>' +
         '</div>' +
         (waHtml ? '<div class="card-wa">' + waHtml + '</div>' : '') +
       '</div>';
@@ -211,6 +212,9 @@
     });
     container.querySelectorAll('[data-view]').forEach(function (btn) {
       btn.addEventListener('click', function () { openProductModal(parseInt(btn.dataset.view, 10)); });
+    });
+    container.querySelectorAll('[data-order]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openOrder(parseInt(btn.dataset.order, 10)); });
     });
     container.querySelectorAll('.card-img, .card-name').forEach(function (el) {
       el.addEventListener('click', function () {
@@ -254,6 +258,86 @@
     bindCardButtons(flashGrid);
     section.classList.remove('hidden');
   }
+
+  // ---- Quick order (same one-tap flow as the Digital store) ----
+  // "📝 Order" on a product card opens this drawer; the order is saved by
+  // POST /api/orders and appears in the admin Orders tab, just like a
+  // cart checkout order. No WhatsApp step is needed for the order itself.
+  var orderDrawer = document.getElementById('orderDrawer');
+  var orderForm = document.getElementById('orderForm');
+  var orderProductId = null;
+
+  function openOrder(id) {
+    var p = productsById[id];
+    if (!p || !orderDrawer || !orderForm) return;
+    orderProductId = id;
+    document.getElementById('orderProductName').textContent = p.name;
+    document.getElementById('orderProductPrice').textContent =
+      formatRs(p.price) + (p.old_price && p.old_price > p.price ? '  (was ' + formatRs(p.old_price) + ')' : '') +
+      ' • In stock: ' + p.stock;
+    var qtyInput = document.getElementById('orderQty');
+    qtyInput.max = p.stock;
+    qtyInput.value = 1;
+    var okEl = document.getElementById('orderOk');
+    var errEl = document.getElementById('orderError');
+    okEl.classList.add('hidden');
+    okEl.textContent = '';
+    errEl.classList.add('hidden');
+    errEl.textContent = '';
+    orderForm.classList.remove('hidden');
+    orderDrawer.classList.add('open');
+  }
+  function closeOrder() { if (orderDrawer) orderDrawer.classList.remove('open'); }
+
+  var orderClose = document.getElementById('orderClose');
+  if (orderClose) orderClose.addEventListener('click', closeOrder);
+  if (orderDrawer) {
+    orderDrawer.addEventListener('click', function (e) { if (e.target === orderDrawer) closeOrder(); });
+  }
+
+  if (orderForm) orderForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var errEl = document.getElementById('orderError');
+    var okEl = document.getElementById('orderOk');
+    errEl.classList.add('hidden');
+    errEl.textContent = '';
+    okEl.classList.add('hidden');
+    okEl.textContent = '';
+    var pay = document.querySelector('input[name="orderPay"]:checked');
+    var qty = parseInt(document.getElementById('orderQty').value, 10) || 1;
+    var payload = {
+      name: document.getElementById('orderName').value.trim(),
+      phone: document.getElementById('orderPhone').value.trim(),
+      city: document.getElementById('orderCity').value.trim(),
+      address: document.getElementById('orderAddress').value.trim(),
+      notes: document.getElementById('orderNotes').value.trim(),
+      payment_method: pay ? pay.value : '',
+      coupon: '',
+      items: [{ id: orderProductId, quantity: qty }],
+    };
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+      .then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) throw new Error(data.error || 'Request failed.');
+          return data;
+        });
+      })
+      .then(function (data) {
+        orderForm.classList.add('hidden');
+        okEl.innerHTML = 'Order mil gaya! <strong>' + escapeHtml(data.order_number) + '</strong>' +
+          '<br>Total: ' + escapeHtml(formatRs(data.total)) + ' • Payment: ' + escapeHtml(data.payment_method) +
+          '<br>Store aap ko WhatsApp par confirm karega. Apna order number track karne ke liye save kar lein.';
+        okEl.classList.remove('hidden');
+      })
+      .catch(function (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      });
+  });
 
   var searchBox = document.getElementById('searchBox');
   if (searchBox) {

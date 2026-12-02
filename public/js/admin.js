@@ -226,7 +226,7 @@
                   return '<option' + (s === o.status ? ' selected' : '') + '>' + s + '</option>';
                 }).join('') +
               '</select></td>' +
-            '<td><button class="btn btn-ghost btn-small" data-save-order="' + o.id + '">Save</button></td>';
+            '<td><button class="btn btn-ghost btn-small" data-save-order="' + o.id + '">Save</button> <button class="btn btn-ghost btn-small" data-del-order="' + o.id + '" data-num="' + escapeHtml(o.order_number) + '">Delete</button></td>';
           body.appendChild(tr);
         });
         body.querySelectorAll('[data-save-order]').forEach(function (btn) {
@@ -239,6 +239,14 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ status: statusSel.value, payment_status: paySel.value }),
             })
+              .then(function () { loadOrders(); })
+              .catch(function (err) { alert(err.message); });
+          });
+        });
+        body.querySelectorAll('[data-del-order]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (!confirm('Delete this order?\n\n' + btn.dataset.num + '\nStock wapas aa jayega.')) return;
+            api('/api/admin/orders/' + btn.dataset.delOrder, { method: 'DELETE' })
               .then(function () { loadOrders(); })
               .catch(function (err) { alert(err.message); });
           });

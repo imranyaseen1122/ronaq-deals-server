@@ -935,6 +935,40 @@ app.put('/api/admin/orders/:id', requireAdmin, async (req, res) => {
 // Admin API: products
 // ---------------------------------------------------------------------------
 
+// Admin can remove a test or spam order. Stock the order took is put
+// back on the products first (same idea as the Digital store's delete).
+app.delete('/api/admin/orders/:id', requireAdmin, async (req, res) => {
+  if (!dbAvailable()) {
+    return res.status(503).json({ error: 'Database is not set up yet.' });
+  }
+  const client = await pool.connect();
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid order.' });
+    await client.query('BEGIN');
+    const items = await client.query('SELECT product_id, quantity FROM order_items WHERE order_id = $1', [id]);
+    for (const it of items.rows) {
+      await client.query('UPDATE products SET stock = stock + $2 WHERE id = $1', [it.product_id, it.quantity]);
+    }
+    const result = await client.query('DELETE FROM orders WHERE id = $1', [id]);
+    if (result.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackErr) {
+      // ignore - connection may already be released
+    }
+    handleError(res, err);
+  } finally {
+    client.release();
+  }
+});
+
 app.get('/api/admin/products', requireAdmin, async (req, res) => {
   try {
     const result = await query(
