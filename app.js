@@ -49,6 +49,37 @@ async function query(text, params) {
   return pool.query(text, params);
 }
 
+// Admin stats: how many people came (page visits) and how many tapped
+// WhatsApp. Both are counted on the server so the admin page can show
+// them — Analytics alone cannot feed the admin page. One row per visit
+// (once per browser session, counted by the storefront) and one row per
+// WhatsApp tap. No names, phone numbers or addresses are ever stored.
+const STATS_DDL =
+  `CREATE TABLE IF NOT EXISTS page_visits (
+     id SERIAL PRIMARY KEY,
+     store TEXT NOT NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   );
+   CREATE TABLE IF NOT EXISTS whatsapp_clicks (
+     id SERIAL PRIMARY KEY,
+     store TEXT NOT NULL,
+     source TEXT NOT NULL DEFAULT 'store',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   )`;
+
+let statsTablesPromise = null;
+function ensureStatsTables() {
+  if (!statsTablesPromise) {
+    statsTablesPromise = dbAvailable()
+      ? pool.query(STATS_DDL).catch((err) => {
+          statsTablesPromise = null;
+          throw err;
+        })
+      : Promise.resolve();
+  }
+  return statsTablesPromise;
+}
+
 // ---------------------------------------------------------------------------
 // Middleware
 // ---------------------------------------------------------------------------
@@ -444,6 +475,26 @@ app.post('/api/checkout-quote', async (req, res) => {
   } catch (err) {
     handleError(res, err);
   }
+});
+
+// Admin stats counters (public, fire-and-forget from the storefront).
+// A tap or a visit must never break the store, so failures are swallowed
+// on both ends and the response is always { ok: true }.
+app.post('/api/whatsapp-click', async (req, res) => {
+  try {
+    await ensureStatsTables();
+    const source = String(((req.body || {}).source || 'store')).slice(0, 100);
+    await query('INSERT INTO whatsapp_clicks (store, source) VALUES ($1, $2)', ['deals', source]);
+  } catch (err) { /* count is best-effort; never break the storefront */ }
+  res.json({ ok: true });
+});
+
+app.post('/api/visit', async (req, res) => {
+  try {
+    await ensureStatsTables();
+    await query('INSERT INTO page_visits (store) VALUES ($1)', ['deals']);
+  } catch (err) { /* best-effort */ }
+  res.json({ ok: true });
 });
 
 app.post('/api/orders', async (req, res) => {
@@ -845,6 +896,18 @@ app.post('/api/admin/seed', requireAdmin, async (req, res) => {
 // ---------------------------------------------------------------------------
 // Admin API: orders
 // ---------------------------------------------------------------------------
+
+// Admin stats: how many people came (visits) and how many tapped WhatsApp.
+app.get('/api/admin/stats', requireAdmin, async (req, res) => {
+  try {
+    await ensureStatsTables();
+    const visits = await query('SELECT COUNT(*)::int AS n FROM page_visits WHERE store = $1', ['deals']);
+    const taps = await query('SELECT COUNT(*)::int AS n FROM whatsapp_clicks WHERE store = $1', ['deals']);
+    res.json({ visitors: visits.rows[0].n, whatsapp_clicks: taps.rows[0].n });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
 
 app.get('/api/admin/orders', requireAdmin, async (req, res) => {
   try {

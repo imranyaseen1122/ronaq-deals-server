@@ -15,10 +15,25 @@
   // Google Analytics: measure what customers actually do (see store.js).
   // Guarded so checkout still works if Analytics is blocked. Never sends
   // names, phone numbers or addresses.
+  // The admin page shows how many people tapped WhatsApp, so each tap
+  // is also counted on the server. Best-effort only: a failed count
+  // never breaks checkout. No names, phone numbers or addresses sent.
+  function countOnServer(path, payload) {
+    try {
+      var body = JSON.stringify(payload || {});
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(path, new Blob([body], { type: 'application/json' }));
+      } else if (window.fetch) {
+        fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+      }
+    } catch (err) { /* ignore */ }
+  }
+
   function trackEvent(name, params) {
     try {
       if (typeof gtag === 'function') gtag('event', name, params || {});
     } catch (err) { /* ignore */ }
+    if (name === 'whatsapp_click') countOnServer('/api/whatsapp-click', { source: params && params.item_name });
   }
 
   // Every WhatsApp tap on the cart page counts as one customer action.

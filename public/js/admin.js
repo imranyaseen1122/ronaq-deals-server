@@ -172,6 +172,7 @@
     show('dashboard');
     show('logoutLink');
     loadOrders();
+    loadStats();
     loadedTabs.orders = true;
   }
 
@@ -192,6 +193,16 @@
       if (name === 'messages') loadMessages();
     });
   });
+
+  // ---- Stats: how many people came, how many tapped WhatsApp ----
+  function loadStats() {
+    api('/api/admin/stats')
+      .then(function (data) {
+        document.getElementById('statVisitors').textContent = String(data.visitors || 0);
+        document.getElementById('statWhatsapp').textContent = String(data.whatsapp_clicks || 0);
+      })
+      .catch(function () { /* stats are best-effort */ });
+  }
 
   // ---- Orders ----
   function loadOrders() {
