@@ -12,6 +12,23 @@
   function escapeHtml(value) { return window.SDP.escapeHtml(value); }
   function formatRs(amount) { return window.SDP.formatRs(amount); }
 
+  // Google Analytics: measure what customers actually do (see store.js).
+  // Guarded so checkout still works if Analytics is blocked. Never sends
+  // names, phone numbers or addresses.
+  function trackEvent(name, params) {
+    try {
+      if (typeof gtag === 'function') gtag('event', name, params || {});
+    } catch (err) { /* ignore */ }
+  }
+
+  // Every WhatsApp tap on the cart page counts as one customer action.
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="https://wa.me/"]') : null;
+    if (!a) return;
+    var name = (a.textContent || '').replace(/[^\p{L}\p{N} ]/gu, '').trim() || 'store';
+    trackEvent('whatsapp_click', { item_name: name });
+  });
+
   function cartItems() {
     var cart = window.SDP.getCart();
     return Object.keys(cart).map(function (id) {
@@ -274,6 +291,14 @@
         }
         document.getElementById('confirmationSection').classList.remove('hidden');
         wireCopyOrder(orderSummary);
+        trackEvent('purchase', {
+          transaction_id: data.order_number,
+          value: Number(data.total) || 0,
+          currency: 'PKR',
+          items: itemsForSummary.map(function (it) {
+            return { item_name: it.name, price: Number(it.price) || 0, quantity: it.quantity };
+          }),
+        });
         window.scrollTo(0, 0);
       })
       .catch(function () {

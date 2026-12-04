@@ -20,6 +20,33 @@
     return 'Rs ' + Number(amount || 0).toLocaleString('en-PK');
   }
 
+  // Google Analytics: measure what customers actually do. Until now the
+  // stores only counted page views — WhatsApp taps and orders were
+  // invisible in Analytics. Guarded so the store still works if Analytics
+  // is blocked. Never sends names, phone numbers or addresses.
+  function trackEvent(name, params) {
+    try {
+      if (typeof gtag === 'function') gtag('event', name, params || {});
+    } catch (err) { /* ignore */ }
+  }
+
+  // Every WhatsApp tap on the storefront (product card, details modal,
+  // hero, floating button, footer, assistant panel) counts as one
+  // customer action, with the product name when it is on a card.
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="https://wa.me/"]') : null;
+    if (!a) return;
+    var name = 'store';
+    var panel = a.closest('.ra-panel');
+    var card = a.closest('.card');
+    var modal = a.closest('.modal');
+    if (panel) name = 'assistant';
+    else if (card && card.querySelector('.card-name')) name = card.querySelector('.card-name').textContent.trim();
+    else if (modal && modal.querySelector('h2, h3')) name = modal.querySelector('h2, h3').textContent.trim();
+    else if (a.textContent) name = a.textContent.replace(/[^\p{L}\p{N} ]/gu, '').trim() || 'store';
+    trackEvent('whatsapp_click', { item_name: name });
+  });
+
   // ---- Cart (stored on the customer's own phone until checkout) ----
   function getCart() {
     try {
@@ -208,7 +235,16 @@
 
   function bindCardButtons(container) {
     container.querySelectorAll('[data-add]').forEach(function (btn) {
-      btn.addEventListener('click', function () { addToCart(parseInt(btn.dataset.add, 10), 1); });
+      btn.addEventListener('click', function () {
+        var id = parseInt(btn.dataset.add, 10);
+        var p = productsById[id];
+        addToCart(id, 1);
+        if (p) trackEvent('add_to_cart', {
+          items: [{ item_id: String(p.id), item_name: p.name, price: Number(p.price) || 0, quantity: 1 }],
+          value: Number(p.price) || 0,
+          currency: 'PKR',
+        });
+      });
     });
     container.querySelectorAll('[data-view]').forEach(function (btn) {
       btn.addEventListener('click', function () { openProductModal(parseInt(btn.dataset.view, 10)); });
@@ -332,6 +368,11 @@
           '<br>Total: ' + escapeHtml(formatRs(data.total)) + ' • Payment: ' + escapeHtml(data.payment_method) +
           '<br>Store aap ko WhatsApp par confirm karega. Apna order number track karne ke liye save kar lein.';
         okEl.classList.remove('hidden');
+        trackEvent('purchase', {
+          transaction_id: data.order_number,
+          value: Number(data.total) || 0,
+          currency: 'PKR',
+        });
       })
       .catch(function (err) {
         errEl.textContent = err.message;
