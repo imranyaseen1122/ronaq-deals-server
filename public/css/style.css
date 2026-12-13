@@ -309,3 +309,49 @@ select.inline { width: auto; padding: 7px 9px; font-size: 13px; }
   .wa-float { bottom: 76px; }
   .footer { padding-bottom: 90px; }
 }
+
+/* design-2026-12-13: fresh light theme — warm ivory, deep emerald, coral accent */
+:root {
+  --navy: #064e3b; --navy-2: #065f46; --navy-3: #047857;
+  --gold: #f97316; --gold-dark: #ea580c; --gold-soft: #ffedd5;
+  --ink: #17201b; --muted: #5b6b62; --line: #e7e0d4;
+  --bg: #faf6ef; --card: #ffffff;
+}
+body { background: linear-gradient(180deg, #fdfaf4, #faf6ef 320px); }
+a { color: #047857; }
+.topbar { background: rgba(255,251,243,.95); color: var(--ink); border-bottom: 2px solid #f97316; box-shadow: 0 2px 10px rgba(6,78,59,.08); }
+.brand { color: var(--ink); }
+.brand-tag { color: #047857; }
+.topbar nav a { color: var(--ink); }
+.topbar nav a:hover { background: rgba(249,115,22,.14); }
+.cart-count { color: #fff; }
+.hero {
+  background:
+    radial-gradient(620px 300px at 88% 0%, rgba(249,115,22,.45), transparent 60%),
+    radial-gradient(520px 280px at 8% 110%, rgba(16,185,129,.35), transparent 60%),
+    linear-gradient(135deg, #064e3b, #065f46 55%, #047857);
+  border: 0; border-bottom: 5px solid #f97316; border-radius: 20px;
+  box-shadow: 0 18px 44px rgba(6,78,59,.25);
+}
+.hero-eyebrow { color: #fdba74; }
+.hero h1 .gold { color: #fdba74; }
+.sale-line { display: inline-block; background: #f97316; color: #fff; font-weight: 800; border-radius: 999px; padding: 7px 14px; margin-top: 10px; }
+.btn { border-radius: 12px; }
+.btn-gold { color: #fff; box-shadow: 0 6px 16px rgba(249,115,22,.35); }
+.btn-white { color: #064e3b; }
+.chip.active { color: #fff; }
+.tag-badge { color: #fff; }
+.card { border-radius: 18px; box-shadow: 0 4px 16px rgba(23,32,27,.06); }
+.card:hover { transform: translateY(-6px); border-color: rgba(249,115,22,.6); box-shadow: 0 18px 38px rgba(6,78,59,.16); }
+.card-img-wrap::after { background: none; }
+.card-img, .card-img-empty { background: #f3ede2; }
+.card-price { color: #ea580c; }
+.offer, .section, .notice { border-radius: 16px; box-shadow: 0 4px 14px rgba(23,32,27,.05); }
+.modal-close { background: #f3ede2; }
+form input, form select, form textarea { background: #fff; }
+.pay-note { background: #fff7ed; border-color: #fed7aa; color: #7c2d12; }
+.form-error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.form-ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.badge { background: #f3ede2; }
+.bottomnav { background: #064e3b; border-top-color: #f97316; }
+.tab.active { color: #fff; }
