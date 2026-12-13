@@ -81,42 +81,12 @@ function ensureStatsTables() {
 }
 
 
-// One-time 5% price reduction (owner request, 2026-12-13). Runs once on the
-// first catalogue request after deploy: the price_adjustments primary key
-// makes it race-safe across serverless instances, and old_price is untouched.
-let priceCutPromise = null;
-function ensurePriceCut20261213() {
-  if (!priceCutPromise) {
-    priceCutPromise = (async () => {
-      if (!dbAvailable()) return;
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        await client.query(
-          `CREATE TABLE IF NOT EXISTS price_adjustments (
-             key TEXT PRIMARY KEY,
-             applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-           )`
-        );
-        const ins = await client.query(
-          `INSERT INTO price_adjustments (key) VALUES ('price_cut_5pct_2026_12_13')
-           ON CONFLICT (key) DO NOTHING RETURNING key`
-        );
-        if (ins.rowCount === 1) {
-          await client.query('UPDATE products SET price = ROUND(price * 0.95)::int, updated_at = NOW()');
-        }
-        await client.query('COMMIT');
-      } catch (err) {
-        await client.query('ROLLBACK').catch(() => {});
-        priceCutPromise = null;
-        throw err;
-      } finally {
-        client.release();
-      }
-    })();
-  }
-  return priceCutPromise;
-}
+// One-time 5% price reduction (owner request, 2026-12-13) was applied on
+// 2026-12-13 via a temporary migration (price_adjustments key
+// 'price_cut_5pct_2026_12_13'); verified live (e.g. Earbuds Rs 877). The
+// migration code was removed from the request path the same day because
+// re-running its check on fresh serverless instances made GET /api/products
+// fail with 500. Prices must NOT be cut again.
 
 // ---------------------------------------------------------------------------
 // Middleware
@@ -339,7 +309,6 @@ app.get('/admin', (req, res) => {
 app.get('/api/products', async (req, res) => {
   setPublicCache(res);
   try {
-    await ensurePriceCut20261213();
     const category = String(req.query.category || '').trim();
     const search = String(req.query.q || '').trim();
     const clauses = ['active = TRUE'];
