@@ -865,8 +865,8 @@ const SETTINGS = [
   ['delivery_fees', JSON.stringify({ default: 200 })],
   // Manual payment instructions shown at checkout. The JazzCash/Easypaisa
   // numbers are shared on WhatsApp until the admin saves them here.
-  ['jazzcash_instructions', 'JazzCash number WhatsApp par milega. Order ke baad WhatsApp par rabta karein.'],
-  ['easypaisa_instructions', 'Easypaisa number WhatsApp par milega. Order ke baad WhatsApp par rabta karein.'],
+  ['jazzcash_instructions', 'You will get the JazzCash number on WhatsApp. Please contact us on WhatsApp after placing your order.'],
+  ['easypaisa_instructions', 'You will get the Easypaisa number on WhatsApp. Please contact us on WhatsApp after placing your order.'],
   ['store_whatsapp', process.env.STORE_WHATSAPP || '+923372856143'],
   ['store_city', 'Mailsi, District Vehari, Punjab'],
 ];

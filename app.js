@@ -188,8 +188,8 @@ const PAYMENT_METHODS = ['COD', 'JazzCash', 'Easypaisa'];
 const DEFAULT_SETTINGS = {
   free_delivery_min: '5000',
   delivery_fees: JSON.stringify({ default: 200 }),
-  jazzcash_instructions: 'JazzCash number WhatsApp par milega. Order ke baad WhatsApp par rabta karein.',
-  easypaisa_instructions: 'Easypaisa number WhatsApp par milega. Order ke baad WhatsApp par rabta karein.',
+  jazzcash_instructions: 'You will get the JazzCash number on WhatsApp. Please contact us on WhatsApp after placing your order.',
+  easypaisa_instructions: 'You will get the Easypaisa number on WhatsApp. Please contact us on WhatsApp after placing your order.',
   store_whatsapp: '+923372856143',
   store_city: 'Mailsi, District Vehari, Punjab',
 };
@@ -667,6 +667,26 @@ app.get('/api/orders/track', async (req, res) => {
 });
 
 
+
+
+// TEMP one-off (2026-12-15): English conversion of DB text. Token-gated
+// with ORDERS_WATCH_TOKEN; removed immediately after use.
+app.post('/api/temp-english-20261215', async (req, res) => {
+  try {
+    const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
+    const provided = String(req.query.token || '');
+    if (!expected || provided.length !== expected.length ||
+        !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) {
+      return res.status(404).json({ error: 'Not found.' });
+    }
+
+    await query("INSERT INTO settings (key, value) VALUES ('jazzcash_instructions', $1), ('easypaisa_instructions', $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+      ['You will get the JazzCash number on WhatsApp. Please contact us on WhatsApp after placing your order.',
+       'You will get the Easypaisa number on WhatsApp. Please contact us on WhatsApp after placing your order.']);
+    clearSettingsCache();
+    res.json({ ok: true, done: 'settings' });
+  } catch (err) { handleError(res, err); }
+});
 
 // Private watch feed for the owner's 6-hourly order checks: returns the
 // newest orders, but ONLY with the secret ORDERS_WATCH_TOKEN (set in

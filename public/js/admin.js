@@ -279,7 +279,7 @@
         });
         body.querySelectorAll('[data-del-order]').forEach(function (btn) {
           btn.addEventListener('click', function () {
-            if (!confirm('Delete this order?\n\n' + btn.dataset.num + '\nStock wapas aa jayega.')) return;
+            if (!confirm('Delete this order?\n\n' + btn.dataset.num + '\nThe stock will be restored.')) return;
             api('/api/admin/orders/' + btn.dataset.delOrder, { method: 'DELETE' })
               .then(function () { loadOrders(); })
               .catch(function (err) { alert(err.message); });

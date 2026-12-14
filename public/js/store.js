@@ -388,9 +388,9 @@
       })
       .then(function (data) {
         orderForm.classList.add('hidden');
-        okEl.innerHTML = 'Order mil gaya! <strong>' + escapeHtml(data.order_number) + '</strong>' +
+        okEl.innerHTML = 'Order received! <strong>' + escapeHtml(data.order_number) + '</strong>' +
           '<br>Total: ' + escapeHtml(formatRs(data.total)) + ' • Payment: ' + escapeHtml(data.payment_method) +
-          '<br>Store aap ko WhatsApp par confirm karega. Apna order number track karne ke liye save kar lein.';
+          '<br>The store will confirm your order on WhatsApp. Save your order number to track it.';
         okEl.classList.remove('hidden');
         trackEvent('purchase', {
           transaction_id: data.order_number,

@@ -67,86 +67,86 @@
     var settings = ctx.settings || {};
     var wa = ctx.wa || waLink(settings.store_whatsapp);
 
-    if (!text) return { text: 'Kuch likhein — price, delivery, payment ya order ke baare mein pooch sakte hain.', wa: false };
+    if (!text) return { text: 'Please type something — you can ask about price, delivery, payment or your order.', wa: false };
 
     if (has(text, ['salam', 'assalam', 'aoa', 'hello', 'hi', 'hey', 'salaam'])) {
-      return { text: 'Wa Alaikum Assalam! Main Ronaq Assistant hoon. Price, delivery, payment ya order ke baare mein pooch sakte hain. 😊', wa: false };
+      return { text: 'Hello! I am Ronaq Assistant. You can ask about price, delivery, payment or your order. 😊', wa: false };
     }
     if (has(text, ['aap kon', 'tum kon', 'kon ho', 'assistant', 'robot', 'bot'])) {
-      return { text: 'Main Ronaq Assistant hoon — store ka auto-helper. Main yahan hoon ya Imran na ho, main aap ki madad kar sakta hoon. Price, delivery, payment ya order ke baare mein pooch lein.', wa: false };
+      return { text: 'I am Ronaq Assistant — the store auto-helper. Whether Imran is here or not, I can help you. Ask about price, delivery, payment or your order.', wa: false };
     }
     if (has(text, ['shukriya', 'thank', 'shukran', 'jazak'])) {
-      return { text: 'Koi baat nahi! 😊 Aur kuch chahiye to pooch lein.', wa: false };
+      return { text: 'You are welcome! 😊 Ask if you need anything else.', wa: false };
     }
     if (has(text, ['track', 'parcel', 'order kahan', 'status', 'pohncha', 'pohanch', 'kab aye', 'kab aaye'])) {
-      if (!isDeals) return { text: 'Services ke order ka status WhatsApp par pooch lein — Imran aap ko bata denge.', wa: true };
-      return { text: 'Apna order number likhein (jaise SDP-12345678).', wa: false, action: 'track-start' };
+      if (!isDeals) return { text: 'Please ask for your service order status on WhatsApp — Imran will tell you.', wa: true };
+      return { text: 'Please type your order number (like SDP-12345678).', wa: false, action: 'track-start' };
     }
     if (has(text, ['delivery', 'dc', 'charges', 'charge', 'fee', 'deliver'])) {
-      if (!isDeals) return { text: 'Ye digital services hain — in ki koi delivery nahi hoti, service WhatsApp par milti hai.', wa: false };
+      if (!isDeals) return { text: 'These are digital services — there is no delivery; the service is provided on WhatsApp.', wa: false };
       var min = parseInt(settings.free_delivery_min, 10) || 5000;
       var fees = settings.delivery_fees || {};
       var cities = Object.keys(fees);
       for (var i = 0; i < cities.length; i++) {
         if (text.indexOf(norm(cities[i])) !== -1) {
-          return { text: cities[i] + ' mein delivery charges ' + fmtPrice(fees[cities[i]]) + ' hain. ' + fmtPrice(min) + ' ya zyada ka order ho to delivery FREE hai.', wa: false };
+          return { text: 'Delivery charges in ' + cities[i] + ' are ' + fmtPrice(fees[cities[i]]) + '. Delivery is FREE on orders of ' + fmtPrice(min) + ' or more.', wa: false };
         }
       }
-      return { text: fmtPrice(min) + ' ya zyada ka order ho to delivery FREE hai. Is se kam par sheher ke hisaab se charges hain — apna sheher likhein, main charges bata doon.', wa: false };
+      return { text: 'Delivery is FREE on orders of ' + fmtPrice(min) + ' or more. Below that, charges depend on your city — type your city and I will tell you the charges.', wa: false };
     }
     if (has(text, ['kab', 'kitne din', 'din mein', 'time', 'der', 'late'])) {
-      return { text: 'Delivery ka time aap ke sheher par depend karta hai — order ke baad Imran aap ko time bata denge.', wa: true };
+      return { text: 'Delivery time depends on your city — Imran will tell you the time after you order.', wa: true };
     }
     if (has(text, ['payment', 'pay', 'paisa', 'paise', 'cod', 'cash', 'jazzcash', 'easypaisa', 'advance', 'online pay'])) {
-      if (isDeals) return { text: 'Cash on Delivery (COD) available hai. JazzCash / Easypaisa se bhi pay kar sakte hain — number WhatsApp par milega.', wa: false };
-      return { text: 'Digital services ki payment pehle hoti hai — JazzCash / Easypaisa se. Number WhatsApp par milega.', wa: false };
+      if (isDeals) return { text: 'Cash on Delivery (COD) is available. You can also pay by JazzCash / Easypaisa — you will get the number on WhatsApp.', wa: false };
+      return { text: 'Digital services are paid in advance — by JazzCash / Easypaisa. You will get the number on WhatsApp.', wa: false };
     }
     if (has(text, ['price', 'qeemat', 'kimat', 'keemat', 'rate', 'kitne ka', 'kitni ki', 'kitna ka'])) {
-      if (!items.length) return { text: 'Abhi list load nahi ho rahi — price ke liye WhatsApp par pooch lein.', wa: true };
+      if (!items.length) return { text: 'The list is not loading right now — please ask the price on WhatsApp.', wa: true };
       var found = findItems(text, items);
       if (!found.length) {
-        return { text: isDeals ? 'Kis product ki price chahiye? Product ka naam likhein, jaise "earbuds".' : 'Konsi service chahiye? Service ka naam likhein — price WhatsApp par confirm hoti hai.', wa: false };
+        return { text: isDeals ? 'Which product price do you need? Type the product name, like "earbuds".' : 'Which service do you need? Type the service name — the price is confirmed on WhatsApp.', wa: false };
       }
       if (isDeals) {
         if (found.length === 1) {
           var p = found[0];
-          var t = p.name + ' ki price ' + fmtPrice(p.price) + ' hai.';
-          if (p.old_price) t += ' (Pehle ' + fmtPrice(p.old_price) + ' thi.)';
-          return { text: t + ' Order ke liye WhatsApp par message karein.', wa: true };
+          var t = 'The price of ' + p.name + ' is ' + fmtPrice(p.price) + '.';
+          if (p.old_price) t += ' (It was ' + fmtPrice(p.old_price) + ' before.)';
+          return { text: t + ' Message us on WhatsApp to order.', wa: true };
         }
         var list = found.slice(0, 3).map(function (p) { return '• ' + p.name + ' — ' + fmtPrice(p.price); }).join('\n');
-        return { text: 'Ye mile hain:\n' + list + '\nOrder ke liye WhatsApp par message karein.', wa: true };
+        return { text: 'Here is what I found:\n' + list + '\nMessage us on WhatsApp to order.', wa: true };
       }
-      return { text: found[0].name + ' — is service ki price WhatsApp par confirm hoti hai. WhatsApp par message karein.', wa: true };
+      return { text: found[0].name + ' — the price of this service is confirmed on WhatsApp. Please message us on WhatsApp.', wa: true };
     }
     if (has(text, ['order', 'kharid', 'buy', 'lena', 'mangwana', 'mangwana hai', 'kitna order'])) {
-      if (isDeals) return { text: 'Order karna asaan hai: product par "Add to Cart" dabayen, phir cart se WhatsApp par order bhejein. Ya seedha WhatsApp par product ka naam likh kar order dein.', wa: false };
-      return { text: 'Service leni hai to "Add to List" dabayen, phir WhatsApp par list bhejein — ya seedha WhatsApp par service ka naam likhein. Payment pehle hogi (JazzCash/Easypaisa).', wa: false };
+      if (isDeals) return { text: 'Ordering is easy: tap "Add to Cart" on a product, then send your order from the cart on WhatsApp. Or order directly by typing the product name on WhatsApp.', wa: false };
+      return { text: 'To get a service, tap "Add to List", then send your list on WhatsApp — or type the service name directly on WhatsApp. Payment is in advance (JazzCash/Easypaisa).', wa: false };
     }
     if (has(text, ['return', 'wapas', 'exchange', 'badal', 'refund'])) {
-      return { text: 'Return ya exchange ke liye WhatsApp par rabta karein — Imran aap ko batayenge.', wa: true };
+      return { text: 'For a return or exchange, please contact us on WhatsApp — Imran will help you.', wa: true };
     }
     if (has(text, ['message', 'msg', 'chor', 'chhor', 'note'])) {
-      if (!isDeals) return { text: 'Imran se baat karni hai to WhatsApp par message karein — woh jaldi jawab denge.', wa: true };
-      return { text: 'Theek hai — pehle apna naam likhein.', wa: false, action: 'contact-start' };
+      if (!isDeals) return { text: 'To talk to Imran, please message on WhatsApp — he replies quickly.', wa: true };
+      return { text: 'Okay — first, please type your name.', wa: false, action: 'contact-start' };
     }
     if (has(text, ['insan', 'human', 'imran', 'banda', 'call', 'number', 'rabta', 'baat karni', 'owner', 'malik'])) {
-      return { text: 'Imran se baat karni hai to WhatsApp par message karein — woh jaldi jawab denge.', wa: true };
+      return { text: 'To talk to Imran, please message on WhatsApp — he replies quickly.', wa: true };
     }
     if (has(text, ['timing', 'khula', 'open', 'band', 'kitne baje'])) {
-      return { text: 'Ye online store hai — 24 ghante order de sakte hain. Imran WhatsApp par jawab denge.', wa: false };
+      return { text: 'This is an online store — you can order 24 hours a day. Imran replies on WhatsApp.', wa: false };
     }
-    return { text: 'Ye main nahi bata sakta. WhatsApp par Imran se pooch lein — woh jaldi jawab denge.', wa: true };
+    return { text: 'I cannot answer that. Please ask Imran on WhatsApp — he replies quickly.', wa: true };
   }
 
   // --- track / contact helpers (deals only) ---------------------------------
   function trackStatusUrdu(status) {
     var s = String(status || '').toLowerCase();
-    if (s === 'delivered') return 'Order deliver ho gaya hai. ✅';
-    if (s === 'shipped' || s === 'dispatched') return 'Order nikal gaya hai — raste mein hai. 🚚';
-    if (s === 'confirmed') return 'Order confirm ho gaya hai. 👍';
-    if (s === 'cancelled') return 'Order cancel ho gaya hai.';
-    return 'Order mil gaya hai, tayyar ho raha hai. ⏳';
+    if (s === 'delivered') return 'Your order has been delivered. ✅';
+    if (s === 'shipped' || s === 'dispatched') return 'Your order has been dispatched — it is on its way. 🚚';
+    if (s === 'confirmed') return 'Your order is confirmed. 👍';
+    if (s === 'cancelled') return 'Your order has been cancelled.';
+    return 'Your order has been received and is being prepared. ⏳';
   }
 
   // --- widget (browser only) -------------------------------------------------
@@ -177,18 +177,18 @@
     var btn = document.createElement('button');
     btn.className = 'ra-btn';
     btn.type = 'button';
-    btn.setAttribute('aria-label', 'Ronaq Assistant se baat karein');
+    btn.setAttribute('aria-label', 'Chat with Ronaq Assistant');
     btn.textContent = '🤖';
     document.body.appendChild(btn);
 
     var panel = document.createElement('div');
     panel.className = 'ra-panel';
     panel.innerHTML =
-      '<div class="ra-head"><div><b>Ronaq Assistant</b><span>Online — fori jawab</span></div>' +
-      '<button class="ra-close" type="button" aria-label="Band karein">✕</button></div>' +
+      '<div class="ra-head"><div><b>Ronaq Assistant</b><span>Online — instant replies</span></div>' +
+      '<button class="ra-close" type="button" aria-label="Close">✕</button></div>' +
       '<div class="ra-body"></div>' +
       '<div class="ra-chips"></div>' +
-      '<div class="ra-input"><input type="text" placeholder="Apna sawal likhein..." aria-label="Apna sawal likhein"><button type="button">Bhejein</button></div>';
+      '<div class="ra-input"><input type="text" placeholder="Type your question..." aria-label="Type your question"><button type="button">Send</button></div>';
     document.body.appendChild(panel);
 
     var body = panel.querySelector('.ra-body');
@@ -229,7 +229,7 @@
         a.href = ctx.wa;
         a.target = '_blank';
         a.rel = 'noopener';
-        a.textContent = '💬 WhatsApp par baat karein';
+        a.textContent = '💬 Chat on WhatsApp';
         div.appendChild(document.createElement('br'));
         div.appendChild(a);
       }
@@ -239,8 +239,8 @@
 
     function chips() {
       var list = IS_DEALS
-        ? ['Delivery charges?', 'Payment kaise karein?', 'Order kaise karein?', 'Order track karein']
-        : ['Service ki price?', 'Payment kaise karein?', 'Order kaise karein?', 'Imran se baat karein'];
+        ? ['Delivery charges?', 'How to pay?', 'How to order?', 'Track my order']
+        : ['Service price?', 'How to pay?', 'How to order?', 'Talk to Imran'];
       chipsRow.innerHTML = '';
       list.forEach(function (c) {
         var b = document.createElement('button');
@@ -255,7 +255,7 @@
       if (greeted) return;
       greeted = true;
       loadData();
-      addMsg('Assalam o Alaikum! Main Ronaq Assistant hoon — store ka auto-helper. Price, delivery, payment ya order ke baare mein pooch sakte hain. Kisi baat par WhatsApp par Imran se bhi baat kar sakte hain.', 'bot', false);
+      addMsg('Hello! I am Ronaq Assistant — the store auto-helper. You can ask about price, delivery, payment or your order. For anything else, you can also talk to Imran on WhatsApp.', 'bot', false);
       chips();
     }
 
@@ -274,7 +274,7 @@
         var m = text.toUpperCase().match(/SDP-[0-9]+/);
         pendingData.number = m ? m[0] : text.toUpperCase().replace(/\s+/g, '');
         pending = 'track-phone';
-        reply('Ab apna phone number likhein (jis number se order diya tha).', false);
+        reply('Now type your phone number (the number you ordered with).', false);
         return;
       }
       if (pending === 'track-phone') {
@@ -285,20 +285,20 @@
           .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
           .then(function (res) {
             if (!res.ok || !res.j.order) {
-              reply('Is number aur phone par koi order nahi mila — order number dobara check kar ke likhein.', false);
+              reply('No order was found for this number and phone — please check the order number and type it again.', false);
               return;
             }
             var o = res.j.order;
             var items = (o.items || []).map(function (it) { return '• ' + it.name + ' x' + it.quantity; }).join('\n');
             reply('Order ' + o.order_number + ':\n' + trackStatusUrdu(o.status) + '\nTotal: ' + fmtPrice(o.total) + (items ? '\n' + items : ''), false);
           })
-          .catch(function () { reply('Abhi track nahi ho raha — WhatsApp par Imran se pooch lein.', true); });
+          .catch(function () { reply('Tracking is not working right now — please ask Imran on WhatsApp.', true); });
         return;
       }
       if (pending === 'contact-name') {
         pendingData.name = text.slice(0, 80);
         pending = 'contact-msg';
-        reply('Shukriya ' + pendingData.name + '! Ab apna message likhein.', false);
+        reply('Thank you ' + pendingData.name + '! Now type your message.', false);
         return;
       }
       if (pending === 'contact-msg') {
@@ -308,8 +308,8 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: pendingData.name, phone: '', message: text.slice(0, 1000) })
         }).then(function (r) {
-          reply(r.ok ? 'Shukriya! Aap ka message Imran tak pahunch gaya hai — woh WhatsApp par jawab denge.' : 'Message save nahi ho saka — WhatsApp par message kar dein.', !r.ok);
-        }).catch(function () { reply('Message save nahi ho saka — WhatsApp par message kar dein.', true); });
+          reply(r.ok ? 'Thank you! Your message has reached Imran — he will reply on WhatsApp.' : 'Your message could not be saved — please message us on WhatsApp.', !r.ok);
+        }).catch(function () { reply('Your message could not be saved — please message us on WhatsApp.', true); });
         return;
       }
 
