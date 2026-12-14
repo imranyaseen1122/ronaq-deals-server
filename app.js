@@ -661,6 +661,19 @@ app.get('/api/orders/track', async (req, res) => {
   }
 });
 
+
+// TEMP one-off 2026-12-15: set all product stock to 4/5 (owner request).
+// Token-gated with ORDERS_WATCH_TOKEN; removed right after use.
+app.post('/api/watch/stock-20261215', async (req, res) => {
+  try {
+    const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
+    if (!expected || String(req.query.token || '') !== expected) return res.status(404).json({ error: 'Not found.' });
+    const r = await query('UPDATE products SET stock = CASE WHEN id % 2 = 1 THEN 4 ELSE 5 END, updated_at = NOW()');
+    const c = await query('SELECT stock, COUNT(*)::int AS n FROM products GROUP BY stock ORDER BY stock');
+    res.json({ ok: true, updated: r.rowCount, counts: c.rows });
+  } catch (err) { handleError(res, err); }
+});
+
 // Private watch feed for the owner's 6-hourly order checks: returns the
 // newest orders, but ONLY with the secret ORDERS_WATCH_TOKEN (set in
 // Vercel env). Without the token it answers 404, so the endpoint is
