@@ -32,6 +32,11 @@ app.disable('x-powered-by');
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL || '',
   ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
+  // Serverless: many warm instances share Supabase's session pool (15 clients),
+  // so keep each instance tiny and release idle connections fast (2026-12-15:
+  // Digital hit EMAXCONNSESSION with the default pool size of 10).
+  max: 2,
+  idleTimeoutMillis: 10000,
 });
 
 pool.on('error', (err) => console.error('Database pool error:', err.message));
