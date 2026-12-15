@@ -1,0 +1,56 @@
+// Storefront offers section: active offers with picture/video, copy-code button.
+(function () {
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function label(o){
+    if(o.discount_type==='percent')return o.value+'% OFF';
+    if(o.discount_type==='fixed')return 'Rs '+o.value+' OFF';
+    if(o.discount_type==='free_delivery')return 'FREE DELIVERY';
+    return 'SPECIAL OFFER';
+  }
+  function ytId(url){
+    var m=String(url||'').match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    return m?m[1]:'';
+  }
+  function media(o){
+    var v=String(o.video||'').trim();
+    if(v){
+      var id=ytId(v);
+      if(id)return '<div style="aspect-ratio:16/9;background:#000"><iframe src="https://www.youtube.com/embed/'+id+'?autoplay=1&mute=1&loop=1&playlist='+id+'" title="'+esc(o.title)+'" style="width:100%;height:100%;border:0" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe></div>';
+      if(/^data:video\//.test(v)||/\.(mp4|webm|mov)(\?|$)/i.test(v))
+        return '<video src="'+esc(v)+'" '+(o.image?'poster="'+esc(o.image)+'" ':'')+'autoplay muted loop playsinline controls style="width:100%;aspect-ratio:16/9;object-fit:cover;background:#000;display:block"></video>';
+      // TikTok / other video link: show picture with a watch button
+      return (o.image?'<img src="'+esc(o.image)+'" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block">':'')+
+        '<div style="padding:10px 14px 0"><a class="btn btn-ghost btn-small" href="'+esc(v)+'" target="_blank" rel="noopener">▶ Watch video</a></div>';
+    }
+    if(o.image)return '<img src="'+esc(o.image)+'" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block">';
+    return '';
+  }
+  fetch('/api/offers').then(function(r){return r.json();}).then(function(d){
+    var offers=(d&&d.offers)||[]; if(!offers.length)return;
+    var sec=document.createElement('section');
+    sec.className='section'; sec.id='offers'; sec.setAttribute('aria-label','Offers');
+    var html='<h2>🎉 Offers</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:14px">';
+    offers.forEach(function(o){
+      html+='<article style="border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card,#fff)">'+media(o)+
+        '<div style="padding:14px"><div style="font-weight:800;color:var(--accent,#f97316)">'+esc(label(o))+'</div>'+
+        '<h3 style="margin:6px 0">'+esc(o.title)+'</h3>'+
+        (o.description?'<p style="color:var(--muted);font-size:14px">'+esc(o.description)+'</p>':'')+
+        (o.end_date?'<p style="font-size:13px;color:var(--muted)">Ends: '+esc(o.end_date)+'</p>':'')+
+        (o.code?'<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><code style="border:1px dashed var(--line);padding:6px 10px;border-radius:8px;font-weight:700">'+esc(o.code)+'</code>'+
+          '<button class="btn btn-ghost btn-small" type="button" data-copy-code="'+esc(o.code)+'">Copy code</button></div>':'')+
+        '</div></article>';
+    });
+    sec.innerHTML=html+'</div>';
+    var anchor=document.getElementById('shop')||document.getElementById('services');
+    if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(sec,anchor);
+    else document.body.appendChild(sec);
+    sec.querySelectorAll('[data-copy-code]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var code=btn.dataset.copyCode;
+        function done(){btn.textContent='Copied ✓';setTimeout(function(){btn.textContent='Copy code';},2000);}
+        if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(done).catch(done);
+        else done();
+      });
+    });
+  }).catch(function(){});
+})();

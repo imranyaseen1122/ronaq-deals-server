@@ -372,7 +372,7 @@
       address: document.getElementById('orderAddress').value.trim(),
       notes: document.getElementById('orderNotes').value.trim(),
       payment_method: pay ? pay.value : '',
-      coupon: '',
+      coupon: (document.getElementById('orderCoupon')||{}).value ? document.getElementById('orderCoupon').value.trim() : '',
       items: [{ id: orderProductId, quantity: qty }],
     };
     fetch('/api/orders', {

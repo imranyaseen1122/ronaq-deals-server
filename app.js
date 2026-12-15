@@ -97,7 +97,7 @@ function ensureStatsTables() {
 // Middleware
 // ---------------------------------------------------------------------------
 
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '4mb' }));
 app.use(express.urlencoded({ extended: false, limit: '2mb' }));
 
 app.use((req, res, next) => {
@@ -202,7 +202,7 @@ const DEFAULT_SETTINGS = {
   pay_cod: 'yes', pay_jazzcash: 'yes', pay_easypaisa: 'yes', order_note: '',
   colors: '{"primary":"#064e3b","primary2":"#065f46","primary3":"#047857","accent":"#f97316","accent_dark":"#ea580c","button":"#f97316","background":"#faf6ef","card":"#ffffff","text":"#17201b","muted":"#5b6b62","line":"#e7e0d4"}',
   categories: '["Electronics","Fashion","Home & Kitchen","Beauty & Personal Care","Mobile Accessories","Sports & Fitness","Toys & Gifts","Other Products"]',
-  custom_settings: '[]',
+  custom_settings: '[]', offers: '[]',
   delivery_charge: '200',
 };
 
@@ -212,7 +212,7 @@ const STORE_SETTING_KEYS = [
   'social_facebook', 'social_instagram', 'social_tiktok', 'social_youtube',
   'announcement_on', 'announcement_text', 'maintenance_on', 'maintenance_text',
   'pay_cod', 'pay_jazzcash', 'pay_easypaisa', 'jazzcash_instructions', 'easypaisa_instructions',
-  'order_note', 'colors', 'categories', 'custom_settings',
+  'order_note', 'colors', 'categories', 'custom_settings', 'offers',
 ];
 const SETTINGS_PREFIX = 'deals_';
 function logicalSettings(rows) {
@@ -232,16 +232,30 @@ function logicalSettings(rows) {
 function validateSetting(key, value) {
   if (['logo_image', 'banner_image'].includes(key) && value.length > 450000) return 'Picture is too large. Choose a smaller photo.';
   if (key === 'custom_settings' && value.length > 900000) return 'Custom settings are too large.';
-  if (!['logo_image', 'banner_image', 'custom_settings'].includes(key) && value.length > 5000) return 'Setting value is too long.';
+  if (key === 'offers' && value.length > 3500000) return 'Offers are too large. Use smaller pictures.';
+  if (!['logo_image', 'banner_image', 'custom_settings', 'offers'].includes(key) && value.length > 5000) return 'Setting value is too long.';
   if (key === 'colors') {
     try {
       const c = JSON.parse(value);
       for (const v of Object.values(c)) if (!/^#[0-9a-fA-F]{6}$/.test(v)) return 'Colours must be valid colour codes.';
     } catch (e) { return 'Colours must be valid JSON.'; }
   }
-  if (['categories', 'custom_settings'].includes(key)) {
+  if (['categories', 'custom_settings', 'offers'].includes(key)) {
     try { if (!Array.isArray(JSON.parse(value))) return key + ' must be a list.'; }
     catch (e) { return key + ' must be valid JSON.'; }
+  }
+  if (key === 'offers') {
+    let arr; try { arr = JSON.parse(value); } catch (e) { return 'Offers must be valid JSON.'; }
+    if (!Array.isArray(arr) || arr.length > 50) return 'Offers must be a list of at most 50 offers.';
+    for (const o of arr) {
+      if (!o || !String(o.title || '').trim()) return 'Every offer needs a title.';
+      if (!['percent','fixed','free_delivery','custom'].includes(o.discount_type)) return 'Offer discount type is not valid.';
+      const v = Number(o.value) || 0;
+      if (o.discount_type === 'percent' && (v < 1 || v > 100)) return 'Percent offer must be 1 to 100.';
+      if (o.discount_type === 'fixed' && v < 1) return 'Fixed offer amount must be 1 or more.';
+      if (o.code && !/^[A-Za-z0-9_-]{3,30}$/.test(String(o.code).trim())) return 'Offer code must be 3-30 letters/numbers.';
+      if (o.start_date && o.end_date && o.end_date < o.start_date) return 'Offer end date must be after start date.';
+    }
   }
   if (/_on$/.test(key) || key.startsWith('pay_')) {
     if (!['yes', 'no'].includes(value)) return 'On/off settings must be yes or no.';
@@ -294,6 +308,26 @@ async function getSettings() {
 
 function clearSettingsCache() {
   settingsCache = null;
+}
+
+// --- Offers (DB-backed via namespaced settings key, e.g. deals_offers) ---
+function parseOffers(settings){
+  try{const a=JSON.parse((settings&&settings.offers)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}
+}
+function offerWindow(o,now){
+  if(!o||o.active===false||o.active==='no')return 'inactive';
+  if(o.start_date&&new Date(o.start_date+'T00:00:00')>now)return 'not_started';
+  if(o.end_date&&new Date(o.end_date+'T23:59:59')<now)return 'expired';
+  return 'live';
+}
+function publicOffer(o){
+  return {id:o.id||'',title:o.title||'',description:o.description||'',discount_type:o.discount_type||'custom',
+    value:Number(o.value)||0,code:o.code||'',image:o.image||'',video:o.video||'',start_date:o.start_date||'',end_date:o.end_date||'',
+    category:o.category||'all'};
+}
+function findOfferByCode(settings,code){
+  const wanted=String(code||'').trim().toUpperCase(); if(!wanted)return null;
+  return parseOffers(settings).find(o=>String(o.code||'').trim().toUpperCase()===wanted)||null;
 }
 async function currentCategories() {
   try {
@@ -484,7 +518,7 @@ app.get('/api/public-settings', async (req, res) => {
     const settings = await getSettings();
     const out = {};
     for (const key of STORE_SETTING_KEYS) {
-      if (key === 'contact_email' || key === 'custom_settings') continue;
+      if (key === 'contact_email' || key === 'custom_settings' || key === 'offers') continue;
       out[key] = settings[key];
     }
     out.free_delivery_min = parseInt(settings.free_delivery_min, 10) || 5000;
@@ -497,17 +531,46 @@ app.get('/api/public-settings', async (req, res) => {
   }
 });
 
+app.get('/api/offers', async (req, res) => {
+  try {
+    const settings = await getSettings();
+    const now = new Date();
+    const offers = parseOffers(settings).filter(o => offerWindow(o, now) === 'live').map(publicOffer);
+    res.set('Cache-Control', 'public, max-age=30');
+    res.json({ offers });
+  } catch (err) { handleError(res, err); }
+});
+
 // ---------------------------------------------------------------------------
 // Checkout + orders
 // ---------------------------------------------------------------------------
 
-async function validateCoupon(client, code, itemsTotal) {
+async function validateCoupon(client, code, itemsTotal, categoryTotals) {
   if (!code) return { discount: 0, code: '' };
   const res = await client.query(
     'SELECT code, discount_type, discount_value, min_order, active, expires_at FROM coupons WHERE UPPER(code) = UPPER($1)',
     [code]
   );
-  if (res.rows.length === 0) return { error: 'Coupon code not found.' };
+  if (res.rows.length === 0) {
+    const settings = await getSettings();
+    const offer = findOfferByCode(settings, code);
+    if (!offer) return { error: 'Coupon code not found.' };
+    const win = offerWindow(offer, new Date());
+    if (win === 'inactive') return { error: 'This offer is no longer active.' };
+    if (win === 'not_started') return { error: 'This offer has not started yet.' };
+    if (win === 'expired') return { error: 'This offer has expired.' };
+    let eligible = itemsTotal;
+    if (offer.category && offer.category !== 'all') {
+      eligible = (categoryTotals && categoryTotals[offer.category]) || 0;
+      if (!eligible) return { error: 'This offer is only for ' + offer.category + ' products.' };
+    }
+    let discount = 0;
+    if (offer.discount_type === 'percent') discount = Math.floor((eligible * (Number(offer.value) || 0)) / 100);
+    else if (offer.discount_type === 'fixed') discount = Number(offer.value) || 0;
+    discount = Math.min(discount, eligible);
+    return { discount, code: offer.code, freeDelivery: offer.discount_type === 'free_delivery',
+      offer_title: offer.title || '', offer_note: offer.discount_type === 'custom' ? (offer.description || offer.title || '') : '' };
+  }
   const coupon = res.rows[0];
   if (!coupon.active) return { error: 'This coupon is no longer active.' };
   if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
@@ -544,11 +607,12 @@ app.post('/api/checkout-quote', async (req, res) => {
       quantities.set(id, qty);
     }
     const result = await query(
-      'SELECT id, price, stock, active FROM products WHERE id = ANY($1::int[])',
+      'SELECT id, price, stock, active, category FROM products WHERE id = ANY($1::int[])',
       [ids]
     );
     const found = new Map(result.rows.map((r) => [r.id, r]));
     let itemsTotal = 0;
+    const categoryTotals = {};
     for (const id of ids) {
       const row = found.get(id);
       if (!row || !row.active) return res.status(400).json({ error: 'A product in your cart is no longer available.' });
@@ -557,22 +621,25 @@ app.post('/api/checkout-quote', async (req, res) => {
         return res.status(400).json({ error: 'Not enough stock for one of the products in your cart.' });
       }
       itemsTotal += row.price * qty;
+      categoryTotals[row.category] = (categoryTotals[row.category] || 0) + row.price * qty;
     }
     const settings = await getSettings();
     const client = await pool.connect();
     let coupon;
     try {
-      coupon = await validateCoupon(client, couponCode, itemsTotal);
+      coupon = await validateCoupon(client, couponCode, itemsTotal, categoryTotals);
     } finally {
       client.release();
     }
     if (coupon.error) return res.status(400).json({ error: coupon.error });
-    const fee = deliveryFeeFor(itemsTotal - coupon.discount, city, settings);
+    const fee = coupon.freeDelivery ? 0 : deliveryFeeFor(itemsTotal - coupon.discount, city, settings);
     res.json({
       items_total: itemsTotal,
       discount: coupon.discount,
       delivery_fee: fee,
       total: itemsTotal - coupon.discount + fee,
+      offer_title: coupon.offer_title || '',
+      offer_note: coupon.offer_note || '',
     });
   } catch (err) {
     handleError(res, err);
@@ -642,11 +709,12 @@ app.post('/api/orders', async (req, res) => {
 
     await client.query('BEGIN');
     const locked = await client.query(
-      'SELECT id, name, price, stock, active FROM products WHERE id = ANY($1::int[]) FOR UPDATE',
+      'SELECT id, name, price, stock, active, category FROM products WHERE id = ANY($1::int[]) FOR UPDATE',
       [ids]
     );
     const found = new Map(locked.rows.map((r) => [r.id, r]));
     let itemsTotal = 0;
+    const categoryTotals = {};
     const lines = [];
     for (const id of ids) {
       const row = found.get(id);
@@ -660,17 +728,21 @@ app.post('/api/orders', async (req, res) => {
         return res.status(400).json({ error: 'Not enough stock for "' + row.name + '" (only ' + row.stock + ' left).' });
       }
       itemsTotal += row.price * qty;
+      categoryTotals[row.category] = (categoryTotals[row.category] || 0) + row.price * qty;
       lines.push({ product_id: id, product_name: row.name, price: row.price, quantity: qty });
     }
 
-    const coupon = await validateCoupon(client, couponCode, itemsTotal);
+    const coupon = await validateCoupon(client, couponCode, itemsTotal, categoryTotals);
     if (coupon.error) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: coupon.error });
     }
     const settings = await getSettings();
-    const fee = deliveryFeeFor(itemsTotal - coupon.discount, city, settings);
+    const fee = coupon.freeDelivery ? 0 : deliveryFeeFor(itemsTotal - coupon.discount, city, settings);
     const total = itemsTotal - coupon.discount + fee;
+    const orderNotes = coupon.offer_title
+      ? (notes + (notes ? ' | ' : '') + 'Offer: ' + coupon.code + ' (' + coupon.offer_title + ')' + (coupon.offer_note ? ' - ' + coupon.offer_note : '')).slice(0, 500)
+      : notes;
 
     const customer = await client.query(
       `INSERT INTO customers (name, phone, address, city) VALUES ($1, $2, $3, $4)
@@ -690,7 +762,7 @@ app.post('/api/orders', async (req, res) => {
              items_total, delivery_fee, discount, total, payment_method, payment_status, status, coupon_code)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'Unpaid', 'Pending', $13)
            RETURNING id, order_number`,
-          [orderNumber, customerId, name, phone, address, city, notes, itemsTotal, fee, coupon.discount, total, paymentMethod, coupon.code]
+          [orderNumber, customerId, name, phone, address, city, orderNotes, itemsTotal, fee, coupon.discount, total, paymentMethod, coupon.code]
         );
         break;
       } catch (err) {
