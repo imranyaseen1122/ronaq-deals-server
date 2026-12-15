@@ -102,7 +102,8 @@
     else if (o.discount_type === 'free_delivery') s += ' — FREE delivery';
     if (o.description) s += '\n' + o.description;
     if (o.category && o.category !== 'all') s += '\nOnly for: ' + o.category;
-    if (o.code) s += '\nCoupon code: ' + o.code + ' (type it at checkout / in the order form)';
+    if (o.status === 'not_started') s += '\nStarts: ' + String(o.start_date || '').slice(0, 10) + ' at 3:00 AM';
+    else if (o.code) s += '\nCoupon code: ' + o.code + ' (type it at checkout / in the order form)';
     if (o.end_date) s += '\nValid until: ' + o.end_date;
     return s;
   }
@@ -167,7 +168,7 @@
       if (!offers.length) {
         return { text: 'There is no active offer on ' + storeName + ' right now. New offers appear on the home screen and I will tell you here. You can also ask the admin on WhatsApp.', wa: true };
       }
-      return { text: 'Active offers on ' + storeName + ':\n' + offers.map(offerLine).join('\n\n'), wa: false };
+      return { text: 'Offers on ' + storeName + ':\n' + offers.map(offerLine).join('\n\n'), wa: false };
     }
 
     // Categories

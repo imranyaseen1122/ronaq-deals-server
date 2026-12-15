@@ -17,9 +17,11 @@
     ['social_facebook', 'Facebook link'], ['social_instagram', 'Instagram link'],
     ['social_tiktok', 'TikTok link'], ['social_youtube', 'YouTube link'],
     ['announcement_text', 'Announcement bar text'], ['maintenance_text', 'Maintenance notice text'],
+    ['opening_text', '🎉 Opening banner text'], ['opening_open_text', '🎉 Opening banner text after opening (We are OPEN)'],
+    ['opening_at', '🎉 Opening date/time (e.g. 2026-12-30T03:00:00+05:00)'],
     ['order_note', 'Order note (shown to customers)']
   ];
-  var TOGGLES = [['announcement_on', 'Announcement bar on'], ['maintenance_on', 'Maintenance mode on'],
+  var TOGGLES = [['opening_on', '🎉 Opening countdown banner on'], ['announcement_on', 'Announcement bar on'], ['maintenance_on', 'Maintenance mode on'],
     ['pay_cod', 'Cash on Delivery on'], ['pay_jazzcash', 'JazzCash on'], ['pay_easypaisa', 'Easypaisa on']];
   var wrap = document.createElement('div');
   wrap.innerHTML = '<h3>🎨 Store Design &amp; Complete Settings</h3>' +

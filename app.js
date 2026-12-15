@@ -198,6 +198,8 @@ const DEFAULT_SETTINGS = {
   footer_text: '', seo_title: '', seo_description: '',
   social_facebook: '', social_instagram: '', social_tiktok: '', social_youtube: '',
   announcement_on: 'no', announcement_text: '', maintenance_on: 'no',
+  opening_on: 'yes', opening_text: '🎉 Grand Opening — 30 December, 3:00 AM',
+  opening_open_text: '🎉 We are OPEN — Welcome!', opening_at: '2026-12-30T03:00:00+05:00',
   maintenance_text: 'We are updating the store. Please come back soon.',
   pay_cod: 'yes', pay_jazzcash: 'yes', pay_easypaisa: 'yes', order_note: '',
   colors: '{"primary":"#064e3b","primary2":"#065f46","primary3":"#047857","accent":"#f97316","accent_dark":"#ea580c","button":"#f97316","background":"#faf6ef","card":"#ffffff","text":"#17201b","muted":"#5b6b62","line":"#e7e0d4"}',
@@ -211,6 +213,7 @@ const STORE_SETTING_KEYS = [
   'contact_email', 'store_city', 'footer_text', 'seo_title', 'seo_description',
   'social_facebook', 'social_instagram', 'social_tiktok', 'social_youtube',
   'announcement_on', 'announcement_text', 'maintenance_on', 'maintenance_text',
+  'opening_on', 'opening_text', 'opening_open_text', 'opening_at',
   'pay_cod', 'pay_jazzcash', 'pay_easypaisa', 'jazzcash_instructions', 'easypaisa_instructions',
   'order_note', 'colors', 'categories', 'custom_settings', 'offers', 'logo_video', 'banner_video', 'item_videos', 'category_videos', 'review_videos',
 ];
@@ -321,16 +324,24 @@ function clearSettingsCache() {
 function parseOffers(settings){
   try{const a=JSON.parse((settings&&settings.offers)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}
 }
+function offerDate(v,end){
+  if(!v)return null;
+  const s=String(v);
+  const d=s.includes('T')?new Date(s):new Date(s+(end?'T23:59:59+05:00':'T00:00:00+05:00'));
+  return isNaN(d)?null:d;
+}
 function offerWindow(o,now){
   if(!o||o.active===false||o.active==='no')return 'inactive';
-  if(o.start_date&&new Date(o.start_date+'T00:00:00')>now)return 'not_started';
-  if(o.end_date&&new Date(o.end_date+'T23:59:59')<now)return 'expired';
+  const start=offerDate(o.start_date,false);
+  if(start&&start>now)return 'not_started';
+  const end=offerDate(o.end_date,true);
+  if(end&&end<now)return 'expired';
   return 'live';
 }
-function publicOffer(o){
+function publicOffer(o,now){
   return {id:o.id||'',title:o.title||'',description:o.description||'',discount_type:o.discount_type||'custom',
     value:Number(o.value)||0,code:o.code||'',image:o.image||'',video:o.video||'',start_date:o.start_date||'',end_date:o.end_date||'',
-    category:o.category||'all',link:o.link||''};
+    category:o.category||'all',link:o.link||'',status:offerWindow(o,now||new Date())};
 }
 
 function parseVideoMap(settings,key){
@@ -579,9 +590,23 @@ app.get('/api/offers', async (req, res) => {
   try {
     const settings = await getSettings();
     const now = new Date();
-    const offers = parseOffers(settings).filter(o => offerWindow(o, now) === 'live').map(publicOffer);
+    const offers = parseOffers(settings).filter(o => ['live','not_started'].includes(offerWindow(o, now))).map(o => publicOffer(o, now));
     res.set('Cache-Control', 'public, max-age=30');
     res.json({ offers });
+  } catch (err) { handleError(res, err); }
+});
+
+// TEMP one-off opening-offer seed (removed after use).
+app.get('/api/seed-opening-abadc1cd73854833ef3f3ccad6b999ec', async (req, res) => {
+  try {
+    const settings = await getSettings();
+    const before = parseOffers(settings);
+    const opening = {id:'grand-opening',title:'Grand Opening — Free Delivery',description:'Free delivery on all orders during the Grand Opening. Use code OPENING at checkout.',discount_type:'free_delivery',value:0,code:'OPENING',category:'all',link:'',start_date:'2026-12-30T03:00:00+05:00',end_date:'2027-01-06',active:true,image:'',video:''};
+    const offers = before.filter(o => o.id !== 'grand-opening');
+    offers.unshift(opening);
+    const problem = await saveSettings({ offers: JSON.stringify(offers) }, ['offers']);
+    if (problem) return res.status(400).json({ error: problem });
+    res.json({ ok: true, before, titles: offers.map(o => o.title) });
   } catch (err) { handleError(res, err); }
 });
 

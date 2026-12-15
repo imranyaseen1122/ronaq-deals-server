@@ -75,8 +75,8 @@
     document.getElementById('of_code').value=o.code||'';
     document.getElementById('of_category').value=o.category||'all';
     document.getElementById('of_link').value=o.link||'';
-    document.getElementById('of_start').value=o.start_date||'';
-    document.getElementById('of_end').value=o.end_date||'';
+    document.getElementById('of_start').value=String(o.start_date||'').slice(0,10);
+    document.getElementById('of_end').value=String(o.end_date||'').slice(0,10);
     document.getElementById('of_active').checked=o.active!==false;
     imageData=(o.image&&o.image.indexOf('data:')===0)?o.image:'';
     document.getElementById('of_image').value=imageData?'':(o.image||'');

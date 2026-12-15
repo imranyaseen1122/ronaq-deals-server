@@ -35,8 +35,9 @@
         '<div style="padding:14px"><div style="font-weight:800;color:var(--accent,#f97316)">'+esc(label(o))+'</div>'+
         '<h3 style="margin:6px 0">'+esc(o.title)+'</h3>'+
         (o.description?'<p style="color:var(--muted);font-size:14px">'+esc(o.description)+'</p>':'')+
-        (o.end_date?'<p style="font-size:13px;color:var(--muted)">Ends: '+esc(o.end_date)+'</p>':'')+
-        (o.code?'<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><code style="border:1px dashed var(--line);padding:6px 10px;border-radius:8px;font-weight:700">'+esc(o.code)+'</code>'+
+        (o.status==='not_started'?'<p style="font-size:13px;font-weight:700">⏳ Starts: '+esc(String(o.start_date||'').slice(0,10))+' — 3:00 AM</p>':'')+
+        (o.end_date?'<p style="font-size:13px;color:var(--muted)">Ends: '+esc(String(o.end_date).slice(0,10))+'</p>':'')+
+        (o.code&&o.status!=='not_started'?'<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><code style="border:1px dashed var(--line);padding:6px 10px;border-radius:8px;font-weight:700">'+esc(o.code)+'</code>'+
           '<button class="btn btn-ghost btn-small" type="button" data-copy-code="'+esc(o.code)+'">Copy code</button></div>':'')+
         '</div></article>';
     });

@@ -56,6 +56,25 @@
     }
     var digits = String(s.store_whatsapp || '').replace(/[^0-9]/g, '');
     if (digits) document.querySelectorAll('a[href^="https://wa.me/"]').forEach(function (a) { a.href = 'https://wa.me/' + digits; });
+    if (s.opening_on === 'yes' && location.pathname.indexOf('/admin') !== 0) {
+      var openAt = new Date(s.opening_at || '2026-12-30T03:00:00+05:00');
+      if (!isNaN(openAt)) {
+        var obar = document.createElement('div');
+        obar.id = 'openingBar';
+        obar.style.cssText = 'background:linear-gradient(90deg,var(--navy,#064e3b),var(--gold,#f97316));color:#fff;text-align:center;padding:11px 14px;font-weight:800;font-size:15px';
+        document.body.insertBefore(obar, document.body.firstChild);
+        var tickOpening = function () {
+          var ms = openAt - new Date();
+          if (ms <= 0) { obar.textContent = s.opening_open_text || '🎉 We are OPEN — Welcome!'; return; }
+          var sec = Math.floor(ms / 1000);
+          var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), ss2 = sec % 60;
+          obar.textContent = (s.opening_text || '🎉 Grand Opening — 30 December, 3:00 AM') +
+            '  ·  ⏳ ' + d + 'd ' + h + 'h ' + m + 'm ' + ss2 + 's left';
+          setTimeout(tickOpening, 1000);
+        };
+        tickOpening();
+      }
+    }
     if (s.announcement_on === 'yes' && s.announcement_text) {
       var bar = document.createElement('div');
       bar.textContent = s.announcement_text;
