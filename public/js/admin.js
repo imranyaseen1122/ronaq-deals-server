@@ -186,7 +186,7 @@
     tab.addEventListener('click', function () {
       document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
       tab.classList.add('active');
-      ['orders', 'products', 'settings', 'coupons', 'reviews', 'messages', 'users'].forEach(function (name) {
+      ['orders', 'products', 'settings', 'coupons', 'reviews', 'messages'].forEach(function (name) {
         document.getElementById('tab-' + name).classList.toggle('hidden', name !== tab.dataset.tab);
       });
       var name = tab.dataset.tab;
