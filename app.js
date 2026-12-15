@@ -97,8 +97,8 @@ function ensureStatsTables() {
 // Middleware
 // ---------------------------------------------------------------------------
 
-app.use(express.json({ limit: '512kb' }));
-app.use(express.urlencoded({ extended: false, limit: '512kb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: false, limit: '2mb' }));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -192,7 +192,87 @@ const DEFAULT_SETTINGS = {
   easypaisa_instructions: 'You will get the Easypaisa number on WhatsApp. Please contact us on WhatsApp after placing your order.',
   store_whatsapp: '+923372856143',
   store_city: 'Mailsi, District Vehari, Punjab',
+  store_name: 'Ronaq Deals',
+  tagline: 'PAKISTAN • MAILSI, PUNJAB',
+  logo_image: '', banner_image: '', store_phone: '', contact_email: '',
+  footer_text: '', seo_title: '', seo_description: '',
+  social_facebook: '', social_instagram: '', social_tiktok: '', social_youtube: '',
+  announcement_on: 'no', announcement_text: '', maintenance_on: 'no',
+  maintenance_text: 'We are updating the store. Please come back soon.',
+  pay_cod: 'yes', pay_jazzcash: 'yes', pay_easypaisa: 'yes', order_note: '',
+  colors: '{"primary":"#064e3b","primary2":"#065f46","primary3":"#047857","accent":"#f97316","accent_dark":"#ea580c","button":"#f97316","background":"#faf6ef","card":"#ffffff","text":"#17201b","muted":"#5b6b62","line":"#e7e0d4"}',
+  categories: '["Electronics","Fashion","Home & Kitchen","Beauty & Personal Care","Mobile Accessories","Sports & Fitness","Toys & Gifts","Other Products"]',
+  custom_settings: '[]',
+  delivery_charge: '200',
 };
+
+const STORE_SETTING_KEYS = [
+  'store_name', 'tagline', 'logo_image', 'banner_image', 'store_phone', 'store_whatsapp',
+  'contact_email', 'store_city', 'footer_text', 'seo_title', 'seo_description',
+  'social_facebook', 'social_instagram', 'social_tiktok', 'social_youtube',
+  'announcement_on', 'announcement_text', 'maintenance_on', 'maintenance_text',
+  'pay_cod', 'pay_jazzcash', 'pay_easypaisa', 'jazzcash_instructions', 'easypaisa_instructions',
+  'order_note', 'colors', 'categories', 'custom_settings',
+];
+const SETTINGS_PREFIX = 'deals_';
+function logicalSettings(rows) {
+  const out = { ...DEFAULT_SETTINGS };
+  for (const row of rows) {
+    if (row.key.startsWith(SETTINGS_PREFIX)) out[row.key.slice(SETTINGS_PREFIX.length)] = row.value;
+    else if (!row.key.startsWith('deals_') && !row.key.startsWith('digital_') && !(row.key in out && out[row.key] !== DEFAULT_SETTINGS[row.key])) {
+      if (row.key in DEFAULT_SETTINGS || STORE_SETTING_KEYS.includes(row.key)) out[row.key] = row.value;
+    }
+  }
+  // Prefixed (per-store) values win over legacy shared keys.
+  for (const row of rows) {
+    if (row.key.startsWith(SETTINGS_PREFIX)) out[row.key.slice(SETTINGS_PREFIX.length)] = row.value;
+  }
+  return out;
+}
+function validateSetting(key, value) {
+  if (['logo_image', 'banner_image'].includes(key) && value.length > 450000) return 'Picture is too large. Choose a smaller photo.';
+  if (key === 'custom_settings' && value.length > 900000) return 'Custom settings are too large.';
+  if (!['logo_image', 'banner_image', 'custom_settings'].includes(key) && value.length > 5000) return 'Setting value is too long.';
+  if (key === 'colors') {
+    try {
+      const c = JSON.parse(value);
+      for (const v of Object.values(c)) if (!/^#[0-9a-fA-F]{6}$/.test(v)) return 'Colours must be valid colour codes.';
+    } catch (e) { return 'Colours must be valid JSON.'; }
+  }
+  if (['categories', 'custom_settings'].includes(key)) {
+    try { if (!Array.isArray(JSON.parse(value))) return key + ' must be a list.'; }
+    catch (e) { return key + ' must be valid JSON.'; }
+  }
+  if (/_on$/.test(key) || key.startsWith('pay_')) {
+    if (!['yes', 'no'].includes(value)) return 'On/off settings must be yes or no.';
+  }
+  if (key === 'contact_email' && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Contact email is not valid.';
+  return null;
+}
+async function saveSettings(updates, editable) {
+  for (const key of editable) {
+    if (typeof updates[key] !== 'string') continue;
+    const value = updates[key];
+    const problem = validateSetting(key, value);
+    if (problem) return problem;
+    if (key === 'free_delivery_min' || key === 'delivery_charge') {
+      const n = parseInt(value, 10);
+      if (Number.isNaN(n) || n < 0) return 'Amount must be 0 or more.';
+    }
+    if (key === 'delivery_fees') {
+      try {
+        const parsed = JSON.parse(value);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('bad');
+      } catch (e) { return 'Delivery charges must be valid JSON, for example {"default": 200, "Lahore": 250}.'; }
+    }
+    await query(
+      'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+      [SETTINGS_PREFIX + key, value]
+    );
+  }
+  clearSettingsCache();
+  return null;
+}
 
 let settingsCache = null;
 let settingsCacheAt = 0;
@@ -200,10 +280,10 @@ let settingsCacheAt = 0;
 async function getSettings() {
   const now = Date.now();
   if (settingsCache && now - settingsCacheAt < 60 * 1000) return settingsCache;
-  const merged = { ...DEFAULT_SETTINGS };
+  let merged = { ...DEFAULT_SETTINGS };
   try {
     const res = await query('SELECT key, value FROM settings', []);
-    for (const row of res.rows) merged[row.key] = row.value;
+    merged = logicalSettings(res.rows);
   } catch (err) {
     if (err.code !== 'DB_NOT_CONFIGURED') throw err;
   }
@@ -214,6 +294,14 @@ async function getSettings() {
 
 function clearSettingsCache() {
   settingsCache = null;
+}
+async function currentCategories() {
+  try {
+    const settings = await getSettings();
+    const parsed = JSON.parse(settings.categories || '[]');
+    if (Array.isArray(parsed) && parsed.length) return parsed;
+  } catch (e) {}
+  return CATEGORIES;
 }
 
 function parseDeliveryFees(raw) {
@@ -318,7 +406,7 @@ app.get('/api/products', async (req, res) => {
     const search = String(req.query.q || '').trim();
     const clauses = ['active = TRUE'];
     const params = [];
-    if (category && CATEGORIES.includes(category)) {
+    if (category) {
       params.push(category);
       clauses.push('category = $' + params.length);
     }
@@ -331,7 +419,7 @@ app.get('/api/products', async (req, res) => {
         clauses.join(' AND ') + ' ORDER BY id ASC',
       params
     );
-    res.json({ products: result.rows.map(publicProduct), categories: CATEGORIES });
+    res.json({ products: result.rows.map(publicProduct), categories: await currentCategories() });
   } catch (err) {
     handleError(res, err);
   }
@@ -392,17 +480,18 @@ app.post('/api/products/:id/reviews', async (req, res) => {
 
 // Only safe, public settings are exposed here. The contact email is never sent.
 app.get('/api/public-settings', async (req, res) => {
-  setPublicCache(res);
   try {
     const settings = await getSettings();
-    res.json({
-      free_delivery_min: parseInt(settings.free_delivery_min, 10) || 5000,
-      delivery_fees: parseDeliveryFees(settings.delivery_fees),
-      jazzcash_instructions: settings.jazzcash_instructions,
-      easypaisa_instructions: settings.easypaisa_instructions,
-      store_whatsapp: settings.store_whatsapp,
-      store_city: settings.store_city,
-    });
+    const out = {};
+    for (const key of STORE_SETTING_KEYS) {
+      if (key === 'contact_email' || key === 'custom_settings') continue;
+      out[key] = settings[key];
+    }
+    out.free_delivery_min = parseInt(settings.free_delivery_min, 10) || 5000;
+    out.delivery_charge = parseInt(settings.delivery_charge, 10) || 200;
+    out.delivery_fees = parseDeliveryFees(settings.delivery_fees);
+    res.set('Cache-Control', 'public, max-age=30');
+    res.json(out);
   } catch (err) {
     handleError(res, err);
   }
@@ -532,6 +621,10 @@ app.post('/api/orders', async (req, res) => {
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
       return res.status(400).json({ error: 'Please choose a payment method.' });
     }
+    const orderSettings = await getSettings();
+    if (orderSettings.maintenance_on === 'yes') return res.status(503).json({ error: orderSettings.maintenance_text || 'Store is under maintenance.' });
+    const payKey = { COD: 'pay_cod', JazzCash: 'pay_jazzcash', Easypaisa: 'pay_easypaisa' }[paymentMethod];
+    if (orderSettings[payKey] === 'no') return res.status(400).json({ error: paymentMethod + ' is not available right now. Please choose another payment method.' });
     if (items.length === 0 || items.length > 30) {
       return res.status(400).json({ error: 'Your cart is empty.' });
     }
@@ -1055,7 +1148,7 @@ app.get('/api/admin/products', requireAdmin, async (req, res) => {
       'SELECT id, name, description, price, old_price, tag, category, image, stock, whatsapp_enabled, active, created_at FROM products ORDER BY id ASC',
       []
     );
-    res.json({ products: result.rows, categories: CATEGORIES });
+    res.json({ products: result.rows, categories: await currentCategories() });
   } catch (err) {
     handleError(res, err);
   }
@@ -1082,7 +1175,7 @@ function validateProductInput(body) {
   if (oldPrice != null && (Number.isNaN(oldPrice) || oldPrice < 0)) {
     return { error: 'Old price must be empty or 0 or more.' };
   }
-  if (!CATEGORIES.includes(category)) return { error: 'Please choose a valid category.' };
+  if (!category || category.length > 60) return { error: 'Please choose a valid category.' };
   if (Number.isNaN(stock) || stock < 0) return { error: 'Stock must be 0 or more.' };
   return { name, description, price, old_price: oldPrice, tag, category, image, stock, active, whatsapp_enabled: whatsappEnabled };
 }
@@ -1139,7 +1232,7 @@ app.delete('/api/admin/products/:id', requireAdmin, async (req, res) => {
 // Admin API: settings, coupons, reviews, messages
 // ---------------------------------------------------------------------------
 
-const EDITABLE_SETTINGS = ['free_delivery_min', 'delivery_fees', 'jazzcash_instructions', 'easypaisa_instructions'];
+const EDITABLE_SETTINGS = [...STORE_SETTING_KEYS, 'free_delivery_min', 'delivery_fees', 'delivery_charge'];
 
 app.get('/api/admin/settings', requireAdmin, async (req, res) => {
   try {
@@ -1154,30 +1247,8 @@ app.get('/api/admin/settings', requireAdmin, async (req, res) => {
 
 app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   try {
-    const updates = req.body.settings || {};
-    for (const key of EDITABLE_SETTINGS) {
-      if (typeof updates[key] !== 'string') continue;
-      const value = updates[key].slice(0, 2000);
-      if (key === 'free_delivery_min') {
-        const n = parseInt(value, 10);
-        if (Number.isNaN(n) || n < 0) return res.status(400).json({ error: 'Free delivery amount must be 0 or more.' });
-      }
-      if (key === 'delivery_fees') {
-        try {
-          const parsed = JSON.parse(value);
-          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            throw new Error('bad format');
-          }
-        } catch (err) {
-          return res.status(400).json({ error: 'Delivery charges must be valid JSON, for example {"default": 200, "Lahore": 250}.' });
-        }
-      }
-      await query(
-        'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
-        [key, value]
-      );
-    }
-    clearSettingsCache();
+    const problem = await saveSettings(req.body.settings || {}, EDITABLE_SETTINGS);
+    if (problem) return res.status(400).json({ error: problem });
     res.json({ ok: true });
   } catch (err) {
     handleError(res, err);
@@ -1253,7 +1324,11 @@ app.put('/api/admin/reviews/:id', requireAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid review.' });
-    await query('UPDATE reviews SET approved = $2 WHERE id = $1', [id, Boolean(req.body.approved)]);
+    if (typeof req.body.comment === 'string') {
+      await query('UPDATE reviews SET comment = $2 WHERE id = $1', [id, req.body.comment.trim().slice(0, 500)]);
+    } else {
+      await query('UPDATE reviews SET approved = $2 WHERE id = $1', [id, Boolean(req.body.approved)]);
+    }
     res.json({ ok: true });
   } catch (err) {
     handleError(res, err);
@@ -1349,3 +1424,27 @@ async function ensureAdminFromEnv() {
 
 module.exports = app;
 module.exports.ensureAdminFromEnv = ensureAdminFromEnv;
+
+app.put('/api/admin/coupons/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const code = String(req.body.code || '').trim().toUpperCase().slice(0, 30);
+    const type = req.body.discount_type === 'fixed' ? 'fixed' : 'percent';
+    const value = parseInt(req.body.discount_value, 10);
+    const minOrder = parseInt(req.body.min_order, 10) || 0;
+    const expires = req.body.expires_at || null;
+    if (!/^[A-Z0-9_-]{3,30}$/.test(code) || Number.isNaN(value) || value < 1) {
+      return res.status(400).json({ error: 'Please give a valid code and discount value.' });
+    }
+    await query('UPDATE coupons SET code=$2, discount_type=$3, discount_value=$4, min_order=$5, expires_at=$6 WHERE id=$1',
+      [id, code, type, value, minOrder, expires]);
+    res.json({ ok: true });
+  } catch (err) { handleError(res, err); }
+});
+
+app.delete('/api/admin/messages/:id', requireAdmin, async (req, res) => {
+  try {
+    await query('DELETE FROM contact_messages WHERE id = $1', [parseInt(req.params.id, 10)]);
+    res.json({ ok: true });
+  } catch (err) { handleError(res, err); }
+});

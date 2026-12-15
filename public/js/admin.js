@@ -383,6 +383,12 @@
   }
 
   bindImagePicker('pfImageBtn', 'pfImageFile', 'pfImage', 'pfImagePreview');
+  var removeBtn = document.getElementById('pfImageRemove');
+  if (removeBtn) removeBtn.addEventListener('click', function () {
+    document.getElementById('pfImage').value = '';
+    var prev = document.getElementById('pfImagePreview');
+    prev.removeAttribute('src'); prev.classList.add('hidden');
+  });
 
   function openProductForm(product) {
     var wrap = document.getElementById('productFormWrap');
@@ -519,8 +525,21 @@
             '<td>' + (c.discount_type === 'percent' ? c.discount_value + '%' : formatRs(c.discount_value)) + '</td>' +
             '<td>' + formatRs(c.min_order) + '</td>' +
             '<td>' + (c.expires_at ? formatDate(c.expires_at) : '—') + '</td>' +
-            '<td><button class="btn btn-ghost btn-small" data-del-coupon="' + c.id + '">Delete</button></td>';
+            '<td style="white-space:nowrap"><button class="btn btn-ghost btn-small" data-edit-coupon="' + c.id + '">Edit</button> <button class="btn btn-ghost btn-small" data-del-coupon="' + c.id + '">Delete</button></td>';
           body.appendChild(tr);
+        });
+        body.querySelectorAll('[data-edit-coupon]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var c = data.coupons.find(function (x) { return String(x.id) === btn.dataset.editCoupon; });
+            if (!c) return;
+            document.getElementById('cpCode').value = c.code;
+            document.getElementById('cpType').value = c.discount_type;
+            document.getElementById('cpValue').value = c.discount_value;
+            document.getElementById('cpMin').value = c.min_order;
+            document.getElementById('cpExp').value = c.expires_at ? String(c.expires_at).slice(0, 10) : '';
+            document.getElementById('couponForm').dataset.editId = c.id;
+            document.getElementById('cpCode').focus();
+          });
         });
         body.querySelectorAll('[data-del-coupon]').forEach(function (btn) {
           btn.addEventListener('click', function () {
@@ -539,8 +558,9 @@
     var errEl = document.getElementById('couponError');
     errEl.classList.add('hidden');
     var exp = document.getElementById('cpExp').value;
-    api('/api/admin/coupons', {
-      method: 'POST',
+    var editId = e.target.dataset.editId;
+    api('/api/admin/coupons' + (editId ? '/' + editId : ''), {
+      method: editId ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         code: document.getElementById('cpCode').value,
@@ -551,7 +571,7 @@
       }),
     })
       .then(function () {
-        e.target.reset();
+        e.target.reset(); delete e.target.dataset.editId;
         document.getElementById('cpMin').value = '0';
         loadCoupons();
       })
@@ -578,6 +598,7 @@
             '<td>' + (r.approved ? 'Yes' : 'No') + '</td>' +
             '<td style="white-space:nowrap">' +
               '<button class="btn btn-ghost btn-small" data-approve="' + r.id + '" data-value="' + (r.approved ? 'false' : 'true') + '">' + (r.approved ? 'Hide' : 'Approve') + '</button> ' +
+              '<button class="btn btn-ghost btn-small" data-edit-review="' + r.id + '">Edit</button> ' +
               '<button class="btn btn-ghost btn-small" data-del-review="' + r.id + '">Delete</button>' +
             '</td>';
           body.appendChild(tr);
@@ -591,6 +612,17 @@
             })
               .then(loadReviews)
               .catch(function (err) { alert(err.message); });
+          });
+        });
+        body.querySelectorAll('[data-edit-review]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var r = data.reviews.find(function (x) { return String(x.id) === btn.dataset.editReview; });
+            var comment = prompt('Edit review text:', r ? r.comment : '');
+            if (comment === null) return;
+            api('/api/admin/reviews/' + btn.dataset.editReview, {
+              method: 'PUT', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ comment: comment }),
+            }).then(loadReviews).catch(function (err) { alert(err.message); });
           });
         });
         body.querySelectorAll('[data-del-review]').forEach(function (btn) {
@@ -619,8 +651,15 @@
             '<td>' + escapeHtml(m.phone || '—') + '</td>' +
             '<td>' + escapeHtml(m.message) + '</td>' +
             '<td>' + formatDate(m.created_at) + '</td>' +
-            '<td>' + (m.is_read ? '' : '<button class="btn btn-ghost btn-small" data-read="' + m.id + '">Mark read</button>') + '</td>';
+            '<td style="white-space:nowrap">' + (m.is_read ? '' : '<button class="btn btn-ghost btn-small" data-read="' + m.id + '">Mark read</button> ') + '<button class="btn btn-ghost btn-small" data-del-message="' + m.id + '">Delete</button></td>';
           body.appendChild(tr);
+        });
+        body.querySelectorAll('[data-del-message]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (!confirm('Delete this message?')) return;
+            api('/api/admin/messages/' + btn.dataset.delMessage, { method: 'DELETE' })
+              .then(loadMessages).catch(function (err) { alert(err.message); });
+          });
         });
         body.querySelectorAll('[data-read]').forEach(function (btn) {
           btn.addEventListener('click', function () {

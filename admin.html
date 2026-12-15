@@ -88,7 +88,7 @@
     <div style="display:flex;gap:12px;margin-bottom:12px">
       <div class="admin-card" style="flex:1;text-align:center;padding:14px">
         <div style="font-size:30px;font-weight:800" id="statVisitors">–</div>
-        <div style="color:var(--muted);font-size:14px">👥 Visitors — kitne aaye</div>
+        <div style="color:var(--muted);font-size:14px">👥 Visitors</div>
       </div>
       <div class="admin-card" style="flex:1;text-align:center;padding:14px">
         <div style="font-size:30px;font-weight:800" id="statWhatsapp">–</div>
@@ -168,6 +168,7 @@
           <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
             <button class="btn btn-ghost" type="button" id="pfImageBtn">📷 Add image</button>
             <span style="font-size:13px;color:#666">Choose a photo from gallery</span>
+            <button class="btn btn-ghost" type="button" id="pfImageRemove">Remove picture</button>
           </div>
           <input type="file" id="pfImageFile" accept="image/*" class="hidden">
           <img id="pfImagePreview" class="hidden" alt="Product photo preview" style="max-width:140px;max-height:140px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid #ddd">
@@ -261,5 +262,7 @@
 </div>
 
 <script src="/js/admin.js"></script>
+<script src="/js/store-settings.js"></script>
+<script src="/js/admin-settings.js"></script>
 </body>
 </html>
