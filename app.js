@@ -329,7 +329,7 @@ function offerWindow(o,now){
 function publicOffer(o){
   return {id:o.id||'',title:o.title||'',description:o.description||'',discount_type:o.discount_type||'custom',
     value:Number(o.value)||0,code:o.code||'',image:o.image||'',video:o.video||'',start_date:o.start_date||'',end_date:o.end_date||'',
-    category:o.category||'all'};
+    category:o.category||'all',link:o.link||''};
 }
 
 function parseVideoMap(settings,key){

@@ -33,7 +33,7 @@
         (o.start_date?' · From '+esc(o.start_date):'')+(o.end_date?' · Ends '+esc(o.end_date):'')+
         ' · '+(o.category&&o.category!=='all'?esc(o.category):'All '+(isDeals?'products':'services'))+
         (o.video?' · 🎬 Video':'')+'</span></div>'+
-        '<button class="btn btn-ghost btn-small" type="button" data-offer-edit="'+i+'">✏️ Edit</button>'+
+        '<button class="btn btn-ghost btn-small" type="button" data-offer-up="'+i+'">⬆️</button>'+'<button class="btn btn-ghost btn-small" type="button" data-offer-down="'+i+'">⬇️</button>'+'<button class="btn btn-ghost btn-small" type="button" data-offer-edit="'+i+'">✏️ Edit</button>'+
         '<button class="btn btn-ghost btn-small" type="button" data-offer-del="'+i+'">🗑️ Delete</button></div>';
     });
     html+='<form id="offerForm" style="border-top:1px solid var(--line);padding-top:14px;margin-top:6px">'+
@@ -45,7 +45,7 @@
         '<option value="free_delivery">Free delivery</option><option value="custom">Custom text offer</option></select>'+
       '<label>Value (% or Rs)</label><input id="of_value" type="number" min="0" value="10">'+
       '<label>Coupon code (optional)</label><input id="of_code" placeholder="e.g. SALE10">'+
-      '<label>Applies to</label><select id="of_category">'+CATS.map(function(c){return '<option value="'+esc(c)+'">'+(c==='all'?'All '+(isDeals?'products':'services'):esc(c))+'</option>';}).join('')+'</select>'+
+      '<label>Link when tapped (optional: product/category page or WhatsApp link)</label><input id="of_link" placeholder="https://...">'+'<label>Applies to</label><select id="of_category">'+CATS.map(function(c){return '<option value="'+esc(c)+'">'+(c==='all'?'All '+(isDeals?'products':'services'):esc(c))+'</option>';}).join('')+'</select>'+
       '<label>Start date</label><input id="of_start" type="date">'+
       '<label>End date</label><input id="of_end" type="date">'+
       '<label><input type="checkbox" id="of_active" style="width:auto" checked> Offer is ON</label>'+
@@ -74,6 +74,7 @@
     document.getElementById('of_value').value=o.value||0;
     document.getElementById('of_code').value=o.code||'';
     document.getElementById('of_category').value=o.category||'all';
+    document.getElementById('of_link').value=o.link||'';
     document.getElementById('of_start').value=o.start_date||'';
     document.getElementById('of_end').value=o.end_date||'';
     document.getElementById('of_active').checked=o.active!==false;
@@ -97,6 +98,14 @@
     document.querySelectorAll('[data-offer-edit]').forEach(function(b){
       b.addEventListener('click',function(){editIndex=parseInt(b.dataset.offerEdit,10);render();
         document.getElementById('offerForm').scrollIntoView({behavior:'smooth'});});
+    });
+    document.querySelectorAll('[data-offer-up]').forEach(function(b){
+      b.addEventListener('click',function(){var i=parseInt(b.dataset.offerUp,10);if(i<=0)return;
+        var t=offers[i-1];offers[i-1]=offers[i];offers[i]=t;saveAll('Offer order saved.').catch(function(e){alert(e.message);load();});});
+    });
+    document.querySelectorAll('[data-offer-down]').forEach(function(b){
+      b.addEventListener('click',function(){var i=parseInt(b.dataset.offerDown,10);if(i>=offers.length-1)return;
+        var t=offers[i+1];offers[i+1]=offers[i];offers[i]=t;saveAll('Offer order saved.').catch(function(e){alert(e.message);load();});});
     });
     document.querySelectorAll('[data-offer-del]').forEach(function(b){
       b.addEventListener('click',function(){
@@ -154,6 +163,7 @@
         value:Number(document.getElementById('of_value').value)||0,
         code:document.getElementById('of_code').value.trim().toUpperCase(),
         category:document.getElementById('of_category').value,
+        link:document.getElementById('of_link').value.trim(),
         start_date:document.getElementById('of_start').value,
         end_date:document.getElementById('of_end').value,
         active:document.getElementById('of_active').checked,

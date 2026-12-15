@@ -28,10 +28,10 @@
   fetch('/api/offers').then(function(r){return r.json();}).then(function(d){
     var offers=(d&&d.offers)||[]; if(!offers.length)return;
     var sec=document.createElement('section');
-    sec.className='section'; sec.id='offers'; sec.setAttribute('aria-label','Offers');
-    var html='<h2>🎉 Offers</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:14px">';
+    sec.className='section'; sec.id='offers'; sec.setAttribute('aria-label','Offers'); sec.style.paddingTop='10px';
+    var html='<h2>🎉 Offers</h2><div id="offersSlider" style="display:flex;gap:16px;margin-top:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px">';
     offers.forEach(function(o){
-      html+='<article style="border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card,#fff)">'+media(o)+
+      html+='<article style="border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card,#fff);flex:0 0 min(92%,560px);scroll-snap-align:start">'+(o.link?'<a href="'+esc(o.link)+'" style="display:block;color:inherit;text-decoration:none">':'')+media(o)+(o.link?'</a>':'')+
         '<div style="padding:14px"><div style="font-weight:800;color:var(--accent,#f97316)">'+esc(label(o))+'</div>'+
         '<h3 style="margin:6px 0">'+esc(o.title)+'</h3>'+
         (o.description?'<p style="color:var(--muted);font-size:14px">'+esc(o.description)+'</p>':'')+
@@ -41,9 +41,19 @@
         '</div></article>';
     });
     sec.innerHTML=html+'</div>';
-    var anchor=document.getElementById('shop')||document.getElementById('services');
-    if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(sec,anchor);
+    var hero=document.querySelector('.hero');
+    if(hero&&hero.parentNode)hero.parentNode.insertBefore(sec,hero.nextSibling);
     else document.body.appendChild(sec);
+    var slider=document.getElementById('offersSlider');
+    if(slider&&offers.length>1){
+      var idx=0;
+      setInterval(function(){
+        if(document.hidden)return;
+        idx=(idx+1)%offers.length;
+        var card=slider.children[idx];
+        if(card)slider.scrollTo({left:card.offsetLeft-slider.offsetLeft,behavior:'smooth'});
+      },5000);
+    }
     sec.querySelectorAll('[data-copy-code]').forEach(function(btn){
       btn.addEventListener('click',function(){
         var code=btn.dataset.copyCode;
