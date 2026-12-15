@@ -596,19 +596,6 @@ app.get('/api/offers', async (req, res) => {
   } catch (err) { handleError(res, err); }
 });
 
-// TEMP one-off opening-offer seed (removed after use).
-app.get('/api/seed-opening-abadc1cd73854833ef3f3ccad6b999ec', async (req, res) => {
-  try {
-    const settings = await getSettings();
-    const before = parseOffers(settings);
-    const opening = {id:'grand-opening',title:'Grand Opening — Free Delivery',description:'Free delivery on all orders during the Grand Opening. Use code OPENING at checkout.',discount_type:'free_delivery',value:0,code:'OPENING',category:'all',link:'',start_date:'2026-12-30T03:00:00+05:00',end_date:'2027-01-06',active:true,image:'',video:''};
-    const offers = before.filter(o => o.id !== 'grand-opening');
-    offers.unshift(opening);
-    const problem = await saveSettings({ offers: JSON.stringify(offers) }, ['offers']);
-    if (problem) return res.status(400).json({ error: problem });
-    res.json({ ok: true, before, titles: offers.map(o => o.title) });
-  } catch (err) { handleError(res, err); }
-});
 
 // ---------------------------------------------------------------------------
 // Checkout + orders
