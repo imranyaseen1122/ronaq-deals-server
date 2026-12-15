@@ -202,7 +202,7 @@ const DEFAULT_SETTINGS = {
   pay_cod: 'yes', pay_jazzcash: 'yes', pay_easypaisa: 'yes', order_note: '',
   colors: '{"primary":"#064e3b","primary2":"#065f46","primary3":"#047857","accent":"#f97316","accent_dark":"#ea580c","button":"#f97316","background":"#faf6ef","card":"#ffffff","text":"#17201b","muted":"#5b6b62","line":"#e7e0d4"}',
   categories: '["Electronics","Fashion","Home & Kitchen","Beauty & Personal Care","Mobile Accessories","Sports & Fitness","Toys & Gifts","Other Products"]',
-  custom_settings: '[]', offers: '[]',
+  custom_settings: '[]', offers: '[]', logo_video: '', banner_video: '', item_videos: '{}', category_videos: '{}', review_videos: '{}',
   delivery_charge: '200',
 };
 
@@ -212,7 +212,7 @@ const STORE_SETTING_KEYS = [
   'social_facebook', 'social_instagram', 'social_tiktok', 'social_youtube',
   'announcement_on', 'announcement_text', 'maintenance_on', 'maintenance_text',
   'pay_cod', 'pay_jazzcash', 'pay_easypaisa', 'jazzcash_instructions', 'easypaisa_instructions',
-  'order_note', 'colors', 'categories', 'custom_settings', 'offers',
+  'order_note', 'colors', 'categories', 'custom_settings', 'offers', 'logo_video', 'banner_video', 'item_videos', 'category_videos', 'review_videos',
 ];
 const SETTINGS_PREFIX = 'deals_';
 function logicalSettings(rows) {
@@ -233,7 +233,7 @@ function validateSetting(key, value) {
   if (['logo_image', 'banner_image'].includes(key) && value.length > 450000) return 'Picture is too large. Choose a smaller photo.';
   if (key === 'custom_settings' && value.length > 900000) return 'Custom settings are too large.';
   if (key === 'offers' && value.length > 3500000) return 'Offers are too large. Use smaller pictures.';
-  if (!['logo_image', 'banner_image', 'custom_settings', 'offers'].includes(key) && value.length > 5000) return 'Setting value is too long.';
+  if (!['logo_image', 'banner_image', 'custom_settings', 'offers', 'logo_video', 'banner_video', 'item_videos', 'category_videos', 'review_videos'].includes(key) && value.length > 5000) return 'Setting value is too long.';
   if (key === 'colors') {
     try {
       const c = JSON.parse(value);
@@ -256,6 +256,12 @@ function validateSetting(key, value) {
       if (o.code && !/^[A-Za-z0-9_-]{3,30}$/.test(String(o.code).trim())) return 'Offer code must be 3-30 letters/numbers.';
       if (o.start_date && o.end_date && o.end_date < o.start_date) return 'Offer end date must be after start date.';
     }
+  }
+  if (['logo_video','banner_video'].includes(key) && value.length > 1800000) return 'Video is too large. Paste a YouTube/TikTok link instead.';
+  if (['item_videos','category_videos','review_videos'].includes(key)) {
+    if (value.length > 3500000) return 'Videos are too large. Use video links for big videos.';
+    try { const o = JSON.parse(value); if (!o || typeof o !== 'object' || Array.isArray(o)) return key + ' must be a map.'; }
+    catch (e) { return key + ' must be valid JSON.'; }
   }
   if (/_on$/.test(key) || key.startsWith('pay_')) {
     if (!['yes', 'no'].includes(value)) return 'On/off settings must be yes or no.';
@@ -325,6 +331,17 @@ function publicOffer(o){
     value:Number(o.value)||0,code:o.code||'',image:o.image||'',video:o.video||'',start_date:o.start_date||'',end_date:o.end_date||'',
     category:o.category||'all'};
 }
+
+function parseVideoMap(settings,key){
+  try{const o=JSON.parse((settings&&settings[key])||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}catch(e){return{};}
+}
+async function saveVideoMapEntry(key,id,video){
+  const settings=await getSettings(); const map=parseVideoMap(settings,key);
+  const v=String(video||'').trim().slice(0,1800000);
+  if(v)map[String(id)]=v; else delete map[String(id)];
+  const problem=await saveSettings({[key]:JSON.stringify(map)},[key]);
+  if(problem)throw new Error(problem);
+}
 function findOfferByCode(settings,code){
   const wanted=String(code||'').trim().toUpperCase(); if(!wanted)return null;
   return parseOffers(settings).find(o=>String(o.code||'').trim().toUpperCase()===wanted)||null;
@@ -375,7 +392,7 @@ function generateOrderNumber() {
   return 'SDP-' + Date.now().toString().slice(-6) + rand.toString().slice(0, 2);
 }
 
-function publicProduct(row) {
+function publicProduct(row, videos) {
   return {
     id: row.id,
     name: row.name,
@@ -385,6 +402,7 @@ function publicProduct(row) {
     tag: row.tag || '',
     category: row.category,
     image: row.image,
+    video: (videos && videos[String(row.id)]) || '',
     stock: row.stock,
     // The public store only shows a WhatsApp order button for this product
     // when whatsapp_enabled is true (set in the admin panel, default Yes).
@@ -453,7 +471,8 @@ app.get('/api/products', async (req, res) => {
         clauses.join(' AND ') + ' ORDER BY id ASC',
       params
     );
-    res.json({ products: result.rows.map(publicProduct), categories: await currentCategories() });
+    const vids = parseVideoMap(await getSettings(), 'item_videos');
+    res.json({ products: result.rows.map((r) => publicProduct(r, vids)), categories: await currentCategories() });
   } catch (err) {
     handleError(res, err);
   }
@@ -469,7 +488,7 @@ app.get('/api/products/:id', async (req, res) => {
       [id]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Product not found.' });
-    res.json({ product: publicProduct(result.rows[0]) });
+    res.json({ product: publicProduct(result.rows[0], parseVideoMap(await getSettings(), 'item_videos')) });
   } catch (err) {
     handleError(res, err);
   }
@@ -484,7 +503,8 @@ app.get('/api/products/:id/reviews', async (req, res) => {
       'SELECT id, name, rating, comment, created_at FROM reviews WHERE product_id = $1 AND approved = TRUE ORDER BY created_at DESC LIMIT 50',
       [id]
     );
-    res.json({ reviews: result.rows });
+    const rvids = parseVideoMap(await getSettings(), 'review_videos');
+    res.json({ reviews: result.rows.map((r) => ({ ...r, video: rvids[String(r.id)] || '' })) });
   } catch (err) {
     handleError(res, err);
   }
@@ -1220,7 +1240,8 @@ app.get('/api/admin/products', requireAdmin, async (req, res) => {
       'SELECT id, name, description, price, old_price, tag, category, image, stock, whatsapp_enabled, active, created_at FROM products ORDER BY id ASC',
       []
     );
-    res.json({ products: result.rows, categories: await currentCategories() });
+    const vids = parseVideoMap(await getSettings(), 'item_videos');
+    res.json({ products: result.rows.map((r) => ({ ...r, video: vids[String(r.id)] || '' })), categories: await currentCategories() });
   } catch (err) {
     handleError(res, err);
   }
@@ -1260,6 +1281,7 @@ app.post('/api/admin/products', requireAdmin, async (req, res) => {
       'INSERT INTO products (name, description, price, old_price, tag, category, image, stock, whatsapp_enabled, active) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id',
       [input.name, input.description, input.price, input.old_price, input.tag, input.category, input.image, input.stock, input.whatsapp_enabled, input.active]
     );
+    if (typeof req.body.video === 'string') await saveVideoMapEntry('item_videos', result.rows[0].id, req.body.video);
     res.json({ ok: true, id: result.rows[0].id });
   } catch (err) {
     handleError(res, err);
@@ -1277,6 +1299,7 @@ app.put('/api/admin/products/:id', requireAdmin, async (req, res) => {
       [id, input.name, input.description, input.price, input.old_price, input.tag, input.category, input.image, input.stock, input.whatsapp_enabled, input.active]
     );
     if (result.rowCount === 0) return res.status(404).json({ error: 'Product not found.' });
+    if (typeof req.body.video === 'string') await saveVideoMapEntry('item_videos', id, req.body.video);
     res.json({ ok: true });
   } catch (err) {
     handleError(res, err);
@@ -1386,7 +1409,8 @@ app.get('/api/admin/reviews', requireAdmin, async (req, res) => {
        FROM reviews r JOIN products p ON p.id = r.product_id ORDER BY r.created_at DESC LIMIT 200`,
       []
     );
-    res.json({ reviews: result.rows });
+    const rvids = parseVideoMap(await getSettings(), 'review_videos');
+    res.json({ reviews: result.rows.map((r) => ({ ...r, video: rvids[String(r.id)] || '' })) });
   } catch (err) {
     handleError(res, err);
   }
@@ -1396,6 +1420,7 @@ app.put('/api/admin/reviews/:id', requireAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid review.' });
+    if (typeof req.body.video === 'string') await saveVideoMapEntry('review_videos', id, req.body.video);
     if (typeof req.body.comment === 'string') {
       await query('UPDATE reviews SET comment = $2 WHERE id = $1', [id, req.body.comment.trim().slice(0, 500)]);
     } else {

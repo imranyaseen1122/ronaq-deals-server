@@ -405,6 +405,7 @@
     document.getElementById('pfCategory').value = product ? product.category : categories[0];
     document.getElementById('pfImage').value = product ? product.image : '';
     showImagePreview('pfImage', 'pfImagePreview');
+    if (window.setItemVideo) window.setItemVideo(product ? (product.video || '') : '');
     document.getElementById('pfStock').value = product ? product.stock : 0;
     document.getElementById('pfActive').checked = product ? Boolean(product.active) : true;
     document.getElementById('productFormError').classList.add('hidden');
@@ -431,6 +432,7 @@
       tag: document.getElementById('pfTag').value,
       category: document.getElementById('pfCategory').value,
       image: document.getElementById('pfImage').value,
+      video: window.getItemVideo ? window.getItemVideo() : '',
       stock: document.getElementById('pfStock').value,
       whatsapp_enabled: waChecked ? waChecked.value === 'yes' : true,
       active: document.getElementById('pfActive').checked,
@@ -619,9 +621,11 @@
             var r = data.reviews.find(function (x) { return String(x.id) === btn.dataset.editReview; });
             var comment = prompt('Edit review text:', r ? r.comment : '');
             if (comment === null) return;
+            var video = prompt('Review video link (YouTube/TikTok/mp4, empty for none):', r ? (r.video || '') : '');
+            if (video === null) return;
             api('/api/admin/reviews/' + btn.dataset.editReview, {
               method: 'PUT', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ comment: comment }),
+              body: JSON.stringify({ comment: comment, video: video }),
             }).then(loadReviews).catch(function (err) { alert(err.message); });
           });
         });

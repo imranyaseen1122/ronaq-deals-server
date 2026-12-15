@@ -34,6 +34,26 @@
       var hero = document.querySelector('.hero');
       if (hero) { hero.style.backgroundImage = 'linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url(' + s.banner_image + ')'; hero.style.backgroundSize = 'cover'; hero.style.backgroundPosition = 'center'; }
     }
+    if (s.logo_video && !/youtube|youtu\.be|tiktok/i.test(s.logo_video)) {
+      document.querySelectorAll('.brand img').forEach(function (el) {
+        var v = document.createElement('video');
+        v.src = s.logo_video; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+        v.style.cssText = 'height:44px;width:44px;object-fit:cover;border-radius:10px';
+        el.parentNode.replaceChild(v, el);
+      });
+    }
+    if (s.banner_video) {
+      var heroEl = document.querySelector('.hero');
+      if (heroEl) {
+        var bv = document.createElement('div');
+        var ym = String(s.banner_video).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+        if (ym) bv.innerHTML = '<iframe src="https://www.youtube.com/embed/' + ym[1] + '?autoplay=1&mute=1&loop=1&playlist=' + ym[1] + '" style="width:100%;aspect-ratio:16/9;border:0;border-radius:16px;margin-top:16px" allow="autoplay; encrypted-media" allowfullscreen></iframe>';
+        else if (/^data:video\//.test(s.banner_video) || /\.(mp4|webm|mov)(\?|$)/i.test(s.banner_video))
+          bv.innerHTML = '<video src="' + s.banner_video.replace(/"/g, '&quot;') + '" autoplay muted loop playsinline controls style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;margin-top:16px;background:#000"></video>';
+        else bv.innerHTML = '<p style="margin-top:14px"><a class="btn btn-ghost" href="' + s.banner_video.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener">▶ Watch video</a></p>';
+        heroEl.appendChild(bv);
+      }
+    }
     var digits = String(s.store_whatsapp || '').replace(/[^0-9]/g, '');
     if (digits) document.querySelectorAll('a[href^="https://wa.me/"]').forEach(function (a) { a.href = 'https://wa.me/' + digits; });
     if (s.announcement_on === 'yes' && s.announcement_text) {

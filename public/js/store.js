@@ -228,6 +228,15 @@
     bindCardButtons(grid);
   }
 
+
+  function videoHtml(video, image, cls) {
+    var v = String(video || '').trim(); if (!v) return '';
+    var m = v.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    if (m) return '<div class="' + cls + '" style="aspect-ratio:16/9;background:#000"><iframe src="https://www.youtube.com/embed/' + m[1] + '?autoplay=1&mute=1&loop=1&playlist=' + m[1] + '" style="width:100%;height:100%;border:0" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe></div>';
+    if (/^data:video\//.test(v) || /\.(mp4|webm|mov)(\?|$)/i.test(v))
+      return '<video class="' + cls + '" src="' + escapeHtml(v) + '" ' + (image ? 'poster="' + escapeHtml(image) + '" ' : '') + 'muted loop playsinline preload="metadata" onmouseover="this.play()" onmouseout="this.pause()" onclick="this.paused?this.play():this.pause()" style="width:100%;aspect-ratio:16/9;object-fit:cover;background:#000;display:block"></video>';
+    return '<div style="padding:8px"><a class="btn btn-ghost btn-small" href="' + escapeHtml(v) + '" target="_blank" rel="noopener">▶ Watch video</a></div>';
+  }
   // One card builder for the main grid and the Flash Sale row, so both
   // show the same photo, price, struck-through old price and SAVE % badge.
   function buildCard(p, i) {
@@ -236,7 +245,9 @@
     // First screen photos load at once (eager); the rest load on scroll (lazy)
     // so the store opens fast instead of downloading all 76 photos up front.
     var loading = i < 6 ? 'eager' : 'lazy';
-    var imgHtml = p.image
+    var imgHtml = p.video
+      ? '<div class="card-img-wrap">' + tagBadge(p) + videoHtml(p.video, p.image, 'card-img') + '</div>'
+      : p.image
       ? '<div class="card-img-wrap">' + tagBadge(p) + '<img class="card-img" src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '" loading="' + loading + '"></div>'
       : '<div class="card-img-wrap">' + tagBadge(p) + '<div class="card-img-empty">📦<br>Photo coming soon</div></div>';
     var waHtml = waButtonHtml(p, '💬 WhatsApp');
@@ -433,9 +444,9 @@
   function openProductModal(id) {
     var p = productsById[id];
     if (!p) return;
-    var imgHtml = p.image
+    var imgHtml = (p.video ? videoHtml(p.video, p.image, 'modal-video') : '') + (p.image
       ? '<img src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '">'
-      : '<div class="card-img-empty">📦<br>Photo coming soon</div>';
+      : '<div class="card-img-empty">📦<br>Photo coming soon</div>');
     modalContent.innerHTML =
       imgHtml +
       '<h3 style="margin-top:12px">' + escapeHtml(p.name) + '</h3>' +
@@ -475,7 +486,7 @@
         list.innerHTML = data.reviews.map(function (r) {
           return '<div style="border-top:1px solid var(--line);padding:8px 0">' +
             '<strong>' + escapeHtml(r.name) + '</strong> ' + '⭐'.repeat(r.rating) +
-            '<div>' + escapeHtml(r.comment) + '</div></div>';
+            '<div>' + escapeHtml(r.comment) + '</div>' + (r.video ? videoHtml(r.video, '', 'review-video') : '') + '</div>';
         }).join('');
       })
       .catch(function () {

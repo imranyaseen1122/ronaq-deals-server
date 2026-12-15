@@ -54,3 +54,28 @@
     });
   }).catch(function(){});
 })();
+// Category video banner: shows when a category chip with a video is tapped.
+(function () {
+  fetch('/api/public-settings').then(function (r) { return r.json(); }).then(function (s) {
+    var map = {};
+    try { map = JSON.parse(s.category_videos || '{}'); } catch (e) {}
+    if (!Object.keys(map).length) return;
+    document.addEventListener('click', function (e) {
+      var chip = e.target.closest && e.target.closest('#categoryChips button, #categoryChips .chip');
+      if (!chip) return;
+      var name = chip.textContent.trim();
+      var old = document.getElementById('categoryVideo');
+      if (old) old.remove();
+      var v = map[name]; if (!v) return;
+      var div = document.createElement('div');
+      div.id = 'categoryVideo';
+      var m = String(v).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+      if (m) div.innerHTML = '<iframe src="https://www.youtube.com/embed/' + m[1] + '?autoplay=1&mute=1&loop=1&playlist=' + m[1] + '" style="width:100%;aspect-ratio:16/9;border:0;border-radius:16px" allow="autoplay; encrypted-media" allowfullscreen></iframe>';
+      else if (/^data:video\//.test(v) || /\.(mp4|webm|mov)(\?|$)/i.test(v))
+        div.innerHTML = '<video src="' + v.replace(/"/g, '&quot;') + '" autoplay muted loop playsinline controls style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;background:#000"></video>';
+      else div.innerHTML = '<p><a class="btn btn-ghost" href="' + v.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener">▶ Watch ' + name.replace(/</g, '&lt;') + ' video</a></p>';
+      var anchor = document.getElementById('shop') || document.getElementById('services');
+      if (anchor) anchor.insertBefore(div, anchor.children[1] || null);
+    });
+  }).catch(function () {});
+})();

@@ -30,14 +30,22 @@
   if (oldForm) oldForm.style.display = 'none';
   var state = {};
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function imageField(id, label, value) {
+  function imageField(id, label, value, videoValue) {
     return '<label>' + label + '</label>' +
       '<input id="' + id + '" placeholder="Paste image link, or add a picture below" value="' + (String(value || '').indexOf('data:') === 0 ? '' : esc(value)) + '">' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">' +
       '<button class="btn btn-ghost btn-small" type="button" data-imgbtn="' + id + '">📷 Add picture</button>' +
       '<button class="btn btn-ghost btn-small" type="button" data-imgremove="' + id + '">Remove picture</button></div>' +
       '<input type="file" accept="image/*" class="hidden" data-imgfile="' + id + '">' +
-      '<img data-imgpreview="' + id + '" alt="" style="max-width:160px;max-height:120px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid var(--line);' + (value ? '' : 'display:none') + '" src="' + esc(value || '') + '">';
+      '<img data-imgpreview="' + id + '" alt="" style="max-width:160px;max-height:120px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid var(--line);' + (value ? '' : 'display:none') + '" src="' + esc(value || '') + '">' +
+      '<label>' + label.replace(' picture', '') + ' video link (YouTube / TikTok / mp4)</label>' +
+      '<input id="' + id + '_video" placeholder="Paste video link, or add a small video below" value="' + (String(videoValue || '').indexOf('data:') === 0 ? '' : esc(videoValue || '')) + '">' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">' +
+      '<button class="btn btn-ghost btn-small" type="button" data-vidbtn="' + id + '_video">🎬 Add video</button>' +
+      '<span style="font-size:13px;color:var(--muted)">Small video only (max 1.2 MB)</span>' +
+      '<button class="btn btn-ghost btn-small" type="button" data-vidremove="' + id + '_video">Remove video</button></div>' +
+      '<input type="file" accept="video/*" class="hidden" data-vidfile="' + id + '_video">' +
+      '<video data-vidpreview="' + id + '_video" controls muted playsinline style="max-width:240px;border-radius:8px;margin-top:8px;' + (videoValue && !/youtube|youtu\.be|tiktok/i.test(videoValue) ? '' : 'display:none') + '" src="' + esc(videoValue && !/youtube|youtu\.be|tiktok/i.test(videoValue) ? videoValue : '') + '"></video>';
   }
   function bindImages(scope) {
     scope.querySelectorAll('[data-imgbtn]').forEach(function (btn) {
@@ -71,6 +79,44 @@
         img.src = URL.createObjectURL(f);
       });
     });
+    scope.querySelectorAll('[data-vidbtn]').forEach(function (btn) {
+      btn.addEventListener('click', function () { scope.querySelector('[data-vidfile="' + btn.dataset.vidbtn + '"]').click(); });
+    });
+    scope.querySelectorAll('[data-vidremove]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.dataset.vidremove;
+        document.getElementById(id).value = ''; state[id] = '';
+        var p = scope.querySelector('[data-vidpreview="' + id + '"]'); if (p) { p.removeAttribute('src'); p.style.display = 'none'; }
+      });
+    });
+    scope.querySelectorAll('[data-vidfile]').forEach(function (file) {
+      file.addEventListener('change', function () {
+        var f = file.files && file.files[0]; if (!f) return;
+        if (f.size > 1.2 * 1024 * 1024) { alert('Video is too large (max 1.2 MB). Paste a YouTube/TikTok link instead.'); file.value = ''; return; }
+        var reader = new FileReader();
+        reader.onload = function () {
+          var id = file.dataset.vidfile;
+          state[id] = String(reader.result || '');
+          var input = document.getElementById(id); if (input) input.value = '';
+          var p = scope.querySelector('[data-vidpreview="' + id + '"]');
+          if (p) { p.src = state[id]; p.style.display = ''; }
+        };
+        reader.onerror = function () { alert('Could not read that video. Try a video link instead.'); };
+        reader.readAsDataURL(f);
+      });
+    });
+  }
+  function catVideoRow(cat, video, i) {
+    var id = 'catvid_' + i + '_' + Math.random().toString(36).slice(2, 7);
+    return '<div class="cat-video-row" style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px">' +
+      '<label>Category name</label><input data-catvideo-cat value="' + esc(cat || '') + '" placeholder="Exact category name">' +
+      imageField(id, 'Category picture', '', video || '') +
+      '<div style="margin-top:8px"><button class="btn btn-ghost btn-small" type="button" data-catvideo-delete>🗑️ Delete</button></div></div>';
+  }
+  function catVideoRows(s) {
+    var map = {};
+    try { map = JSON.parse(s.category_videos || '{}'); } catch (e) {}
+    return Object.keys(map).map(function (k, i) { return catVideoRow(k, map[k], i); }).join('');
   }
   function render(s) {
     state = s || {};
@@ -87,8 +133,8 @@
         (long ? '<textarea id="fs_' + f[0] + '">' + esc(state[f[0]] || '') + '</textarea>'
               : '<input id="fs_' + f[0] + '" value="' + esc(state[f[0]] || '') + '">');
     });
-    html += imageField('fs_logo_image', 'Logo picture', state.logo_image);
-    html += imageField('fs_banner_image', 'Banner / hero picture', state.banner_image);
+    html += imageField('fs_logo_image', 'Logo picture', state.logo_image, state.logo_video);
+    html += imageField('fs_banner_image', 'Banner / hero picture', state.banner_image, state.banner_video);
     TOGGLES.forEach(function (t) {
       html += '<label><input type="checkbox" id="fs_' + t[0] + '" style="width:auto" ' + (state[t[0]] === 'yes' || (state[t[0]] == null && t[0].indexOf('pay_') === 0) ? 'checked' : '') + '> ' + t[1] + '</label>';
     });
@@ -100,6 +146,8 @@
     html += '<label for="fs_jazzcash_instructions">JazzCash instructions</label><textarea id="fs_jazzcash_instructions">' + esc(state.jazzcash_instructions || '') + '</textarea>';
     html += '<label for="fs_easypaisa_instructions">Easypaisa instructions</label><textarea id="fs_easypaisa_instructions">' + esc(state.easypaisa_instructions || '') + '</textarea>';
     html += '<label for="fs_categories">Categories (one per line' + (isDeals ? '' : ', format: slug | Label') + ')</label><textarea id="fs_categories" style="min-height:110px">' + esc(categoriesText(state.categories)) + '</textarea>';
+    html += '<h4>🎬 Category videos</h4><div id="catVideoRows">' + catVideoRows(state) + '</div>' +
+      '<button class="btn btn-ghost btn-small" type="button" id="addCatVideo">+ Add category video</button>';
     html += '<h4>🎨 Store colours</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">';
     Object.keys(DEFAULT_COLORS).forEach(function (k) {
       html += '<label>' + k.replace(/_/g, ' ') + '<br><input type="color" id="color_' + k + '" value="' + esc(colors[k]) + '" style="width:100%;height:42px"></label>';
@@ -113,9 +161,11 @@
       '<div class="form-error hidden" id="fullSettingsError"></div><div class="form-ok hidden" id="fullSettingsOk"></div></form>';
     document.getElementById('fullSettingsBody').innerHTML = html;
     bindImages(document.getElementById('fullSettingsBody'));
+    bindCatVideos();
     state.logo_image = state.logo_image || ''; state.banner_image = state.banner_image || '';
     // imageField ids are fs_*; keep uploaded data under those keys too
     state.fs_logo_image = state.logo_image; state.fs_banner_image = state.banner_image;
+    state.fs_logo_image_video = state.logo_video || ''; state.fs_banner_image_video = state.banner_video || '';
     var preview = function () {
       var c = collectColors();
       var box = document.getElementById('colorPreview');
@@ -137,6 +187,19 @@
     bindCustomDeletes();
     document.getElementById('fullSettingsForm').addEventListener('submit', save);
     populateCategorySelect(state.categories);
+  }
+  function bindCatVideos() {
+    var add = document.getElementById('addCatVideo');
+    if (add) add.onclick = function () {
+      var rows = document.getElementById('catVideoRows');
+      var div = document.createElement('div');
+      div.innerHTML = catVideoRow('', '', rows.children.length);
+      rows.appendChild(div.firstChild);
+      bindImages(rows); bindCatVideos();
+    };
+    document.querySelectorAll('[data-catvideo-delete]').forEach(function (btn) {
+      btn.onclick = function () { if (confirm('Delete this category video?')) btn.closest('.cat-video-row').remove(); };
+    });
   }
   function categoriesText(raw) {
     try {
@@ -162,7 +225,7 @@
     return '<div class="custom-row" style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px">' +
       '<label>Setting name</label><input data-custom-key value="' + esc(row.key || '') + '">' +
       '<label>Value</label><input data-custom-value value="' + esc(row.value || '') + '">' +
-      imageField('custom_img_' + i + '_' + Math.random().toString(36).slice(2, 7), 'Picture', row.image || '') +
+      imageField('custom_img_' + i + '_' + Math.random().toString(36).slice(2, 7), 'Picture', row.image || '', row.video || '') +
       '<div style="margin-top:8px"><button class="btn btn-ghost btn-small" type="button" data-custom-delete>🗑️ Delete this setting</button></div></div>';
   }
   function bindCustomDeletes() {
@@ -183,6 +246,8 @@
     TOGGLES.forEach(function (t) { settings[t[0]] = document.getElementById('fs_' + t[0]).checked ? 'yes' : 'no'; });
     settings.logo_image = state.fs_logo_image && state.fs_logo_image.indexOf('data:') === 0 ? state.fs_logo_image : val('fs_logo_image');
     settings.banner_image = state.fs_banner_image && state.fs_banner_image.indexOf('data:') === 0 ? state.fs_banner_image : val('fs_banner_image');
+    settings.logo_video = state.fs_logo_image_video && state.fs_logo_image_video.indexOf('data:') === 0 ? state.fs_logo_image_video : val('fs_logo_image_video');
+    settings.banner_video = state.fs_banner_image_video && state.fs_banner_image_video.indexOf('data:') === 0 ? state.fs_banner_image_video : val('fs_banner_image_video');
     settings.jazzcash_instructions = val('fs_jazzcash_instructions');
     settings.easypaisa_instructions = val('fs_easypaisa_instructions');
     if (isDeals) {
@@ -206,9 +271,19 @@
       var imgInput = row.querySelector('input[id^="custom_img_"]');
       var preview = row.querySelector('img[data-imgpreview]');
       var image = imgInput && imgInput.value.trim() ? imgInput.value.trim() : (preview && preview.src && preview.style.display !== 'none' ? preview.src : '');
-      custom.push({ key: key, value: row.querySelector('[data-custom-value]').value.trim(), image: image });
+      var vidInput = row.querySelector('input[id$="_video"]'); var vidPrev = row.querySelector('video[data-vidpreview]');
+      var video = vidInput && vidInput.value.trim() ? vidInput.value.trim() : (vidPrev && vidPrev.src && vidPrev.style.display !== 'none' ? vidPrev.src : '');
+      custom.push({ key: key, value: row.querySelector('[data-custom-value]').value.trim(), image: image, video: video });
     });
     settings.custom_settings = JSON.stringify(custom);
+    var catVideos = {};
+    document.querySelectorAll('.cat-video-row').forEach(function (row) {
+      var cat = row.querySelector('[data-catvideo-cat]').value.trim(); if (!cat) return;
+      var vidInput = row.querySelector('input[id$="_video"]'); var vidPrev = row.querySelector('video[data-vidpreview]');
+      var video = vidInput && vidInput.value.trim() ? vidInput.value.trim() : (vidPrev && vidPrev.src && vidPrev.style.display !== 'none' ? vidPrev.src : '');
+      if (video) catVideos[cat] = video;
+    });
+    settings.category_videos = JSON.stringify(catVideos);
     var err = document.getElementById('fullSettingsError'), ok = document.getElementById('fullSettingsOk');
     err.classList.add('hidden'); ok.classList.add('hidden');
     fetch('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: settings }) })
