@@ -17,7 +17,8 @@
     ['social_facebook', 'Facebook link'], ['social_instagram', 'Instagram link'],
     ['social_tiktok', 'TikTok link'], ['social_youtube', 'YouTube link'],
     ['announcement_text', 'Announcement bar text'], ['maintenance_text', 'Maintenance notice text'],
-    ['order_note', 'Order note (shown to customers)']
+    ['order_note', 'Order note (shown to customers)'],
+    ['google_client_id', 'Google Sign-In Client ID (ends with .apps.googleusercontent.com)']
   ];
   var TOGGLES = [['announcement_on', 'Announcement bar on'], ['maintenance_on', 'Maintenance mode on'],
     ['pay_cod', 'Cash on Delivery on'], ['pay_jazzcash', 'JazzCash on'], ['pay_easypaisa', 'Easypaisa on']];

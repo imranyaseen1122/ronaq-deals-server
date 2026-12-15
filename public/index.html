@@ -40,6 +40,7 @@
       <a href="/#about">About</a>
       <a href="/#contact">Contact</a>
       <a class="cart-link" href="/cart">🛒 Cart<span class="cart-count" id="cartCount">0</span></a>
+      <span data-google-signin="header"></span>
     </nav>
   </div>
 </header>
@@ -170,6 +171,7 @@
     <h2>📝 Order Product</h2>
     <p><strong id="orderProductName"></strong></p>
     <p style="font-size:14px;color:var(--muted)" id="orderProductPrice"></p>
+    <div data-google-signin="order"></div>
     <form id="orderForm">
       <label for="orderQty">Quantity</label>
       <input id="orderQty" type="number" min="1" value="1" required>
@@ -205,5 +207,6 @@
 <script src="/js/assistant.js" defer></script>
 <script src="/js/store-settings.js"></script>
 <script src="/js/offers.js"></script>
+<script src="/js/google-auth.js" defer></script>
 </body>
 </html>

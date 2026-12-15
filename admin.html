@@ -103,6 +103,7 @@
       <button class="tab" data-tab="coupons">🎟️ Coupons</button>
       <button class="tab" data-tab="reviews">⭐ Reviews</button>
       <button class="tab" data-tab="messages">✉️ Messages</button>
+      <button class="tab" data-tab="users">👥 Users</button>
     </div>
 
     <div class="admin-card" id="tab-orders">
@@ -256,15 +257,31 @@
       </div>
       <div class="empty hidden" id="messagesEmpty">No messages yet.</div>
     </div>
+
+    <div class="admin-card hidden" id="tab-users">
+      <h3>👥 Users — Google Sign-In</h3>
+      <p style="font-size:14px;color:var(--muted)" id="usersNote">Customers who sign in with Google on this store appear here.</p>
+      <label for="usersSearch">Search by name or email</label>
+      <input id="usersSearch" placeholder="Search users...">
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>User</th><th>Email</th><th>Joined</th><th>Last login</th><th>Logins</th><th>Orders</th><th></th></tr></thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="usersEmpty">No Google users yet. When a customer signs in with Google, they will appear here.</div>
+    </div>
   </div>
 
   <div class="form-error hidden" id="fatalError"></div>
 </div>
+
 
 <script src="/js/admin.js"></script>
 <script src="/js/store-settings.js"></script>
 <script src="/js/admin-settings.js"></script>
 <script src="/js/offers-admin.js"></script>
 <script src="/js/video-admin.js"></script>
+<script src="/js/users-admin.js"></script>
 </body>
 </html>

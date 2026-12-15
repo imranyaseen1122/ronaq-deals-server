@@ -202,7 +202,7 @@ const DEFAULT_SETTINGS = {
   pay_cod: 'yes', pay_jazzcash: 'yes', pay_easypaisa: 'yes', order_note: '',
   colors: '{"primary":"#064e3b","primary2":"#065f46","primary3":"#047857","accent":"#f97316","accent_dark":"#ea580c","button":"#f97316","background":"#faf6ef","card":"#ffffff","text":"#17201b","muted":"#5b6b62","line":"#e7e0d4"}',
   categories: '["Electronics","Fashion","Home & Kitchen","Beauty & Personal Care","Mobile Accessories","Sports & Fitness","Toys & Gifts","Other Products"]',
-  custom_settings: '[]', offers: '[]', logo_video: '', banner_video: '', item_videos: '{}', category_videos: '{}', review_videos: '{}',
+  custom_settings: '[]', offers: '[]', logo_video: '', banner_video: '', item_videos: '{}', category_videos: '{}', review_videos: '{}', google_client_id: '',
   delivery_charge: '200',
 };
 
@@ -266,6 +266,7 @@ function validateSetting(key, value) {
   if (/_on$/.test(key) || key.startsWith('pay_')) {
     if (!['yes', 'no'].includes(value)) return 'On/off settings must be yes or no.';
   }
+  if (key === 'google_client_id' && value && !/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(value.trim())) return 'Google Client ID must end with .apps.googleusercontent.com';
   if (key === 'contact_email' && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Contact email is not valid.';
   return null;
 }
@@ -713,6 +714,7 @@ app.post('/api/orders', async (req, res) => {
   if (!dbAvailable()) {
     return res.status(503).json({ error: 'Database is not set up yet. Please finish the Supabase + Render setup in the README.' });
   }
+  await ensureGoogleTables().catch(() => {});
   const client = await pool.connect();
   try {
     const name = String(req.body.name || '').trim().slice(0, 80);
@@ -802,10 +804,11 @@ app.post('/api/orders', async (req, res) => {
       try {
         created = await client.query(
           `INSERT INTO orders (order_number, customer_id, customer_name, phone, address, city, notes,
-             items_total, delivery_fee, discount, total, payment_method, payment_status, status, coupon_code)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'Unpaid', 'Pending', $13)
+             items_total, delivery_fee, discount, total, payment_method, payment_status, status, coupon_code, google_user_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'Unpaid', 'Pending', $13, $14)
            RETURNING id, order_number`,
-          [orderNumber, customerId, name, phone, address, city, orderNotes, itemsTotal, fee, coupon.discount, total, paymentMethod, coupon.code]
+          [orderNumber, customerId, name, phone, address, city, orderNotes, itemsTotal, fee, coupon.discount, total, paymentMethod, coupon.code,
+           (req.session && req.session.googleUserId) || null]
         );
         break;
       } catch (err) {
@@ -924,6 +927,232 @@ app.post('/api/contact', async (req, res) => {
   } catch (err) {
     handleError(res, err);
   }
+});
+
+// ---------------------------------------------------------------------------
+// Customer Google Sign-In (Google Identity Services ID-token flow)
+// ---------------------------------------------------------------------------
+// The browser gets a signed ID token from Google; the server verifies the
+// RS256 signature against Google's published keys and checks issuer,
+// audience and expiry before trusting anything. No client secret is used
+// in this flow; the client ID is public by design. It comes from the
+// GOOGLE_CLIENT_ID env var when set, otherwise from the admin Settings
+// field (google_client_id) so the owner can paste it without a redeploy.
+// Signed-in customers are stored in google_users (+ per-store login rows)
+// and shown in the admin Users tab. Orders placed while signed in carry
+// google_user_id so customers can see "My orders" and admin sees counts.
+
+const GOOGLE_STORE = 'deals';
+const GOOGLE_ORDERS_TABLE = 'orders';
+
+const GOOGLE_DDL =
+  `CREATE TABLE IF NOT EXISTS google_users (
+     id SERIAL PRIMARY KEY,
+     google_sub TEXT NOT NULL UNIQUE,
+     email TEXT NOT NULL DEFAULT '',
+     name TEXT NOT NULL DEFAULT '',
+     picture TEXT NOT NULL DEFAULT '',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     last_login_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   );
+   CREATE TABLE IF NOT EXISTS google_user_stores (
+     google_user_id INTEGER NOT NULL REFERENCES google_users(id) ON DELETE CASCADE,
+     store TEXT NOT NULL,
+     first_login_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     last_login_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     login_count INTEGER NOT NULL DEFAULT 1,
+     PRIMARY KEY (google_user_id, store)
+   );
+   ALTER TABLE orders ADD COLUMN IF NOT EXISTS google_user_id INTEGER`;
+
+let googleTablesPromise = null;
+function ensureGoogleTables() {
+  if (!googleTablesPromise) {
+    googleTablesPromise = dbAvailable()
+      ? (async () => {  await pool.query(GOOGLE_DDL); })()
+          .catch((err) => { googleTablesPromise = null; throw err; })
+      : Promise.resolve();
+  }
+  return googleTablesPromise;
+}
+
+async function googleClientId() {
+  const fromEnv = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const settings = await getSettings();
+    return String(settings.google_client_id || '').trim();
+  } catch (e) { return ''; }
+}
+
+let googleJwksCache = { keys: null, at: 0 };
+async function googleJwks() {
+  if (googleJwksCache.keys && Date.now() - googleJwksCache.at < 60 * 60 * 1000) {
+    return googleJwksCache.keys;
+  }
+  const resp = await fetch('https://www.googleapis.com/oauth2/v3/certs');
+  if (!resp.ok) throw new Error('Could not fetch Google keys.');
+  const data = await resp.json();
+  googleJwksCache = { keys: data.keys || [], at: Date.now() };
+  return googleJwksCache.keys;
+}
+
+function b64urlToBuffer(s) {
+  return Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+}
+
+async function verifyGoogleIdToken(token, clientId) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) throw new Error('Invalid Google token.');
+  const header = JSON.parse(b64urlToBuffer(parts[0]).toString('utf8'));
+  const payload = JSON.parse(b64urlToBuffer(parts[1]).toString('utf8'));
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Invalid Google token.');
+  const keys = await googleJwks();
+  const jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) throw new Error('Google key not found.');
+  const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const signed = Buffer.from(parts[0] + '.' + parts[1]);
+  const signature = b64urlToBuffer(parts[2]);
+  const ok = crypto.verify('RSA-SHA256', signed, publicKey, signature);
+  if (!ok) throw new Error('Google token signature is not valid.');
+  const now = Math.floor(Date.now() / 1000);
+  if (!['accounts.google.com', 'https://accounts.google.com'].includes(payload.iss)) {
+    throw new Error('Google token issuer is not valid.');
+  }
+  if (payload.aud !== clientId) throw new Error('Google token was not issued for this store.');
+  if (!payload.exp || payload.exp < now) throw new Error('Google token has expired. Please sign in again.');
+  if (!payload.sub) throw new Error('Google token has no user id.');
+  if (payload.email_verified !== true && payload.email_verified !== 'true') {
+    throw new Error('Your Google email is not verified.');
+  }
+  return payload;
+}
+
+function publicGoogleUser(row) {
+  return row ? { id: row.id, name: row.name, email: row.email, picture: row.picture } : null;
+}
+
+app.get('/api/auth/config', async (req, res) => {
+  try {
+    const clientId = await googleClientId();
+    res.set('Cache-Control', 'no-store');
+    res.json({ google_enabled: Boolean(clientId), google_client_id: clientId || null });
+  } catch (err) { handleError(res, err); }
+});
+
+app.post('/api/auth/google', loginRateLimit, async (req, res) => {
+  try {
+    const clientId = await googleClientId();
+    if (!clientId) {
+      return res.status(503).json({ error: 'Google Sign-In is not set up yet on this store.' });
+    }
+    const credential = String((req.body || {}).credential || '');
+    if (!credential) return res.status(400).json({ error: 'Missing Google credential.' });
+    let payload;
+    try {
+      payload = await verifyGoogleIdToken(credential, clientId);
+    } catch (err) {
+      return res.status(401).json({ error: err.message || 'Google sign-in failed.' });
+    }
+    await ensureGoogleTables();
+    const upsert = await query(
+      `INSERT INTO google_users (google_sub, email, name, picture)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (google_sub) DO UPDATE
+         SET email = EXCLUDED.email, name = EXCLUDED.name,
+             picture = EXCLUDED.picture, last_login_at = NOW()
+       RETURNING id, name, email, picture`,
+      [String(payload.sub), String(payload.email || '').slice(0, 200),
+       String(payload.name || '').slice(0, 120), String(payload.picture || '').slice(0, 500)]
+    );
+    const user = upsert.rows[0];
+    await query(
+      `INSERT INTO google_user_stores (google_user_id, store)
+       VALUES ($1, $2)
+       ON CONFLICT (google_user_id, store) DO UPDATE
+         SET last_login_at = NOW(), login_count = google_user_stores.login_count + 1`,
+      [user.id, GOOGLE_STORE]
+    );
+    req.session.googleUserId = user.id;
+    req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
+    res.json({ ok: true, user: publicGoogleUser(user) });
+  } catch (err) { handleError(res, err); }
+});
+
+app.get('/api/auth/me', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const id = req.session && req.session.googleUserId;
+    if (!id) return res.json({ user: null });
+    await ensureGoogleTables();
+    const result = await query('SELECT id, name, email, picture FROM google_users WHERE id = $1', [id]);
+    if (result.rows.length === 0) {
+      delete req.session.googleUserId;
+      return res.json({ user: null });
+    }
+    res.json({ user: publicGoogleUser(result.rows[0]) });
+  } catch (err) { handleError(res, err); }
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  if (req.session) delete req.session.googleUserId;
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/my-orders', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const id = req.session && req.session.googleUserId;
+    if (!id) return res.status(401).json({ error: 'Please sign in with Google first.' });
+    await ensureGoogleTables();
+    const result = await query(
+      `SELECT order_number, total, payment_method, payment_status, status, created_at
+       FROM orders WHERE google_user_id = $1 ORDER BY created_at DESC LIMIT 50`, [id]);
+    res.json({ orders: result.rows });
+  } catch (err) { handleError(res, err); }
+});
+
+// Admin: customers who signed in with Google on this store.
+app.get('/api/admin/users', requireAdmin, async (req, res) => {
+  try {
+    await ensureGoogleTables();
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const params = [GOOGLE_STORE];
+    let searchClause = '';
+    if (q) {
+      params.push('%' + q + '%');
+      searchClause = ' AND (LOWER(u.name) LIKE $2 OR LOWER(u.email) LIKE $2)';
+    }
+    const result = await query(
+      `SELECT u.id, u.name, u.email, u.picture, u.created_at,
+              s.first_login_at, s.last_login_at, s.login_count,
+              (SELECT COUNT(*)::int FROM ${GOOGLE_ORDERS_TABLE} o WHERE o.google_user_id = u.id) AS order_count
+       FROM google_users u
+       JOIN google_user_stores s ON s.google_user_id = u.id AND s.store = $1
+       WHERE TRUE ${searchClause}
+       ORDER BY s.last_login_at DESC LIMIT 500`,
+      params
+    );
+    const clientId = await googleClientId();
+    res.json({ users: result.rows, google_enabled: Boolean(clientId) });
+  } catch (err) { handleError(res, err); }
+});
+
+app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (Number.isNaN(id)) return res.status(400).json({ error: 'Invalid user.' });
+    await ensureGoogleTables();
+    await query(`UPDATE ${GOOGLE_ORDERS_TABLE} SET google_user_id = NULL WHERE google_user_id = $1`, [id]);
+    await query('DELETE FROM google_user_stores WHERE google_user_id = $1 AND store = $2', [id, GOOGLE_STORE]);
+    // Remove the account record itself only when it has no other store left.
+    await query(
+      `DELETE FROM google_users WHERE id = $1
+         AND NOT EXISTS (SELECT 1 FROM google_user_stores WHERE google_user_id = $1)`,
+      [id]
+    );
+    res.json({ ok: true });
+  } catch (err) { handleError(res, err); }
 });
 
 // ---------------------------------------------------------------------------
@@ -1351,7 +1580,7 @@ app.delete('/api/admin/products/:id', requireAdmin, async (req, res) => {
 // Admin API: settings, coupons, reviews, messages
 // ---------------------------------------------------------------------------
 
-const EDITABLE_SETTINGS = [...STORE_SETTING_KEYS, 'free_delivery_min', 'delivery_fees', 'delivery_charge'];
+const EDITABLE_SETTINGS = [...STORE_SETTING_KEYS, 'free_delivery_min', 'delivery_fees', 'delivery_charge', 'google_client_id'];
 
 app.get('/api/admin/settings', requireAdmin, async (req, res) => {
   try {
