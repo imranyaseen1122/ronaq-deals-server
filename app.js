@@ -995,7 +995,12 @@ CREATE TABLE IF NOT EXISTS test_records (
 CREATE TABLE IF NOT EXISTS test_admin (
   id INT PRIMARY KEY, pass_hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS test_settings (
-  key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');`;
+  key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS test_result_emails (
+  id SERIAL PRIMARY KEY, record_id INT, student_id INT, name TEXT, email TEXT NOT NULL,
+  class TEXT, subject TEXT, chapter TEXT, score INT, total INT,
+  sent BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  sent_at TIMESTAMPTZ);`;
 let testTablePromise = null;
 function ensureTestTables() {
   if (!testTablePromise) {
@@ -1067,11 +1072,45 @@ app.post('/api/test-record', async (req, res) => {
   testCors(req, res);
   try {
     await ensureTestTables();
-    await query('INSERT INTO test_records (student_id,name,class,subject,chapter,score,total,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+    const rec = await query('INSERT INTO test_records (student_id,name,class,subject,chapter,score,total,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
       [req.body.student_id || null, String(req.body.name || '').slice(0, 80), String(req.body.class || ''),
        String(req.body.subject || '').slice(0, 60), String(req.body.chapter || '').slice(0, 200),
        parseInt(req.body.score) || 0, parseInt(req.body.total) || 0, String(req.body.status || '').slice(0, 40)]);
-    res.json({ ok: true });
+    let emailQueued = false;
+    if (req.body.student_id) {
+      const st = await query('SELECT name,email FROM test_students WHERE id=$1', [req.body.student_id]);
+      if (st.rows.length && st.rows[0].email) {
+        await query('INSERT INTO test_result_emails (record_id,student_id,name,email,class,subject,chapter,score,total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+          [rec.rows[0].id, req.body.student_id, st.rows[0].name, st.rows[0].email, String(req.body.class || ''),
+           String(req.body.subject || '').slice(0, 60), String(req.body.chapter || '').slice(0, 200),
+           parseInt(req.body.score) || 0, parseInt(req.body.total) || 0]);
+        emailQueued = true;
+      }
+    }
+    res.json({ ok: true, email_queued: emailQueued });
+  } catch (err) { handleError(res, err); }
+});
+function watchTokenOk(req) {
+  const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
+  const provided = String((req.query && req.query.token) || (req.body && req.body.token) || '');
+  return !!expected && provided.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+}
+app.get('/api/watch/test-result-emails', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureTestTables();
+    const r = await query('SELECT * FROM test_result_emails WHERE sent=false ORDER BY created_at ASC LIMIT 100', []);
+    res.json({ pending: r.rows });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/watch/test-result-emails/sent', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureTestTables();
+    const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map((x) => parseInt(x)).filter(Boolean);
+    if (ids.length) await query('UPDATE test_result_emails SET sent=true, sent_at=now() WHERE id = ANY($1)', [ids]);
+    res.json({ ok: true, marked: ids.length });
   } catch (err) { handleError(res, err); }
 });
 app.get('/api/test-settings', async (req, res) => {
@@ -1109,7 +1148,8 @@ app.get('/api/test-admin/data', async (req, res) => {
     const records = await query('SELECT * FROM test_records ORDER BY created_at DESC LIMIT 500', []);
     const reminders = await query("SELECT id,name,phone,message,created_at FROM contact_messages WHERE store='test-reminder' ORDER BY created_at DESC LIMIT 500", []).catch(() => ({ rows: [] }));
     const settings = await query('SELECT key,value FROM test_settings', []);
-    res.json({ students: students.rows, records: records.rows, reminders: reminders.rows, settings: settings.rows });
+    const resultEmails = await query('SELECT * FROM test_result_emails ORDER BY created_at DESC LIMIT 500', []).catch(() => ({ rows: [] }));
+    res.json({ students: students.rows, records: records.rows, reminders: reminders.rows, settings: settings.rows, result_emails: resultEmails.rows });
   } catch (err) { handleError(res, err); }
 });
 app.post('/api/test-admin/student', async (req, res) => {
