@@ -1075,10 +1075,18 @@ app.post('/api/test-profile', async (req, res) => {
   testCors(req, res);
   try {
     await ensureTestTables();
-    const id = parseInt(req.body.id) || 0;
-    if (!id || String(req.body.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Please login again.' });
-    const r = await query('SELECT * FROM test_students WHERE id=$1', [id]);
+    let id = parseInt(req.body.id) || 0;
+    let r = id ? await query('SELECT * FROM test_students WHERE id=$1', [id]) : { rows: [] };
+    if (!r.rows.length && req.body.email) {
+      r = await query('SELECT * FROM test_students WHERE email=$1', [String(req.body.email).trim().toLowerCase()]);
+      if (r.rows.length) id = r.rows[0].id;
+    }
     if (!r.rows.length) return res.status(404).json({ error: 'Account not found.' });
+    // Old sessions saved before student tokens existed have no token:
+    // accept the student's own current password instead of forcing re-login.
+    const tokenOk = String(req.body.token || '') === studentToken(id);
+    const passOk = !!req.body.current_password && await bcrypt.compare(String(req.body.current_password), r.rows[0].pass_hash);
+    if (!tokenOk && !passOk) return res.status(401).json({ error: 'Write your current password above, then press Save Profile.' });
     const name = String(req.body.name || '').trim().slice(0, 80);
     const cls = String(req.body.class || '').trim();
     const school = String(req.body.school || '').trim().slice(0, 120);
