@@ -1147,6 +1147,29 @@ app.post('/api/test-admin/setting', async (req, res) => {
   } catch (err) { handleError(res, err); }
 });
 
+
+app.get('/api/test-questions', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    await query("CREATE TABLE IF NOT EXISTS test_questions (key TEXT PRIMARY KEY, value TEXT NOT NULL)", []);
+    const r = await query('SELECT key,value FROM test_questions', []);
+    const out = {}; r.rows.forEach((x) => { try { out[x.key] = JSON.parse(x.value); } catch (e) {} });
+    res.json({ overrides: out });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/test-admin/questions', async (req, res) => {
+  if (!(await requireTestAdmin(req, res))) return;
+  try {
+    await query("CREATE TABLE IF NOT EXISTS test_questions (key TEXT PRIMARY KEY, value TEXT NOT NULL)", []);
+    const key = String(req.body.key || '').slice(0, 200);
+    const value = JSON.stringify(req.body.value || {});
+    if (!key || value.length > 100000) return res.status(400).json({ error: 'Invalid questions.' });
+    await query('INSERT INTO test_questions (key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2', [key, value]);
+    res.json({ ok: true });
+  } catch (err) { handleError(res, err); }
+});
+
 app.post('/api/contact', async (req, res) => {
   try {
     const name = String(req.body.name || '').trim().slice(0, 80);
