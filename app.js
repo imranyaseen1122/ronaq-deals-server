@@ -1001,6 +1001,10 @@ CREATE TABLE IF NOT EXISTS test_result_emails (
   class TEXT, subject TEXT, chapter TEXT, score INT, total INT,
   sent BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   sent_at TIMESTAMPTZ);
+CREATE TABLE IF NOT EXISTS test_paper_opens (
+  student_id INT NOT NULL, paper_key TEXT NOT NULL, paper_title TEXT NOT NULL DEFAULT '',
+  opened_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (student_id, paper_key));
 ALTER TABLE test_students ADD COLUMN IF NOT EXISTS picture TEXT NOT NULL DEFAULT '';`;
 let testTablePromise = null;
 function ensureTestTables() {
@@ -1111,6 +1115,48 @@ app.post('/api/test-profile', async (req, res) => {
     }
     const nr = await query('SELECT * FROM test_students WHERE id=$1', [id]);
     res.json({ ok: true, student: studentOut(nr.rows[0]), message: 'Profile saved.' });
+  } catch (err) { handleError(res, err); }
+});
+// One paper, one account, one open only (Admin setting: site_design.oneAttempt, default ON).
+app.post('/api/test-paper-open', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    const id = parseInt(req.body.student_id);
+    const paperKey = String(req.body.paper_key || '').slice(0, 200);
+    const paperTitle = String(req.body.paper_title || '').slice(0, 200);
+    const subject = String(req.body.subject || '').slice(0, 60);
+    if (!id || !paperKey) return res.status(400).json({ error: 'Account and paper are required.' });
+    if (String(req.body.token || '') !== studentToken(id)) {
+      return res.status(401).json({ error: 'Login again to open this paper.' });
+    }
+    const st = await query('SELECT id FROM test_students WHERE id=$1', [id]);
+    if (!st.rows.length) return res.status(404).json({ error: 'Account not found.' });
+    // Admin on/off lives in site_design; missing setting means ON.
+    let oneAttempt = true;
+    try {
+      await query("CREATE TABLE IF NOT EXISTS test_questions (key TEXT PRIMARY KEY, value TEXT NOT NULL)", []);
+      const d = await query("SELECT value FROM test_questions WHERE key='site_design'", []);
+      if (d.rows.length) oneAttempt = JSON.parse(d.rows[0].value).oneAttempt !== false;
+    } catch (e) { /* keep default ON */ }
+    if (!oneAttempt) return res.json({ ok: true, allowed: true, one_attempt: false });
+    // Already submitted before this rule existed counts as already given.
+    if (paperTitle) {
+      const done = await query(
+        'SELECT id FROM test_records WHERE student_id=$1 AND subject=$2 AND chapter=$3 LIMIT 1',
+        [id, subject, paperTitle]);
+      if (done.rows.length) {
+        return res.status(409).json({ ok: false, already: true, error: 'Already given. One account can open one paper only once.' });
+      }
+    }
+    const ins = await query(
+      `INSERT INTO test_paper_opens (student_id, paper_key, paper_title)
+       VALUES ($1,$2,$3) ON CONFLICT (student_id, paper_key) DO NOTHING RETURNING student_id`,
+      [id, paperKey, paperTitle]);
+    if (!ins.rows.length) {
+      return res.status(409).json({ ok: false, already: true, error: 'Already given. One account can open one paper only once.' });
+    }
+    res.json({ ok: true, allowed: true, one_attempt: true });
   } catch (err) { handleError(res, err); }
 });
 app.post('/api/test-record', async (req, res) => {
