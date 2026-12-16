@@ -1000,7 +1000,8 @@ CREATE TABLE IF NOT EXISTS test_result_emails (
   id SERIAL PRIMARY KEY, record_id INT, student_id INT, name TEXT, email TEXT NOT NULL,
   class TEXT, subject TEXT, chapter TEXT, score INT, total INT,
   sent BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  sent_at TIMESTAMPTZ);`;
+  sent_at TIMESTAMPTZ);
+ALTER TABLE test_students ADD COLUMN IF NOT EXISTS picture TEXT NOT NULL DEFAULT '';`;
 let testTablePromise = null;
 function ensureTestTables() {
   if (!testTablePromise) {
@@ -1018,6 +1019,8 @@ function adminToken() {
   const secret = String(process.env.SESSION_SECRET || process.env.ORDERS_WATCH_TOKEN || 'test-admin');
   return crypto.createHmac('sha256', secret).update('test-admin-v1').digest('hex');
 }
+function studentToken(id){const secret=String(process.env.SESSION_SECRET||process.env.ORDERS_WATCH_TOKEN||'test-admin');return crypto.createHmac('sha256',secret).update('test-student-'+id).digest('hex');}
+function studentOut(s){return {id:s.id,name:s.name,class:s.class,school:s.school,roll:s.roll,email:s.email,phone:s.phone,picture:s.picture||'',token:studentToken(s.id)};}
 async function requireTestAdmin(req, res) {
   testCors(req, res);
   if (String(req.headers['x-test-admin'] || '') !== adminToken()) {
@@ -1048,7 +1051,7 @@ app.post('/api/test-account', async (req, res) => {
     const r = await query(
       'INSERT INTO test_students (name,class,school,roll,email,phone,pass_hash) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
       [name, cls, school, roll, email, phone, hash]);
-    res.json({ ok: true, id: r.rows[0].id, message: 'Account created. Weekly test reminder will come on your email and phone/WhatsApp.' });
+    const nr=await query('SELECT * FROM test_students WHERE id=$1',[r.rows[0].id]); res.json({ ok: true, id: r.rows[0].id, student: studentOut(nr.rows[0]), message: 'Account created. Weekly test reminder will come on your email and phone/WhatsApp.' });
   } catch (err) {
     if (err && err.code === '23505') return res.status(400).json({ error: 'This email already has an account. Please login.' });
     handleError(res, err);
@@ -1065,7 +1068,38 @@ app.post('/api/test-login', async (req, res) => {
       return res.status(401).json({ error: 'Email or password is wrong.' });
     }
     const s = r.rows[0];
-    res.json({ ok: true, student: { id: s.id, name: s.name, class: s.class, school: s.school, roll: s.roll, email: s.email, phone: s.phone } });
+    res.json({ ok: true, student: studentOut(s) });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/test-profile', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    const id = parseInt(req.body.id) || 0;
+    if (!id || String(req.body.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Please login again.' });
+    const r = await query('SELECT * FROM test_students WHERE id=$1', [id]);
+    if (!r.rows.length) return res.status(404).json({ error: 'Account not found.' });
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    const cls = String(req.body.class || '').trim();
+    const school = String(req.body.school || '').trim().slice(0, 120);
+    const roll = String(req.body.roll || '').trim().slice(0, 30);
+    const phone = String(req.body.phone || '').trim().slice(0, 20);
+    let picture = String(req.body.picture || '');
+    if (picture && !picture.startsWith('data:image/')) return res.status(400).json({ error: 'Picture is not valid.' });
+    if (picture.length > 400000) return res.status(400).json({ error: 'Picture is too big. Choose a smaller picture.' });
+    if (!name || !school || !roll || !['5','6','7','8','9','10'].includes(cls)) return res.status(400).json({ error: 'Name, class, school and roll number are required.' });
+    if (phone.replace(/\D/g, '').length < 10) return res.status(400).json({ error: 'Valid phone number is required.' });
+    const newPass = String(req.body.new_password || '');
+    if (newPass) {
+      if (!(await bcrypt.compare(String(req.body.current_password || ''), r.rows[0].pass_hash))) return res.status(400).json({ error: 'Current password is wrong.' });
+      if (newPass.length < 6) return res.status(400).json({ error: 'New password must be at least 6 characters.' });
+      const hash = await bcrypt.hash(newPass, 10);
+      await query('UPDATE test_students SET name=$1,class=$2,school=$3,roll=$4,phone=$5,picture=$6,pass_hash=$7 WHERE id=$8', [name, cls, school, roll, phone, picture, hash, id]);
+    } else {
+      await query('UPDATE test_students SET name=$1,class=$2,school=$3,roll=$4,phone=$5,picture=$6 WHERE id=$7', [name, cls, school, roll, phone, picture, id]);
+    }
+    const nr = await query('SELECT * FROM test_students WHERE id=$1', [id]);
+    res.json({ ok: true, student: studentOut(nr.rows[0]), message: 'Profile saved.' });
   } catch (err) { handleError(res, err); }
 });
 app.post('/api/test-record', async (req, res) => {
@@ -1144,7 +1178,7 @@ app.post('/api/test-admin-login', async (req, res) => {
 app.get('/api/test-admin/data', async (req, res) => {
   if (!(await requireTestAdmin(req, res))) return;
   try {
-    const students = await query('SELECT id,name,class,school,roll,email,phone,created_at FROM test_students ORDER BY class,name', []);
+    const students = await query('SELECT id,name,class,school,roll,email,phone,picture,created_at FROM test_students ORDER BY class,name', []);
     const records = await query('SELECT * FROM test_records ORDER BY created_at DESC LIMIT 500', []);
     const reminders = await query("SELECT id,name,phone,message,created_at FROM contact_messages WHERE store='test-reminder' ORDER BY created_at DESC LIMIT 500", []).catch(() => ({ rows: [] }));
     const settings = await query('SELECT key,value FROM test_settings', []);
