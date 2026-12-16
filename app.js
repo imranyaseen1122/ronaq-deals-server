@@ -980,6 +980,173 @@ app.get('/api/watch/test-reminders', async (req, res) => {
   }
 });
 
+// ---- Online Test accounts + admin (free Supabase DB via this app) ----
+const TEST_ADMIN_EMAIL_HASH = 'ba25be3fcd05f19c14e6ed13dc617d6d20e72c1a3fd0022e889966f3b042b220';
+const TEST_DDL = `
+CREATE TABLE IF NOT EXISTS test_students (
+  id SERIAL PRIMARY KEY, name TEXT NOT NULL, class TEXT NOT NULL,
+  school TEXT NOT NULL DEFAULT '', roll TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL UNIQUE, phone TEXT NOT NULL DEFAULT '',
+  pass_hash TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS test_records (
+  id SERIAL PRIMARY KEY, student_id INT, name TEXT, class TEXT, subject TEXT,
+  chapter TEXT, score INT, total INT, status TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS test_admin (
+  id INT PRIMARY KEY, pass_hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS test_settings (
+  key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');`;
+let testTablePromise = null;
+function ensureTestTables() {
+  if (!testTablePromise) {
+    testTablePromise = pool.query(TEST_DDL).catch((err) => { testTablePromise = null; throw err; });
+  }
+  return testTablePromise;
+}
+function testCors(req, res) {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, X-Test-Admin');
+}
+app.options('/api/test-*', (req, res) => { testCors(req, res); res.sendStatus(204); });
+function adminToken() {
+  const secret = String(process.env.SESSION_SECRET || process.env.ORDERS_WATCH_TOKEN || 'test-admin');
+  return crypto.createHmac('sha256', secret).update('test-admin-v1').digest('hex');
+}
+async function requireTestAdmin(req, res) {
+  testCors(req, res);
+  if (String(req.headers['x-test-admin'] || '') !== adminToken()) {
+    res.status(401).json({ error: 'Admin login required.' });
+    return false;
+  }
+  await ensureTestTables();
+  return true;
+}
+app.post('/api/test-account', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    const cls = String(req.body.class || '').trim();
+    const school = String(req.body.school || '').trim().slice(0, 120);
+    const roll = String(req.body.roll || '').trim().slice(0, 30);
+    const email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
+    const phone = String(req.body.phone || '').trim().slice(0, 20);
+    const password = String(req.body.password || '');
+    if (!name || !school || !roll || !['5','6','7','8','9','10'].includes(cls)) {
+      return res.status(400).json({ error: 'Name, class, school and roll number are required.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Valid email is required.' });
+    if (phone.replace(/\D/g, '').length < 10) return res.status(400).json({ error: 'Valid phone/WhatsApp number is required.' });
+    if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    const hash = await bcrypt.hash(password, 10);
+    const r = await query(
+      'INSERT INTO test_students (name,class,school,roll,email,phone,pass_hash) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+      [name, cls, school, roll, email, phone, hash]);
+    res.json({ ok: true, id: r.rows[0].id, message: 'Account created. Weekly test reminder will come on your email and phone/WhatsApp.' });
+  } catch (err) {
+    if (err && err.code === '23505') return res.status(400).json({ error: 'This email already has an account. Please login.' });
+    handleError(res, err);
+  }
+});
+app.post('/api/test-login', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const r = await query('SELECT * FROM test_students WHERE email=$1', [email]);
+    if (!r.rows.length || !(await bcrypt.compare(password, r.rows[0].pass_hash))) {
+      return res.status(401).json({ error: 'Email or password is wrong.' });
+    }
+    const s = r.rows[0];
+    res.json({ ok: true, student: { id: s.id, name: s.name, class: s.class, school: s.school, roll: s.roll, email: s.email, phone: s.phone } });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/test-record', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    await query('INSERT INTO test_records (student_id,name,class,subject,chapter,score,total,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [req.body.student_id || null, String(req.body.name || '').slice(0, 80), String(req.body.class || ''),
+       String(req.body.subject || '').slice(0, 60), String(req.body.chapter || '').slice(0, 200),
+       parseInt(req.body.score) || 0, parseInt(req.body.total) || 0, String(req.body.status || '').slice(0, 40)]);
+    res.json({ ok: true });
+  } catch (err) { handleError(res, err); }
+});
+app.get('/api/test-settings', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    const r = await query('SELECT key,value FROM test_settings', []);
+    const out = {}; r.rows.forEach((x) => { out[x.key] = x.value; });
+    res.json({ settings: out });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/test-admin-login', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const emailHash = crypto.createHash('sha256').update(email).digest('hex');
+    if (emailHash !== TEST_ADMIN_EMAIL_HASH) return res.status(401).json({ error: 'This admin area is restricted to the owner email.' });
+    const r = await query('SELECT pass_hash FROM test_admin WHERE id=1', []);
+    if (!r.rows.length) {
+      if (password.length < 8) return res.status(400).json({ error: 'First setup: choose an admin password of at least 8 characters.', setup: true });
+      const hash = await bcrypt.hash(password, 10);
+      await query('INSERT INTO test_admin (id,pass_hash) VALUES (1,$1)', [hash]);
+      return res.json({ ok: true, token: adminToken(), setup: true, message: 'Admin password set. Keep it safe.' });
+    }
+    if (!(await bcrypt.compare(password, r.rows[0].pass_hash))) return res.status(401).json({ error: 'Admin password is wrong.' });
+    res.json({ ok: true, token: adminToken() });
+  } catch (err) { handleError(res, err); }
+});
+app.get('/api/test-admin/data', async (req, res) => {
+  if (!(await requireTestAdmin(req, res))) return;
+  try {
+    const students = await query('SELECT id,name,class,school,roll,email,phone,created_at FROM test_students ORDER BY class,name', []);
+    const records = await query('SELECT * FROM test_records ORDER BY created_at DESC LIMIT 500', []);
+    const reminders = await query("SELECT id,name,phone,message,created_at FROM contact_messages WHERE store='test-reminder' ORDER BY created_at DESC LIMIT 500", []).catch(() => ({ rows: [] }));
+    const settings = await query('SELECT key,value FROM test_settings', []);
+    res.json({ students: students.rows, records: records.rows, reminders: reminders.rows, settings: settings.rows });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/test-admin/student', async (req, res) => {
+  if (!(await requireTestAdmin(req, res))) return;
+  try {
+    const b = req.body;
+    if (b.id) {
+      await query('UPDATE test_students SET name=$1,class=$2,school=$3,roll=$4,email=$5,phone=$6 WHERE id=$7',
+        [b.name, b.class, b.school, b.roll, String(b.email || '').toLowerCase(), b.phone, b.id]);
+    } else {
+      if(String(b.password||'').length<6) return res.status(400).json({error:'Student password at least 6 characters.'});
+      const hash = await bcrypt.hash(String(b.password), 10);
+      await query('INSERT INTO test_students (name,class,school,roll,email,phone,pass_hash) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [b.name, b.class, b.school, b.roll, String(b.email || '').toLowerCase(), b.phone, hash]);
+    }
+    res.json({ ok: true });
+  } catch (err) { handleError(res, err); }
+});
+app.delete('/api/test-admin/student/:id', async (req, res) => {
+  if (!(await requireTestAdmin(req, res))) return;
+  try { await query('DELETE FROM test_students WHERE id=$1', [req.params.id]); res.json({ ok: true }); }
+  catch (err) { handleError(res, err); }
+});
+app.delete('/api/test-admin/record/:id', async (req, res) => {
+  if (!(await requireTestAdmin(req, res))) return;
+  try { await query('DELETE FROM test_records WHERE id=$1', [req.params.id]); res.json({ ok: true }); }
+  catch (err) { handleError(res, err); }
+});
+app.post('/api/test-admin/setting', async (req, res) => {
+  if (!(await requireTestAdmin(req, res))) return;
+  try {
+    await query('INSERT INTO test_settings (key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2',
+      [String(req.body.key || '').slice(0, 60), String(req.body.value || '').slice(0, 2000)]);
+    res.json({ ok: true });
+  } catch (err) { handleError(res, err); }
+});
+
 app.post('/api/contact', async (req, res) => {
   try {
     const name = String(req.body.name || '').trim().slice(0, 80);
