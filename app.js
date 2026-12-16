@@ -922,6 +922,64 @@ app.get('/api/watch/orders', async (req, res) => {
   }
 });
 
+
+// Weekly test reminder registrations from the public test site
+// (imranyaseen1122.github.io/online-test-2027-28). Stored privately in
+// contact_messages with store='test-reminder'; never shown publicly.
+// The list is readable only via the token-gated watch feed below.
+app.options('/api/test-reminder', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.sendStatus(204);
+});
+app.post('/api/test-reminder', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  try {
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    const cls = String(req.body.class || '').trim().slice(0, 10);
+    const email = String(req.body.email || '').trim().slice(0, 120);
+    const phone = String(req.body.phone || '').trim().slice(0, 20);
+    const consent = req.body.consent === true || req.body.consent === 'yes';
+    if (!name || !['5','6','7','8','9','10'].includes(cls) || !consent) {
+      return res.status(400).json({ error: 'Name, class and consent are required.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Valid email is required.' });
+    }
+    if (phone.replace(/\D/g, '').length < 10) {
+      return res.status(400).json({ error: 'Valid phone/WhatsApp number is required.' });
+    }
+    await ensureContactTable();
+    const message = 'WEEKLY TEST REMINDER | class=' + cls + ' | email=' + email + ' | consent=yes';
+    await query(
+      'INSERT INTO contact_messages (name, phone, message, store) VALUES ($1, $2, $3, $4)',
+      [name, phone, message, 'test-reminder']
+    );
+    res.json({ ok: true, message: 'Registered for weekly test reminder.' });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+app.get('/api/watch/test-reminders', async (req, res) => {
+  try {
+    const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
+    const provided = String(req.query.token || '');
+    if (!expected || provided.length !== expected.length ||
+        !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) {
+      return res.status(404).json({ error: 'Not found.' });
+    }
+    await ensureContactTable();
+    const result = await query(
+      "SELECT id, name, phone, message, created_at FROM contact_messages WHERE store='test-reminder' ORDER BY created_at DESC LIMIT 500",
+      []
+    );
+    res.json({ registrations: result.rows });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
 app.post('/api/contact', async (req, res) => {
   try {
     const name = String(req.body.name || '').trim().slice(0, 80);
