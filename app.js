@@ -941,7 +941,7 @@ app.post('/api/test-reminder', async (req, res) => {
     const email = String(req.body.email || '').trim().slice(0, 120);
     const phone = String(req.body.phone || '').trim().slice(0, 20);
     const consent = req.body.consent === true || req.body.consent === 'yes';
-    if (!name || !['5','6','7','8','9','10'].includes(cls) || !consent) {
+    if (!name || !['1','2','3','4','5','6','7','8','9','10'].includes(cls) || !consent) {
       return res.status(400).json({ error: 'Name, class and consent are required.' });
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -1041,7 +1041,10 @@ app.post('/api/test-account', async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
     const phone = String(req.body.phone || '').trim().slice(0, 20);
     const password = String(req.body.password || '');
-    if (!name || !school || !roll || !['5','6','7','8','9','10'].includes(cls)) {
+    let picture = String(req.body.picture || '');
+    if (picture && !picture.startsWith('data:image/')) return res.status(400).json({ error: 'Picture is not valid.' });
+    if (picture.length > 400000) return res.status(400).json({ error: 'Picture is too big. Choose a smaller picture.' });
+    if (!name || !school || !roll || !['1','2','3','4','5','6','7','8','9','10'].includes(cls)) {
       return res.status(400).json({ error: 'Name, class, school and roll number are required.' });
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Valid email is required.' });
@@ -1049,8 +1052,8 @@ app.post('/api/test-account', async (req, res) => {
     if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
     const hash = await bcrypt.hash(password, 10);
     const r = await query(
-      'INSERT INTO test_students (name,class,school,roll,email,phone,pass_hash) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-      [name, cls, school, roll, email, phone, hash]);
+      'INSERT INTO test_students (name,class,school,roll,email,phone,pass_hash,picture) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
+      [name, cls, school, roll, email, phone, hash, picture]);
     const nr=await query('SELECT * FROM test_students WHERE id=$1',[r.rows[0].id]); res.json({ ok: true, id: r.rows[0].id, student: studentOut(nr.rows[0]), message: 'Account created. Weekly test reminder will come on your email and phone/WhatsApp.' });
   } catch (err) {
     if (err && err.code === '23505') return res.status(400).json({ error: 'This email already has an account. Please login.' });
@@ -1095,7 +1098,7 @@ app.post('/api/test-profile', async (req, res) => {
     let picture = String(req.body.picture || '');
     if (picture && !picture.startsWith('data:image/')) return res.status(400).json({ error: 'Picture is not valid.' });
     if (picture.length > 400000) return res.status(400).json({ error: 'Picture is too big. Choose a smaller picture.' });
-    if (!name || !school || !roll || !['5','6','7','8','9','10'].includes(cls)) return res.status(400).json({ error: 'Name, class, school and roll number are required.' });
+    if (!name || !school || !roll || !['1','2','3','4','5','6','7','8','9','10'].includes(cls)) return res.status(400).json({ error: 'Name, class, school and roll number are required.' });
     if (phone.replace(/\D/g, '').length < 10) return res.status(400).json({ error: 'Valid phone number is required.' });
     const newPass = String(req.body.new_password || '');
     if (newPass) {
