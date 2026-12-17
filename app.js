@@ -1306,9 +1306,9 @@ app.post('/api/test-record', async (req, res) => {
 app.get('/api/test-mydata', async (req, res) => {
   testCors(req, res);
   try {
-    await ensureTestTables();
     const id = parseInt(req.query.student_id) || 0;
     if (!id || String(req.query.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again.' });
+    await ensureTestTables();
     const records = await query('SELECT * FROM test_records WHERE student_id=$1 ORDER BY created_at DESC LIMIT 200', [id]);
     const att = await query("SELECT att_date::text AS att_date,status,method FROM test_attendance WHERE student_id=$1 ORDER BY att_date DESC LIMIT 120", [id]);
     res.json({ ok: true, records: records.rows, attendance: att.rows, card_code: cardCode(id) });
@@ -1317,9 +1317,9 @@ app.get('/api/test-mydata', async (req, res) => {
 app.post('/api/test-attendance', async (req, res) => {
   testCors(req, res);
   try {
-    await ensureTestTables();
     const id = parseInt(req.body.student_id) || 0;
     if (!id || String(req.body.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again, then mark attendance.' });
+    await ensureTestTables();
     const r = await query(`INSERT INTO test_attendance (student_id,att_date,status,method)
       VALUES ($1,(now() AT TIME ZONE 'Asia/Karachi')::date,'present','self')
       ON CONFLICT (student_id,att_date) DO UPDATE SET status='present'
