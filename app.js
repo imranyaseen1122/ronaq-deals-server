@@ -35,7 +35,7 @@ const pool = new Pool({
   // Serverless: many warm instances share Supabase's session pool (15 clients),
   // so keep each instance tiny and release idle connections fast (2026-12-15:
   // Digital hit EMAXCONNSESSION with the default pool size of 10).
-  max: 1,
+  max: 2,
   idleTimeoutMillis: 10000,
 });
 
@@ -727,6 +727,7 @@ app.post('/api/orders', async (req, res) => {
     return res.status(503).json({ error: 'Database is not set up yet. Please finish the Supabase + Render setup in the README.' });
   }
   await ensureGoogleTables().catch(() => {});
+  await ensureOrderEmailTable().catch(() => {});
   const client = await pool.connect();
   try {
     const name = String(req.body.name || '').trim().slice(0, 80);
@@ -841,13 +842,13 @@ app.post('/api/orders', async (req, res) => {
       );
       await client.query('UPDATE products SET stock = stock - $2 WHERE id = $1', [line.product_id, line.quantity]);
     }
-    await client.query('COMMIT');
     const itemLines = lines.map((l) => '- ' + l.product_name + ' x' + l.quantity + ' = Rs ' + (l.price * l.quantity)).join('\n');
     await queueOrderEmails('deals', orderNumber, email,
       'New order ' + orderNumber + ' - Ronaq Deals - Rs ' + total,
       'New order on Ronaq Deals!\n\nOrder: ' + orderNumber + '\nName: ' + name + '\nWhatsApp/Phone: ' + phone + (email ? '\nEmail: ' + email : '') + '\nCity: ' + city + '\nAddress: ' + address + '\n\nItems:\n' + itemLines + '\n\nItems total: Rs ' + itemsTotal + '\nDiscount: Rs ' + coupon.discount + '\nDelivery: Rs ' + fee + '\nTotal: Rs ' + total + '\nPayment: ' + paymentMethod + (orderNotes ? '\nNotes: ' + orderNotes : '') + '\n\nAdmin: https://ronaq-deals.vercel.app/admin',
       'Order confirmed ' + orderNumber + ' - Ronaq Deals',
-      'Assalam-o-Alaikum ' + name + ',\n\nYour order ' + orderNumber + ' on Ronaq Deals has been received.\n\nItems:\n' + itemLines + '\n\nTotal: Rs ' + total + ' (delivery Rs ' + fee + ')\nPayment: ' + paymentMethod + '\n\nThe store will confirm your order on WhatsApp (' + phone + '). Save your order number to track it: https://ronaq-deals.vercel.app\n\nThank you for shopping with Ronaq Deals.');
+      'Assalam-o-Alaikum ' + name + ',\n\nYour order ' + orderNumber + ' on Ronaq Deals has been received.\n\nItems:\n' + itemLines + '\n\nTotal: Rs ' + total + ' (delivery Rs ' + fee + ')\nPayment: ' + paymentMethod + '\n\nThe store will confirm your order on WhatsApp (' + phone + '). Save your order number to track it: https://ronaq-deals.vercel.app\n\nThank you for shopping with Ronaq Deals.', client, orderSettings);
+    await client.query('COMMIT');
     res.json({
       ok: true,
       order_number: orderNumber,
@@ -921,16 +922,17 @@ function ensureOrderEmailTable() {
   return orderEmailTablePromise;
 }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-async function queueOrderEmails(store, orderNumber, customerEmail, ownerSubject, ownerBody, customerSubject, customerBody) {
+async function queueOrderEmails(store, orderNumber, customerEmail, ownerSubject, ownerBody, customerSubject, customerBody, client, knownSettings) {
   try {
-    await ensureOrderEmailTable();
-    const settings = await getSettings().catch(() => ({}));
+    if (!client) await ensureOrderEmailTable();
+    const settings = knownSettings || await getSettings().catch(() => ({}));
+    const run = client ? (t, a) => client.query(t, a) : query;
     const owner = EMAIL_RE.test(String(settings.contact_email || '').trim())
       ? String(settings.contact_email).trim() : 'muhammadtaseen651@gmail.com';
-    await query('INSERT INTO order_email_queue (store,kind,order_number,recipient,subject,body) VALUES ($1,$2,$3,$4,$5,$6)',
+    await run('INSERT INTO order_email_queue (store,kind,order_number,recipient,subject,body) VALUES ($1,$2,$3,$4,$5,$6)',
       [store, 'owner', orderNumber, owner, ownerSubject, ownerBody]);
     if (customerEmail && EMAIL_RE.test(customerEmail)) {
-      await query('INSERT INTO order_email_queue (store,kind,order_number,recipient,subject,body) VALUES ($1,$2,$3,$4,$5,$6)',
+      await run('INSERT INTO order_email_queue (store,kind,order_number,recipient,subject,body) VALUES ($1,$2,$3,$4,$5,$6)',
         [store, 'customer', orderNumber, customerEmail, customerSubject, customerBody]);
     }
   } catch (err) { /* never break the order */ }
