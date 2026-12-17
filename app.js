@@ -35,8 +35,12 @@ const pool = new Pool({
   // Serverless: many warm instances share Supabase's session pool (15 clients),
   // so keep each instance tiny and release idle connections fast (2026-12-15:
   // Digital hit EMAXCONNSESSION with the default pool size of 10).
-  max: 2,
-  idleTimeoutMillis: 10000,
+  // 2026-12-17: order-email feed + catalogue hit EMAXCONNSESSION 500s.
+  // One connection per warm instance halves session-pool use; nested
+  // queries while a client is held now reuse that client (see getSettings).
+  max: 1,
+  idleTimeoutMillis: 5000,
+  connectionTimeoutMillis: 15000,
 });
 
 pool.on('error', (err) => console.error('Database pool error:', err.message));
@@ -51,7 +55,24 @@ async function query(text, params) {
     err.code = 'DB_NOT_CONFIGURED';
     throw err;
   }
-  return pool.query(text, params);
+  // Supabase session pool (15 clients) is shared by every warm serverless
+  // instance of both stores + the test site. When it is momentarily full,
+  // Postgres rejects with EMAXCONNSESSION; idle instances release within
+  // seconds, so retry briefly instead of returning a 500 to the visitor /
+  // the order-email cron (2026-12-17).
+  let lastErr;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      return await pool.query(text, params);
+    } catch (err) {
+      lastErr = err;
+      const msg = String((err && err.message) || '');
+      const poolFull = err.code === 'EMAXCONNSESSION' || /EMAXCONNSESSION|max clients|too many clients/i.test(msg);
+      if (!poolFull || attempt === 3) throw err;
+      await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
 }
 
 // Admin stats: how many people came (page visits) and how many tapped
@@ -76,7 +97,7 @@ let statsTablesPromise = null;
 function ensureStatsTables() {
   if (!statsTablesPromise) {
     statsTablesPromise = dbAvailable()
-      ? pool.query(STATS_DDL).catch((err) => {
+      ? query(STATS_DDL, []).catch((err) => {
           statsTablesPromise = null;
           throw err;
         })
@@ -301,12 +322,16 @@ async function saveSettings(updates, editable) {
 let settingsCache = null;
 let settingsCacheAt = 0;
 
-async function getSettings() {
+async function getSettings(client) {
   const now = Date.now();
   if (settingsCache && now - settingsCacheAt < 60 * 1000) return settingsCache;
   let merged = { ...DEFAULT_SETTINGS };
   try {
-    const res = await query('SELECT key, value FROM settings', []);
+    // When a transaction client is already held, reuse it: pool max is 1,
+    // so a separate pool query here would wait for itself (deadlock).
+    const res = client
+      ? await client.query('SELECT key, value FROM settings', [])
+      : await query('SELECT key, value FROM settings', []);
     merged = logicalSettings(res.rows);
   } catch (err) {
     if (err.code !== 'DB_NOT_CONFIGURED') throw err;
@@ -372,7 +397,7 @@ let contactTablePromise = null;
 function ensureContactTable() {
   if (!contactTablePromise) {
     contactTablePromise = dbAvailable()
-      ? pool.query(CONTACT_DDL).catch((err) => { contactTablePromise = null; throw err; })
+      ? query(CONTACT_DDL, []).catch((err) => { contactTablePromise = null; throw err; })
       : Promise.resolve();
   }
   return contactTablePromise;
@@ -748,7 +773,7 @@ app.post('/api/orders', async (req, res) => {
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
       return res.status(400).json({ error: 'Please choose a payment method.' });
     }
-    const orderSettings = await getSettings();
+    const orderSettings = await getSettings(client);
     if (orderSettings.maintenance_on === 'yes') return res.status(503).json({ error: orderSettings.maintenance_text || 'Store is under maintenance.' });
     const payKey = { COD: 'pay_cod', JazzCash: 'pay_jazzcash', Easypaisa: 'pay_easypaisa' }[paymentMethod];
     if (orderSettings[payKey] === 'no') return res.status(400).json({ error: paymentMethod + ' is not available right now. Please choose another payment method.' });
@@ -797,7 +822,7 @@ app.post('/api/orders', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: coupon.error });
     }
-    const settings = await getSettings();
+    const settings = orderSettings;
     const fee = coupon.freeDelivery ? 0 : deliveryFeeFor(itemsTotal - coupon.discount, city, settings);
     const total = itemsTotal - coupon.discount + fee;
     const orderNotes = coupon.offer_title
@@ -916,7 +941,7 @@ let orderEmailTablePromise = null;
 function ensureOrderEmailTable() {
   if (!orderEmailTablePromise) {
     orderEmailTablePromise = dbAvailable()
-      ? pool.query(ORDER_EMAIL_DDL).catch((err) => { orderEmailTablePromise = null; throw err; })
+      ? query(ORDER_EMAIL_DDL, []).catch((err) => { orderEmailTablePromise = null; throw err; })
       : Promise.resolve();
   }
   return orderEmailTablePromise;
@@ -1505,7 +1530,7 @@ let googleTablesPromise = null;
 function ensureGoogleTables() {
   if (!googleTablesPromise) {
     googleTablesPromise = dbAvailable()
-      ? (async () => {  await pool.query(GOOGLE_DDL); })()
+      ? (async () => {  await query(GOOGLE_DDL, []); })()
           .catch((err) => { googleTablesPromise = null; throw err; })
       : Promise.resolve();
   }
