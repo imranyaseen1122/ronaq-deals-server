@@ -29,8 +29,27 @@ app.disable('x-powered-by');
 // Database
 // ---------------------------------------------------------------------------
 
+// Supabase session pooler (port 5432) allows only 15 clients total; every
+// warm serverless instance of both stores holds one, so the pool fills and
+// queries fail with EMAXCONNSESSION (2026-12-15 and again 2026-12-17,
+// order-email feed + catalogue 500s). The same pooler host on port 6543 is
+// transaction mode, built for serverless: connections are shared per
+// transaction instead of per instance. Same host/user/password, only the
+// port changes. Direct (non-pooler) URLs are left untouched.
+function dbConnectionString() {
+  const raw = process.env.DATABASE_URL || '';
+  try {
+    const u = new URL(raw);
+    if (/\.pooler\.supabase\.com$/i.test(u.hostname) && (!u.port || u.port === '5432')) {
+      u.port = '6543';
+      return u.toString();
+    }
+  } catch (e) { /* fall through with the original string */ }
+  return raw;
+}
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || '',
+  connectionString: dbConnectionString(),
   ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
   // Serverless: many warm instances share Supabase's session pool (15 clients),
   // so keep each instance tiny and release idle connections fast (2026-12-15:
