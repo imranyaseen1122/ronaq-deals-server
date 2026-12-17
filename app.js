@@ -1417,7 +1417,7 @@ app.get('/api/test-mydata', async (req, res) => {
     const id = parseInt(req.query.student_id) || 0;
     if (!id || String(req.query.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again.' });
     await ensureTestTables();
-    await fillAutoAbsent(id);
+    await fillAutoAbsent(id).catch(() => {});
     const records = await query('SELECT * FROM test_records WHERE student_id=$1 ORDER BY created_at DESC LIMIT 200', [id]);
     const att = await query("SELECT att_date::text AS att_date,status,method FROM test_attendance WHERE student_id=$1 ORDER BY att_date DESC LIMIT 120", [id]);
     const st = await query('SELECT * FROM test_students WHERE id=$1', [id]);
