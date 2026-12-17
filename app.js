@@ -1408,13 +1408,23 @@ app.post('/api/test-attendance', async (req, res) => {
   testCors(req, res);
   try {
     const id = parseInt(req.body.student_id) || 0;
-    if (!id || String(req.body.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again, then mark attendance.' });
+    if (!id) return res.status(400).json({ error: 'Account is required.' });
     await ensureTestTables();
+    // Old sessions saved before student tokens existed have no token:
+    // accept the student's own password inline instead of forcing logout/login.
+    let student = null;
+    if (String(req.body.token || '') !== studentToken(id)) {
+      const st = await query('SELECT * FROM test_students WHERE id=$1', [id]);
+      const passOk = st.rows.length && !!req.body.password &&
+        await bcrypt.compare(String(req.body.password), st.rows[0].pass_hash);
+      if (!passOk) return res.status(401).json({ error: 'Write your password here, then press Mark Present. No logout needed.' });
+      student = studentOut(st.rows[0]); // carries fresh token; session upgrades silently
+    }
     const r = await query(`INSERT INTO test_attendance (student_id,att_date,status,method)
       VALUES ($1,(now() AT TIME ZONE 'Asia/Karachi')::date,'present','self')
       ON CONFLICT (student_id,att_date) DO UPDATE SET status='present'
       RETURNING att_date::text AS att_date,status`, [id]);
-    res.json({ ok: true, attendance: r.rows[0], message: '✔ Attendance marked: Present today.' });
+    res.json({ ok: true, attendance: r.rows[0], student, message: '✔ Attendance marked: Present today.' });
   } catch (err) { handleError(res, err); }
 });
 app.post('/api/test-admin/attendance', async (req, res) => {
