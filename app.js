@@ -35,7 +35,7 @@ const pool = new Pool({
   // Serverless: many warm instances share Supabase's session pool (15 clients),
   // so keep each instance tiny and release idle connections fast (2026-12-15:
   // Digital hit EMAXCONNSESSION with the default pool size of 10).
-  max: 2,
+  max: 1,
   idleTimeoutMillis: 10000,
 });
 
