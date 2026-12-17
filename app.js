@@ -1391,6 +1391,25 @@ app.post('/api/test-record', async (req, res) => {
   } catch (err) { handleError(res, err); }
 });
 
+
+// Auto-absent: any past day (Pakistan date) with no attendance mark counts
+// as Absent automatically. Counting starts on the account-creation day, but
+// never before 2026-12-17 (the day daily attendance + this rule started),
+// so old accounts are not back-filled with absents from before the feature.
+// Today is never auto-marked: the student has the whole day to mark Present.
+// Admin can still override an auto-absent by marking that date Present.
+async function fillAutoAbsent(studentId) {
+  await query(`INSERT INTO test_attendance (student_id,att_date,status,method)
+    SELECT s.id, d::date, 'absent', 'auto'
+    FROM test_students s
+    CROSS JOIN generate_series(
+      GREATEST((s.created_at AT TIME ZONE 'Asia/Karachi')::date, DATE '2026-12-17'),
+      (now() AT TIME ZONE 'Asia/Karachi')::date - 1,
+      interval '1 day') AS d
+    WHERE ($1::int IS NULL OR s.id = $1)
+    ON CONFLICT (student_id,att_date) DO NOTHING`, [studentId || null]);
+}
+
 // ---- Student ID card / daily attendance / performance ----
 app.get('/api/test-mydata', async (req, res) => {
   testCors(req, res);
@@ -1398,6 +1417,7 @@ app.get('/api/test-mydata', async (req, res) => {
     const id = parseInt(req.query.student_id) || 0;
     if (!id || String(req.query.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again.' });
     await ensureTestTables();
+    await fillAutoAbsent(id);
     const records = await query('SELECT * FROM test_records WHERE student_id=$1 ORDER BY created_at DESC LIMIT 200', [id]);
     const att = await query("SELECT att_date::text AS att_date,status,method FROM test_attendance WHERE student_id=$1 ORDER BY att_date DESC LIMIT 120", [id]);
     const st = await query('SELECT * FROM test_students WHERE id=$1', [id]);
@@ -1509,6 +1529,8 @@ app.get('/api/test-admin/data', async (req, res) => {
     const reminders = await query("SELECT id,name,phone,message,created_at FROM contact_messages WHERE store='test-reminder' ORDER BY created_at DESC LIMIT 500", []).catch(() => ({ rows: [] }));
     const settings = await query('SELECT key,value FROM test_settings', []);
     const resultEmails = await query('SELECT * FROM test_result_emails ORDER BY created_at DESC LIMIT 500', []).catch(() => ({ rows: [] }));
+    await ensureTestTables().catch(() => {});
+    await fillAutoAbsent(null).catch(() => {});
     const attendance = await query("SELECT a.student_id,a.att_date::text AS att_date,a.status,a.method,s.name,s.class,s.roll FROM test_attendance a LEFT JOIN test_students s ON s.id=a.student_id ORDER BY a.att_date DESC,a.id DESC LIMIT 1000", []).catch(() => ({ rows: [] }));
     res.json({ students: students.rows.map((x) => Object.assign({}, x, { card_code: cardCode(x.id) })), records: records.rows, reminders: reminders.rows, settings: settings.rows, result_emails: resultEmails.rows, attendance: attendance.rows });
   } catch (err) { handleError(res, err); }
