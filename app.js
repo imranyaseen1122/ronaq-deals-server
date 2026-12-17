@@ -1094,11 +1094,16 @@ CREATE TABLE IF NOT EXISTS test_paper_opens (
   student_id INT NOT NULL, paper_key TEXT NOT NULL, paper_title TEXT NOT NULL DEFAULT '',
   opened_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (student_id, paper_key));
+CREATE TABLE IF NOT EXISTS test_attendance (
+  id SERIAL PRIMARY KEY, student_id INT NOT NULL, att_date DATE NOT NULL,
+  status TEXT NOT NULL DEFAULT 'present', method TEXT NOT NULL DEFAULT 'self',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (student_id, att_date));
 ALTER TABLE test_students ADD COLUMN IF NOT EXISTS picture TEXT NOT NULL DEFAULT '';`;
 let testTablePromise = null;
 function ensureTestTables() {
   if (!testTablePromise) {
-    testTablePromise = pool.query(TEST_DDL).catch((err) => { testTablePromise = null; throw err; });
+    testTablePromise = query(TEST_DDL, []).catch((err) => { testTablePromise = null; throw err; });
   }
   return testTablePromise;
 }
@@ -1113,7 +1118,8 @@ function adminToken() {
   return crypto.createHmac('sha256', secret).update('test-admin-v1').digest('hex');
 }
 function studentToken(id){const secret=String(process.env.SESSION_SECRET||process.env.ORDERS_WATCH_TOKEN||'test-admin');return crypto.createHmac('sha256',secret).update('test-student-'+id).digest('hex');}
-function studentOut(s){return {id:s.id,name:s.name,class:s.class,school:s.school,roll:s.roll,email:s.email,phone:s.phone,picture:s.picture||'',token:studentToken(s.id)};}
+function cardCode(id){const secret=String(process.env.SESSION_SECRET||process.env.ORDERS_WATCH_TOKEN||'test-admin');return 'PT2027-'+id+'-'+crypto.createHmac('sha256',secret).update('test-card-'+id).digest('hex').slice(0,8).toUpperCase();}
+function studentOut(s){return {id:s.id,name:s.name,class:s.class,school:s.school,roll:s.roll,email:s.email,phone:s.phone,picture:s.picture||'',token:studentToken(s.id),card_code:cardCode(s.id)};}
 async function requireTestAdmin(req, res) {
   testCors(req, res);
   if (String(req.headers['x-test-admin'] || '') !== adminToken()) {
@@ -1270,6 +1276,55 @@ app.post('/api/test-record', async (req, res) => {
     res.json({ ok: true, email_queued: emailQueued });
   } catch (err) { handleError(res, err); }
 });
+
+// ---- Student ID card / daily attendance / performance ----
+app.get('/api/test-mydata', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    const id = parseInt(req.query.student_id) || 0;
+    if (!id || String(req.query.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again.' });
+    const records = await query('SELECT * FROM test_records WHERE student_id=$1 ORDER BY created_at DESC LIMIT 200', [id]);
+    const att = await query("SELECT att_date::text AS att_date,status,method FROM test_attendance WHERE student_id=$1 ORDER BY att_date DESC LIMIT 120", [id]);
+    res.json({ ok: true, records: records.rows, attendance: att.rows, card_code: cardCode(id) });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/test-attendance', async (req, res) => {
+  testCors(req, res);
+  try {
+    await ensureTestTables();
+    const id = parseInt(req.body.student_id) || 0;
+    if (!id || String(req.body.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again, then mark attendance.' });
+    const r = await query(`INSERT INTO test_attendance (student_id,att_date,status,method)
+      VALUES ($1,(now() AT TIME ZONE 'Asia/Karachi')::date,'present','self')
+      ON CONFLICT (student_id,att_date) DO UPDATE SET status='present'
+      RETURNING att_date::text AS att_date,status`, [id]);
+    res.json({ ok: true, attendance: r.rows[0], message: '✔ Attendance marked: Present today.' });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/test-admin/attendance', async (req, res) => {
+  if (!(await requireTestAdmin(req, res))) return;
+  try {
+    let id = parseInt(req.body.student_id) || 0;
+    const code = String(req.body.code || '').trim().toUpperCase();
+    if (!id && code) {
+      const m = code.match(/PT2027-(\d+)-([0-9A-F]{8})/);
+      if (!m || cardCode(parseInt(m[1])) !== 'PT2027-' + m[1] + '-' + m[2]) return res.status(400).json({ error: 'Card code is wrong. Check the card and try again.' });
+      id = parseInt(m[1]);
+    }
+    if (!id) return res.status(400).json({ error: 'Scan the card QR or write the card code.' });
+    const st = await query('SELECT id,name,class,roll FROM test_students WHERE id=$1', [id]);
+    if (!st.rows.length) return res.status(404).json({ error: 'Student not found.' });
+    const status = req.body.status === 'absent' ? 'absent' : 'present';
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.date || '')) ? req.body.date : null;
+    const r = await query(`INSERT INTO test_attendance (student_id,att_date,status,method)
+      VALUES ($1,COALESCE($2::date,(now() AT TIME ZONE 'Asia/Karachi')::date),$3,'admin-qr')
+      ON CONFLICT (student_id,att_date) DO UPDATE SET status=$3,method='admin-qr'
+      RETURNING att_date::text AS att_date,status`, [id, date, status]);
+    res.json({ ok: true, student: st.rows[0], attendance: r.rows[0], message: '✔ ' + st.rows[0].name + ' (Class ' + st.rows[0].class + ', Roll ' + st.rows[0].roll + ') — ' + status + ' marked.' });
+  } catch (err) { handleError(res, err); }
+});
+
 function watchTokenOk(req) {
   const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
   const provided = String((req.query && req.query.token) || (req.body && req.body.token) || '');
@@ -1329,7 +1384,8 @@ app.get('/api/test-admin/data', async (req, res) => {
     const reminders = await query("SELECT id,name,phone,message,created_at FROM contact_messages WHERE store='test-reminder' ORDER BY created_at DESC LIMIT 500", []).catch(() => ({ rows: [] }));
     const settings = await query('SELECT key,value FROM test_settings', []);
     const resultEmails = await query('SELECT * FROM test_result_emails ORDER BY created_at DESC LIMIT 500', []).catch(() => ({ rows: [] }));
-    res.json({ students: students.rows, records: records.rows, reminders: reminders.rows, settings: settings.rows, result_emails: resultEmails.rows });
+    const attendance = await query("SELECT a.student_id,a.att_date::text AS att_date,a.status,a.method,s.name,s.class,s.roll FROM test_attendance a LEFT JOIN test_students s ON s.id=a.student_id ORDER BY a.att_date DESC,a.id DESC LIMIT 1000", []).catch(() => ({ rows: [] }));
+    res.json({ students: students.rows.map((x) => Object.assign({}, x, { card_code: cardCode(x.id) })), records: records.rows, reminders: reminders.rows, settings: settings.rows, result_emails: resultEmails.rows, attendance: attendance.rows });
   } catch (err) { handleError(res, err); }
 });
 app.post('/api/test-admin/student', async (req, res) => {
