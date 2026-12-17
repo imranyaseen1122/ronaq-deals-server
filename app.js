@@ -959,6 +959,27 @@ app.post('/api/watch/order-emails/sent', async (req, res) => {
   } catch (err) { handleError(res, err); }
 });
 
+
+// Token-gated cleanup for TEST orders only (name must start with TEST):
+// deletes the order + items, restores stock, removes queued emails.
+app.post('/api/watch/test-order-cleanup', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    const num = String(req.body.order_number || '').trim().toUpperCase();
+    const found = await query('SELECT id, customer_name FROM orders WHERE order_number=$1', [num]);
+    if (!found.rows.length) return res.json({ ok: true, deleted: false });
+    if (!/^TEST\b/i.test(found.rows[0].customer_name)) return res.status(403).json({ error: 'Only TEST orders can be cleaned up.' });
+    const id = found.rows[0].id;
+    const items = await query('SELECT product_id, quantity FROM order_items WHERE order_id=$1', [id]);
+    for (const it of items.rows) await query('UPDATE products SET stock = stock + $2 WHERE id = $1', [it.product_id, it.quantity]);
+    await query('DELETE FROM order_items WHERE order_id=$1', [id]);
+    await query('DELETE FROM orders WHERE id=$1', [id]);
+    await ensureOrderEmailTable().catch(() => {});
+    await query('DELETE FROM order_email_queue WHERE order_number=$1', [num]).catch(() => {});
+    res.json({ ok: true, deleted: true });
+  } catch (err) { handleError(res, err); }
+});
+
 // Private watch feed for the owner's 6-hourly order checks: returns the
 // newest orders, but ONLY with the secret ORDERS_WATCH_TOKEN (set in
 // Vercel env). Without the token it answers 404, so the endpoint is
