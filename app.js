@@ -1151,7 +1151,9 @@ CREATE TABLE IF NOT EXISTS test_notification_reads (
   notification_id INT NOT NULL, student_id INT NOT NULL,
   read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (notification_id, student_id));
-ALTER TABLE test_students ADD COLUMN IF NOT EXISTS picture TEXT NOT NULL DEFAULT '';`;
+ALTER TABLE test_students ADD COLUMN IF NOT EXISTS picture TEXT NOT NULL DEFAULT '';
+ALTER TABLE test_students ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT '';
+ALTER TABLE test_students ADD COLUMN IF NOT EXISTS address TEXT NOT NULL DEFAULT '';`;
 let testTablePromise = null;
 function ensureTestTables() {
   if (!testTablePromise) {
@@ -1171,7 +1173,7 @@ function adminToken() {
 }
 function studentToken(id){const secret=String(process.env.SESSION_SECRET||process.env.ORDERS_WATCH_TOKEN||'test-admin');return crypto.createHmac('sha256',secret).update('test-student-'+id).digest('hex');}
 function cardCode(id){const secret=String(process.env.SESSION_SECRET||process.env.ORDERS_WATCH_TOKEN||'test-admin');return 'PT2027-'+id+'-'+crypto.createHmac('sha256',secret).update('test-card-'+id).digest('hex').slice(0,8).toUpperCase();}
-function studentOut(s){return {id:s.id,name:s.name,class:s.class,school:s.school,roll:s.roll,email:s.email,phone:s.phone,picture:s.picture||'',token:studentToken(s.id),card_code:cardCode(s.id)};}
+function studentOut(s){return {id:s.id,name:s.name,class:s.class,school:s.school,roll:s.roll,email:s.email,phone:s.phone,gender:s.gender||'',address:s.address||'',picture:s.picture||'',token:studentToken(s.id),card_code:cardCode(s.id)};}
 async function notifyStudent(studentId, kind, title, body) {
   try { await query('INSERT INTO test_notifications (student_id,kind,title,body) VALUES ($1,$2,$3,$4)',
     [studentId, kind, String(title).slice(0,200), String(body||'').slice(0,1000)]); } catch (e) {}
@@ -1246,6 +1248,8 @@ app.post('/api/test-account', async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
     const phone = String(req.body.phone || '').trim().slice(0, 20);
     const password = String(req.body.password || '');
+    const gender = String(req.body.gender || '').trim().slice(0, 20);
+    const address = String(req.body.address || '').trim().slice(0, 200);
     let picture = String(req.body.picture || '');
     if (picture && !picture.startsWith('data:image/')) return res.status(400).json({ error: 'Picture is not valid.' });
     if (picture.length > 400000) return res.status(400).json({ error: 'Picture is too big. Choose a smaller picture.' });
@@ -1257,8 +1261,8 @@ app.post('/api/test-account', async (req, res) => {
     if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
     const hash = await bcrypt.hash(password, 10);
     const r = await query(
-      'INSERT INTO test_students (name,class,school,roll,email,phone,pass_hash,picture) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
-      [name, cls, school, roll, email, phone, hash, picture]);
+      'INSERT INTO test_students (name,class,school,roll,email,phone,pass_hash,picture,gender,address) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id',
+      [name, cls, school, roll, email, phone, hash, picture, gender, address]);
     const nr=await query('SELECT * FROM test_students WHERE id=$1',[r.rows[0].id]); await notifyStudent(r.rows[0].id,'welcome','🎉 Welcome to Pacta test 2027','Assalam-o-Alaikum '+name+'! Your account is ready. Class 1 to 10 papers are open for you. Weekly test every Thursday.'); res.json({ ok: true, id: r.rows[0].id, student: studentOut(nr.rows[0]), message: 'Account created. Weekly test reminder will come on your email and phone/WhatsApp.' });
   } catch (err) {
     if (err && err.code === '23505') return res.status(400).json({ error: 'This email already has an account. Please login.' });
@@ -1396,7 +1400,8 @@ app.get('/api/test-mydata', async (req, res) => {
     await ensureTestTables();
     const records = await query('SELECT * FROM test_records WHERE student_id=$1 ORDER BY created_at DESC LIMIT 200', [id]);
     const att = await query("SELECT att_date::text AS att_date,status,method FROM test_attendance WHERE student_id=$1 ORDER BY att_date DESC LIMIT 120", [id]);
-    res.json({ ok: true, records: records.rows, attendance: att.rows, card_code: cardCode(id) });
+    const st = await query('SELECT * FROM test_students WHERE id=$1', [id]);
+    res.json({ ok: true, records: records.rows, attendance: att.rows, card_code: cardCode(id), student: st.rows.length ? studentOut(st.rows[0]) : null });
   } catch (err) { handleError(res, err); }
 });
 app.post('/api/test-attendance', async (req, res) => {
@@ -1489,7 +1494,7 @@ app.post('/api/test-admin-login', async (req, res) => {
 app.get('/api/test-admin/data', async (req, res) => {
   if (!(await requireTestAdmin(req, res))) return;
   try {
-    const students = await query('SELECT id,name,class,school,roll,email,phone,picture,created_at FROM test_students ORDER BY class,name', []);
+    const students = await query('SELECT id,name,class,school,roll,email,phone,gender,address,picture,created_at FROM test_students ORDER BY class,name', []);
     const records = await query('SELECT * FROM test_records ORDER BY created_at DESC LIMIT 500', []);
     const reminders = await query("SELECT id,name,phone,message,created_at FROM contact_messages WHERE store='test-reminder' ORDER BY created_at DESC LIMIT 500", []).catch(() => ({ rows: [] }));
     const settings = await query('SELECT key,value FROM test_settings', []);
