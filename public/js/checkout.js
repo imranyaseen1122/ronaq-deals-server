@@ -270,6 +270,7 @@
       body: JSON.stringify({
         name: document.getElementById('coName').value,
         phone: document.getElementById('coPhone').value,
+        email: (document.getElementById('coEmail')||{}).value || '',
         city: document.getElementById('coCity').value,
         address: document.getElementById('coAddress').value,
         notes: document.getElementById('coNotes').value,

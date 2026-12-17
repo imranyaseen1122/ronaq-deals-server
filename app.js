@@ -736,10 +736,12 @@ app.post('/api/orders', async (req, res) => {
     const notes = String(req.body.notes || '').trim().slice(0, 500);
     const paymentMethod = String(req.body.payment_method || '');
     const couponCode = String(req.body.coupon || '').trim();
+    const email = String(req.body.email || '').trim().slice(0, 120);
     const items = Array.isArray(req.body.items) ? req.body.items : [];
 
     if (!name) return res.status(400).json({ error: 'Please enter your name.' });
     if (!phone) return res.status(400).json({ error: 'Please enter a valid Pakistani mobile number (03XXXXXXXXX).' });
+    if (email && !EMAIL_RE.test(email)) return res.status(400).json({ error: 'Please enter a valid email, or leave it empty.' });
     if (!address) return res.status(400).json({ error: 'Please enter your full delivery address.' });
     if (!city) return res.status(400).json({ error: 'Please enter your city.' });
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
@@ -840,7 +842,12 @@ app.post('/api/orders', async (req, res) => {
       await client.query('UPDATE products SET stock = stock - $2 WHERE id = $1', [line.product_id, line.quantity]);
     }
     await client.query('COMMIT');
-
+    const itemLines = lines.map((l) => '- ' + l.product_name + ' x' + l.quantity + ' = Rs ' + (l.price * l.quantity)).join('\n');
+    await queueOrderEmails('deals', orderNumber, email,
+      'New order ' + orderNumber + ' - Ronaq Deals - Rs ' + total,
+      'New order on Ronaq Deals!\n\nOrder: ' + orderNumber + '\nName: ' + name + '\nWhatsApp/Phone: ' + phone + (email ? '\nEmail: ' + email : '') + '\nCity: ' + city + '\nAddress: ' + address + '\n\nItems:\n' + itemLines + '\n\nItems total: Rs ' + itemsTotal + '\nDiscount: Rs ' + coupon.discount + '\nDelivery: Rs ' + fee + '\nTotal: Rs ' + total + '\nPayment: ' + paymentMethod + (orderNotes ? '\nNotes: ' + orderNotes : '') + '\n\nAdmin: https://ronaq-deals.vercel.app/admin',
+      'Order confirmed ' + orderNumber + ' - Ronaq Deals',
+      'Assalam-o-Alaikum ' + name + ',\n\nYour order ' + orderNumber + ' on Ronaq Deals has been received.\n\nItems:\n' + itemLines + '\n\nTotal: Rs ' + total + ' (delivery Rs ' + fee + ')\nPayment: ' + paymentMethod + '\n\nThe store will confirm your order on WhatsApp (' + phone + '). Save your order number to track it: https://ronaq-deals.vercel.app\n\nThank you for shopping with Ronaq Deals.');
     res.json({
       ok: true,
       order_number: orderNumber,
@@ -892,6 +899,65 @@ app.get('/api/orders/track', async (req, res) => {
 
 
 
+
+
+// ---- Order email queue (owner alert + customer confirmation) ----
+// On every order we queue emails in the shared DB; Muse's 5-minute cron
+// fetches unsent rows via the token-gated watch feed and sends them from
+// the owner's connected Gmail (free, no SMTP service). Best-effort only:
+// queueing must never break placing an order.
+const ORDER_EMAIL_DDL = `CREATE TABLE IF NOT EXISTS order_email_queue (
+  id SERIAL PRIMARY KEY, store TEXT NOT NULL, kind TEXT NOT NULL,
+  order_number TEXT NOT NULL, recipient TEXT NOT NULL, subject TEXT NOT NULL,
+  body TEXT NOT NULL, sent BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), sent_at TIMESTAMPTZ)`;
+let orderEmailTablePromise = null;
+function ensureOrderEmailTable() {
+  if (!orderEmailTablePromise) {
+    orderEmailTablePromise = dbAvailable()
+      ? pool.query(ORDER_EMAIL_DDL).catch((err) => { orderEmailTablePromise = null; throw err; })
+      : Promise.resolve();
+  }
+  return orderEmailTablePromise;
+}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+async function queueOrderEmails(store, orderNumber, customerEmail, ownerSubject, ownerBody, customerSubject, customerBody) {
+  try {
+    await ensureOrderEmailTable();
+    const settings = await getSettings().catch(() => ({}));
+    const owner = EMAIL_RE.test(String(settings.contact_email || '').trim())
+      ? String(settings.contact_email).trim() : 'muhammadtaseen651@gmail.com';
+    await query('INSERT INTO order_email_queue (store,kind,order_number,recipient,subject,body) VALUES ($1,$2,$3,$4,$5,$6)',
+      [store, 'owner', orderNumber, owner, ownerSubject, ownerBody]);
+    if (customerEmail && EMAIL_RE.test(customerEmail)) {
+      await query('INSERT INTO order_email_queue (store,kind,order_number,recipient,subject,body) VALUES ($1,$2,$3,$4,$5,$6)',
+        [store, 'customer', orderNumber, customerEmail, customerSubject, customerBody]);
+    }
+  } catch (err) { /* never break the order */ }
+}
+function watchTokenOk(req) {
+  const expected = String(process.env.ORDERS_WATCH_TOKEN || '');
+  const provided = String((req.query && req.query.token) || (req.body && req.body.token) || '');
+  return !!expected && provided.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+}
+app.get('/api/watch/order-emails', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureOrderEmailTable();
+    const r = await query('SELECT id,store,kind,order_number,recipient,subject,body,created_at FROM order_email_queue WHERE sent=false ORDER BY created_at ASC LIMIT 100', []);
+    res.json({ emails: r.rows });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/watch/order-emails/sent', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureOrderEmailTable();
+    const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map((n) => parseInt(n, 10)).filter((n) => !Number.isNaN(n));
+    if (ids.length) await query('UPDATE order_email_queue SET sent=true, sent_at=now() WHERE id = ANY($1)', [ids]);
+    res.json({ ok: true, marked: ids.length });
+  } catch (err) { handleError(res, err); }
+});
 
 // Private watch feed for the owner's 6-hourly order checks: returns the
 // newest orders, but ONLY with the secret ORDERS_WATCH_TOKEN (set in

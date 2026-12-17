@@ -379,6 +379,7 @@
     var payload = {
       name: document.getElementById('orderName').value.trim(),
       phone: document.getElementById('orderPhone').value.trim(),
+      email: (document.getElementById('orderEmail')||{}).value ? document.getElementById('orderEmail').value.trim() : '',
       city: document.getElementById('orderCity').value.trim(),
       address: document.getElementById('orderAddress').value.trim(),
       notes: document.getElementById('orderNotes').value.trim(),
