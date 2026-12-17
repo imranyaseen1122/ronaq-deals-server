@@ -1143,6 +1143,14 @@ CREATE TABLE IF NOT EXISTS test_attendance (
   status TEXT NOT NULL DEFAULT 'present', method TEXT NOT NULL DEFAULT 'self',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (student_id, att_date));
+CREATE TABLE IF NOT EXISTS test_notifications (
+  id SERIAL PRIMARY KEY, student_id INT, class_target TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'message', title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS test_notification_reads (
+  notification_id INT NOT NULL, student_id INT NOT NULL,
+  read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (notification_id, student_id));
 ALTER TABLE test_students ADD COLUMN IF NOT EXISTS picture TEXT NOT NULL DEFAULT '';`;
 let testTablePromise = null;
 function ensureTestTables() {
@@ -1164,6 +1172,60 @@ function adminToken() {
 function studentToken(id){const secret=String(process.env.SESSION_SECRET||process.env.ORDERS_WATCH_TOKEN||'test-admin');return crypto.createHmac('sha256',secret).update('test-student-'+id).digest('hex');}
 function cardCode(id){const secret=String(process.env.SESSION_SECRET||process.env.ORDERS_WATCH_TOKEN||'test-admin');return 'PT2027-'+id+'-'+crypto.createHmac('sha256',secret).update('test-card-'+id).digest('hex').slice(0,8).toUpperCase();}
 function studentOut(s){return {id:s.id,name:s.name,class:s.class,school:s.school,roll:s.roll,email:s.email,phone:s.phone,picture:s.picture||'',token:studentToken(s.id),card_code:cardCode(s.id)};}
+async function notifyStudent(studentId, kind, title, body) {
+  try { await query('INSERT INTO test_notifications (student_id,kind,title,body) VALUES ($1,$2,$3,$4)',
+    [studentId, kind, String(title).slice(0,200), String(body||'').slice(0,1000)]); } catch (e) {}
+}
+app.get('/api/test-notifications', async (req, res) => {
+  testCors(req, res);
+  try {
+    const id = parseInt(req.query.student_id) || 0;
+    if (!id || String(req.query.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again.' });
+    await ensureTestTables();
+    const st = await query('SELECT class FROM test_students WHERE id=$1', [id]);
+    const cls = st.rows.length ? String(st.rows[0].class) : '';
+    const r = await query(`SELECT n.id,n.kind,n.title,n.body,n.created_at,
+      (rd.notification_id IS NOT NULL) AS is_read
+      FROM test_notifications n
+      LEFT JOIN test_notification_reads rd ON rd.notification_id=n.id AND rd.student_id=$1
+      WHERE n.student_id=$1 OR (n.student_id IS NULL AND (n.class_target='' OR n.class_target=$2))
+      ORDER BY n.created_at DESC LIMIT 100`, [id, cls]);
+    res.json({ ok: true, notifications: r.rows, unread: r.rows.filter((x) => !x.is_read).length });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/test-notifications/read', async (req, res) => {
+  testCors(req, res);
+  try {
+    const id = parseInt(req.body.student_id) || 0;
+    if (!id || String(req.body.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again.' });
+    await ensureTestTables();
+    const st = await query('SELECT class FROM test_students WHERE id=$1', [id]);
+    const cls = st.rows.length ? String(st.rows[0].class) : '';
+    await query(`INSERT INTO test_notification_reads (notification_id,student_id)
+      SELECT n.id,$1 FROM test_notifications n
+      WHERE n.student_id=$1 OR (n.student_id IS NULL AND (n.class_target='' OR n.class_target=$2))
+      ON CONFLICT DO NOTHING`, [id, cls]);
+    res.json({ ok: true });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/test-admin/notify', async (req, res) => {
+  if (!(await requireTestAdmin(req, res))) return;
+  try {
+    const title = String(req.body.title || 'Pacta test 2027').slice(0, 200);
+    const body = String(req.body.body || '').slice(0, 1000);
+    if (!body) return res.status(400).json({ error: 'Write the message first.' });
+    const target = String(req.body.target || 'all');
+    if (target === 'student' && parseInt(req.body.student_id)) {
+      await query('INSERT INTO test_notifications (student_id,kind,title,body) VALUES ($1,$2,$3,$4)',
+        [parseInt(req.body.student_id), 'message', title, body]);
+    } else {
+      const cls = target === 'class' ? String(req.body.class || '') : '';
+      await query('INSERT INTO test_notifications (student_id,class_target,kind,title,body) VALUES (NULL,$1,$2,$3,$4)',
+        [cls, 'message', title, body]);
+    }
+    res.json({ ok: true, message: '✔ Message sent to student inbox. No personal number used.' });
+  } catch (err) { handleError(res, err); }
+});
 async function requireTestAdmin(req, res) {
   testCors(req, res);
   if (String(req.headers['x-test-admin'] || '') !== adminToken()) {
@@ -1197,7 +1259,7 @@ app.post('/api/test-account', async (req, res) => {
     const r = await query(
       'INSERT INTO test_students (name,class,school,roll,email,phone,pass_hash,picture) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
       [name, cls, school, roll, email, phone, hash, picture]);
-    const nr=await query('SELECT * FROM test_students WHERE id=$1',[r.rows[0].id]); res.json({ ok: true, id: r.rows[0].id, student: studentOut(nr.rows[0]), message: 'Account created. Weekly test reminder will come on your email and phone/WhatsApp.' });
+    const nr=await query('SELECT * FROM test_students WHERE id=$1',[r.rows[0].id]); await notifyStudent(r.rows[0].id,'welcome','🎉 Welcome to Pacta test 2027','Assalam-o-Alaikum '+name+'! Your account is ready. Class 1 to 10 papers are open for you. Weekly test every Thursday.'); res.json({ ok: true, id: r.rows[0].id, student: studentOut(nr.rows[0]), message: 'Account created. Weekly test reminder will come on your email and phone/WhatsApp.' });
   } catch (err) {
     if (err && err.code === '23505') return res.status(400).json({ error: 'This email already has an account. Please login.' });
     handleError(res, err);
@@ -1315,6 +1377,10 @@ app.post('/api/test-record', async (req, res) => {
            String(req.body.subject || '').slice(0, 60), String(req.body.chapter || '').slice(0, 200),
            parseInt(req.body.score) || 0, parseInt(req.body.total) || 0]);
         emailQueued = true;
+        const sc=parseInt(req.body.score)||0, tt=parseInt(req.body.total)||0;
+        const pc=tt?Math.round(sc*100/tt):0;
+        await notifyStudent(req.body.student_id,'result','📊 Your Result: '+sc+'/'+tt+' ('+pc+'%)',
+          (pc>=50?'🎉 Mubarak ho! ':'💪 Koshish jari rakho! ')+'Class '+String(req.body.class||'')+' — '+String(req.body.subject||'').slice(0,60)+' — '+String(req.body.chapter||'').slice(0,200)+'. Marks: '+sc+' / '+tt+'. Result email bhi aap ki email par bheja jayega.');
       }
     }
     res.json({ ok: true, email_queued: emailQueued });
