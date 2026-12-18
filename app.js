@@ -1151,6 +1151,15 @@ CREATE TABLE IF NOT EXISTS test_notification_reads (
   notification_id INT NOT NULL, student_id INT NOT NULL,
   read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (notification_id, student_id));
+CREATE TABLE IF NOT EXISTS test_monthly_attendance_emails (
+  id SERIAL PRIMARY KEY, student_id INT NOT NULL, month TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, class TEXT NOT NULL DEFAULT '',
+  present_days INT NOT NULL DEFAULT 0, absent_days INT NOT NULL DEFAULT 0,
+  total_days INT NOT NULL DEFAULT 0, percent INT NOT NULL DEFAULT 0,
+  subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
+  sent BOOLEAN NOT NULL DEFAULT false, inbox_sent BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), sent_at TIMESTAMPTZ,
+  UNIQUE (student_id, month));
 ALTER TABLE test_students ADD COLUMN IF NOT EXISTS picture TEXT NOT NULL DEFAULT '';
 ALTER TABLE test_students ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT '';
 ALTER TABLE test_students ADD COLUMN IF NOT EXISTS address TEXT NOT NULL DEFAULT '';`;
@@ -1490,6 +1499,95 @@ app.post('/api/watch/test-result-emails/sent', async (req, res) => {
     await ensureTestTables();
     const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map((x) => parseInt(x)).filter(Boolean);
     if (ids.length) await query('UPDATE test_result_emails SET sent=true, sent_at=now() WHERE id = ANY($1)', [ids]);
+    res.json({ ok: true, marked: ids.length });
+  } catch (err) { handleError(res, err); }
+});
+// Monthly attendance report: one queued email + one inbox message per
+// student per month. Generating is idempotent (UNIQUE student+month), so
+// retries never duplicate the inbox message. Unsent emails stay queued
+// and are returned again on later calls until marked sent.
+function previousMonthPK() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit'
+  }).formatToParts(new Date());
+  let y = parseInt(parts.find((p) => p.type === 'year').value);
+  let m = parseInt(parts.find((p) => p.type === 'month').value) - 1;
+  if (m === 0) { m = 12; y -= 1; }
+  return y + '-' + String(m).padStart(2, '0');
+}
+app.get('/api/watch/test-monthly-attendance', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureTestTables();
+    await fillAutoAbsent(null).catch(() => {});
+    let month = String(req.query.month || '').trim();
+    if (!/^\d{4}-\d{2}$/.test(month)) month = previousMonthPK();
+    const [yy, mm] = month.split('-').map(Number);
+    if (mm < 1 || mm > 12) return res.status(400).json({ error: 'Invalid month.' });
+    const monthStart = month + '-01';
+    const monthEndDate = new Date(Date.UTC(yy, mm, 0));
+    const monthEnd = monthEndDate.toISOString().slice(0, 10);
+    const students = await query(
+      `SELECT s.id,s.name,s.email,s.class,
+              (s.created_at AT TIME ZONE 'Asia/Karachi')::date::text AS created_date
+       FROM test_students s ORDER BY s.class,s.name`, []);
+    let generated = 0;
+    for (const s of students.rows) {
+      if (!s.email) continue;
+      // Counting starts at the latest of: month start, account creation,
+      // and 2026-12-17 (when daily attendance began).
+      let start = monthStart;
+      if (s.created_date > start) start = s.created_date;
+      if ('2026-12-17' > start) start = '2026-12-17';
+      if (start > monthEnd) continue;
+      const total = Math.round((Date.parse(monthEnd) - Date.parse(start)) / 86400000) + 1;
+      const att = await query(
+        `SELECT COUNT(*)::int AS present FROM test_attendance
+         WHERE student_id=$1 AND status='present' AND att_date>=$2::date AND att_date<=$3::date`,
+        [s.id, start, monthEnd]);
+      const present = Math.min(att.rows[0].present || 0, total);
+      const absent = total - present;
+      const percent = total ? Math.round(present * 100 / total) : 0;
+      const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+        .format(new Date(Date.UTC(yy, mm - 1, 1)));
+      const praise = percent >= 90 ? 'بہت خوب! آپ کی حاضری بہترین رہی۔'
+        : percent >= 75 ? 'شاباش! حاضری اچھی رہی، اسی طرح جاری رکھیں۔'
+        : percent >= 50 ? 'کوشش جاری رکھیں، اگلے مہینے حاضری اور بہتر کریں۔'
+        : 'روزانہ حاضری لگانا بہت ضروری ہے، اگلے مہینے باقاعدگی سے حاضری لگائیں۔';
+      const subject = 'Pacta test 2027 — ' + monthName + ' Attendance Report';
+      const body = 'السلام علیکم ' + s.name + '!\n\n'
+        + 'Pacta test 2027 پر آپ کی ' + monthName + ' کی حاضری کی رپورٹ:\n\n'
+        + 'حاضر دن: ' + present + '\n'
+        + 'غیر حاضر دن: ' + absent + '\n'
+        + 'کل دن: ' + total + '\n'
+        + 'حاضری: ' + percent + '%\n\n'
+        + praise + '\n\n'
+        + 'روزانہ حاضری لگائیں اور ٹیسٹ دیتے رہیں:\nhttps://online-test-pacta.vercel.app/';
+      const ins = await query(
+        `INSERT INTO test_monthly_attendance_emails
+           (student_id,month,name,email,class,present_days,absent_days,total_days,percent,subject,body,inbox_sent)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true)
+         ON CONFLICT (student_id,month) DO NOTHING RETURNING id`,
+        [s.id, month, s.name, s.email, s.class, present, absent, total, percent, subject, body]);
+      if (ins.rows.length) {
+        generated += 1;
+        await notifyStudent(s.id, 'attendance',
+          '✔ Monthly Attendance: ' + present + ' Present, ' + absent + ' Absent (' + percent + '%)',
+          monthName + ' — Present: ' + present + ' days, Absent: ' + absent + ' days, Total: ' + total + ' days. ' + praise);
+      }
+    }
+    const pending = await query(
+      'SELECT * FROM test_monthly_attendance_emails WHERE sent=false ORDER BY month ASC,id ASC LIMIT 500', []);
+    res.json({ ok: true, month, generated, pending: pending.rows });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/watch/test-monthly-attendance/sent', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureTestTables();
+    const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map((x) => parseInt(x)).filter(Boolean);
+    if (ids.length) await query(
+      'UPDATE test_monthly_attendance_emails SET sent=true, sent_at=now() WHERE id = ANY($1)', [ids]);
     res.json({ ok: true, marked: ids.length });
   } catch (err) { handleError(res, err); }
 });
