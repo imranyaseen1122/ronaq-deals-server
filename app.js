@@ -1591,6 +1591,37 @@ app.post('/api/watch/test-monthly-attendance/sent', async (req, res) => {
     res.json({ ok: true, marked: ids.length });
   } catch (err) { handleError(res, err); }
 });
+// Daily auto-attendance for the owner's own student account only
+// (user asked 2026-12-19: mark present every day at this time and tell me
+// daily). Server-side/admin-side marking: no student password is stored
+// or used. Token-gated like the other watch endpoints; the email is
+// hard-coded so this can never mark anyone else present. Past unmarked
+// days still become Absent via fillAutoAbsent (today only is Present).
+const AUTO_ATTENDANCE_EMAIL = 'epiclaugha@gmail.com';
+app.post('/api/watch/test-daily-auto-attendance', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureTestTables();
+    const st = await query(
+      'SELECT id,name,class,roll FROM test_students WHERE lower(email)=$1', [AUTO_ATTENDANCE_EMAIL]);
+    if (!st.rows.length) return res.status(404).json({ ok: false, error: 'Student account not found.' });
+    const id = st.rows[0].id;
+    await fillAutoAbsent(id).catch(() => {});
+    const before = await query(
+      `SELECT status FROM test_attendance
+       WHERE student_id=$1 AND att_date=(now() AT TIME ZONE 'Asia/Karachi')::date`, [id]);
+    const alreadyPresent = !!(before.rows.length && before.rows[0].status === 'present');
+    const r = await query(`INSERT INTO test_attendance (student_id,att_date,status,method)
+      VALUES ($1,(now() AT TIME ZONE 'Asia/Karachi')::date,'present','auto-daily')
+      ON CONFLICT (student_id,att_date) DO UPDATE
+        SET status='present',
+            method=CASE WHEN test_attendance.status='present' THEN test_attendance.method ELSE 'auto-daily' END
+      RETURNING att_date::text AS att_date,status,method`, [id]);
+    res.json({ ok: true, already_present: alreadyPresent,
+      student: { name: st.rows[0].name, class: st.rows[0].class, roll: st.rows[0].roll },
+      attendance: r.rows[0] });
+  } catch (err) { handleError(res, err); }
+});
 app.get('/api/test-settings', async (req, res) => {
   testCors(req, res);
   try {
