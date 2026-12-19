@@ -504,6 +504,151 @@ function handleError(res, err) {
   return res.status(500).json({ error: 'Something went wrong. Please try again.' });
 }
 
+
+// ---------------------------------------------------------------------------
+// Ronaq POS (2026-12-20): public product page + separate POS admin.
+// Products live in the shared Supabase DB so what admin adds appears on the
+// public POS link for everyone. POS admin has its own login (email+password
+// set by owner on first setup); session token is random, only its hash stored.
+// ---------------------------------------------------------------------------
+let posTablesReady = null;
+function ensurePosTables() {
+  if (!posTablesReady) {
+    posTablesReady = (async () => {
+      await query(`CREATE TABLE IF NOT EXISTS pos_admin (id INT PRIMARY KEY DEFAULT 1, email TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT now())`);
+      await query(`CREATE TABLE IF NOT EXISTS pos_sessions (token_hash TEXT PRIMARY KEY, created_at TIMESTAMPTZ DEFAULT now())`);
+      await query(`CREATE TABLE IF NOT EXISTS pos_products (id SERIAL PRIMARY KEY, name TEXT NOT NULL, price NUMERIC NOT NULL DEFAULT 0, cost NUMERIC NOT NULL DEFAULT 0, stock INT NOT NULL DEFAULT 0, category TEXT DEFAULT '', image TEXT DEFAULT '', description TEXT DEFAULT '', created_at TIMESTAMPTZ DEFAULT now())`);
+      await query(`CREATE TABLE IF NOT EXISTS pos_sales (id SERIAL PRIMARY KEY, items JSONB NOT NULL, total NUMERIC NOT NULL DEFAULT 0, created_at TIMESTAMPTZ DEFAULT now())`);
+    })().catch((e) => { posTablesReady = null; throw e; });
+  }
+  return posTablesReady;
+}
+function posCors(req, res, next) {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+}
+async function requirePosAdmin(req, res, next) {
+  try {
+    await ensurePosTables();
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    if (!token) return res.status(401).json({ error: 'Login required.' });
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+    const r = await query('SELECT token_hash FROM pos_sessions WHERE token_hash=$1', [hash]);
+    if (!r.rows.length) return res.status(401).json({ error: 'Login required.' });
+    next();
+  } catch (e) { handleError(res, e); }
+}
+async function posNewToken() {
+  const token = crypto.randomBytes(32).toString('hex');
+  const hash = crypto.createHash('sha256').update(token).digest('hex');
+  await query('INSERT INTO pos_sessions(token_hash) VALUES($1)', [hash]);
+  return token;
+}
+function posProductRow(r) {
+  return { id: r.id, name: r.name, price: Number(r.price), cost: Number(r.cost), stock: r.stock, category: r.category || '', image: r.image || '', description: r.description || '' };
+}
+app.use('/api/pos', posCors);
+app.get('/api/pos/status', async (req, res) => {
+  try {
+    await ensurePosTables();
+    const a = await query('SELECT id FROM pos_admin WHERE id=1');
+    const c = await query('SELECT COUNT(*)::int AS n FROM pos_products');
+    res.json({ ok: true, has_admin: a.rows.length > 0, products: c.rows[0].n });
+  } catch (e) { handleError(res, e); }
+});
+app.get('/api/pos/products', async (req, res) => {
+  try {
+    await ensurePosTables();
+    const r = await query('SELECT * FROM pos_products ORDER BY id DESC');
+    res.set('Cache-Control', 'no-store');
+    res.json({ products: r.rows.map(posProductRow) });
+  } catch (e) { handleError(res, e); }
+});
+app.post('/api/pos/setup', async (req, res) => {
+  try {
+    await ensurePosTables();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    if (!email.includes('@') || password.length < 6) return res.status(400).json({ error: 'Email and password (6+ characters) required.' });
+    const a = await query('SELECT id FROM pos_admin WHERE id=1');
+    if (a.rows.length) return res.status(400).json({ error: 'Admin already created. Please login.' });
+    const hash = await bcrypt.hash(password, 10);
+    await query('INSERT INTO pos_admin(id,email,password_hash) VALUES(1,$1,$2)', [email, hash]);
+    res.json({ ok: true, token: await posNewToken() });
+  } catch (e) { handleError(res, e); }
+});
+app.post('/api/pos/login', async (req, res) => {
+  try {
+    await ensurePosTables();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const a = await query('SELECT * FROM pos_admin WHERE id=1');
+    if (!a.rows.length) return res.status(400).json({ error: 'Admin not created yet.' });
+    if (a.rows[0].email !== email || !(await bcrypt.compare(password, a.rows[0].password_hash))) {
+      return res.status(401).json({ error: 'Wrong email or password.' });
+    }
+    res.json({ ok: true, token: await posNewToken() });
+  } catch (e) { handleError(res, e); }
+});
+app.post('/api/pos/products', requirePosAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const name = String(b.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Product name required.' });
+    const r = await query(
+      'INSERT INTO pos_products(name,price,cost,stock,category,image,description) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',
+      [name, Number(b.price) || 0, Number(b.cost) || 0, Math.max(0, parseInt(b.stock, 10) || 0),
+       String(b.category || ''), String(b.image || '').slice(0, 1500000), String(b.description || '')]);
+    res.json({ ok: true, product: posProductRow(r.rows[0]) });
+  } catch (e) { handleError(res, e); }
+});
+app.put('/api/pos/products/:id', requirePosAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const r = await query(
+      'UPDATE pos_products SET name=$1,price=$2,cost=$3,stock=$4,category=$5,image=$6,description=$7 WHERE id=$8 RETURNING *',
+      [String(b.name || '').trim(), Number(b.price) || 0, Number(b.cost) || 0, Math.max(0, parseInt(b.stock, 10) || 0),
+       String(b.category || ''), String(b.image || '').slice(0, 1500000), String(b.description || ''), parseInt(req.params.id, 10)]);
+    if (!r.rows.length) return res.status(404).json({ error: 'Product not found.' });
+    res.json({ ok: true, product: posProductRow(r.rows[0]) });
+  } catch (e) { handleError(res, e); }
+});
+app.delete('/api/pos/products/:id', requirePosAdmin, async (req, res) => {
+  try {
+    await query('DELETE FROM pos_products WHERE id=$1', [parseInt(req.params.id, 10)]);
+    res.json({ ok: true });
+  } catch (e) { handleError(res, e); }
+});
+app.post('/api/pos/sale', requirePosAdmin, async (req, res) => {
+  try {
+    const items = Array.isArray(req.body.items) ? req.body.items : [];
+    if (!items.length) return res.status(400).json({ error: 'No items.' });
+    let total = 0; const lines = [];
+    for (const it of items) {
+      const qty = Math.max(1, parseInt(it.qty, 10) || 1);
+      const r = await query('SELECT * FROM pos_products WHERE id=$1', [parseInt(it.id, 10)]);
+      if (!r.rows.length) continue;
+      const p = r.rows[0];
+      if (p.stock < qty) return res.status(400).json({ error: 'Not enough stock: ' + p.name });
+      total += Number(p.price) * qty;
+      lines.push({ id: p.id, name: p.name, price: Number(p.price), qty });
+    }
+    for (const l of lines) await query('UPDATE pos_products SET stock=stock-$1 WHERE id=$2', [l.qty, l.id]);
+    const s = await query('INSERT INTO pos_sales(items,total) VALUES($1,$2) RETURNING id,total,created_at', [JSON.stringify(lines), total]);
+    res.json({ ok: true, sale: s.rows[0], lines });
+  } catch (e) { handleError(res, e); }
+});
+app.get('/api/pos/sales', requirePosAdmin, async (req, res) => {
+  try {
+    await ensurePosTables();
+    const r = await query('SELECT * FROM pos_sales ORDER BY id DESC LIMIT 100');
+    res.json({ sales: r.rows });
+  } catch (e) { handleError(res, e); }
+});
+
 // ---------------------------------------------------------------------------
 // Public pages
 // ---------------------------------------------------------------------------
