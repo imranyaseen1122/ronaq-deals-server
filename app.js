@@ -1622,6 +1622,30 @@ app.post('/api/watch/test-daily-auto-attendance', async (req, res) => {
       attendance: r.rows[0] });
   } catch (err) { handleError(res, err); }
 });
+
+// Publish a weekly test entry into weekly_list (owner asked Muse to prepare
+// and publish the Class 8 Urdu weekly test 2026-12-19). Token-gated like the
+// other watch endpoints. Replaces any entry with the same id; admin can
+// delete it later from Admin > Weekly Test. Nothing auto-changes it after.
+app.post('/api/watch/test-weekly-publish', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureTestTables();
+    await query("CREATE TABLE IF NOT EXISTS test_questions (key TEXT PRIMARY KEY, value TEXT NOT NULL)", []);
+    const entry = req.body && req.body.entry;
+    if (!entry || !entry.id || !entry.cls || !entry.subject || !entry.title)
+      return res.status(400).json({ error: 'Invalid weekly entry.' });
+    const cur = await query("SELECT value FROM test_questions WHERE key='weekly_list'", []);
+    let list = [];
+    if (cur.rows.length) { try { list = JSON.parse(cur.rows[0].value).list || []; } catch (e) {} }
+    list = list.filter((x) => String(x.id) !== String(entry.id));
+    list.push(entry);
+    const value = JSON.stringify({ list });
+    if (value.length > 900000) return res.status(400).json({ error: 'Weekly list too big.' });
+    await query("INSERT INTO test_questions (key,value) VALUES ('weekly_list',$1) ON CONFLICT (key) DO UPDATE SET value=$1", [value]);
+    res.json({ ok: true, count: list.length, id: entry.id, title: entry.title });
+  } catch (err) { handleError(res, err); }
+});
 app.get('/api/test-settings', async (req, res) => {
   testCors(req, res);
   try {
