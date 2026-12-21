@@ -1829,11 +1829,12 @@ app.post('/api/test-admin/monthly-reopen', async (req, res) => {
     if (!sid || !mid) return res.status(400).json({ error: 'Student and monthly test are required.' });
     const st = await query('SELECT id,name FROM test_students WHERE id=$1', [sid]);
     if (!st.rows.length) return res.status(404).json({ error: 'Student not found.' });
-    await query('DELETE FROM test_paper_opens WHERE student_id=$1 AND paper_key=$2', [sid, 'monthly:' + mid]);
+    await query('DELETE FROM test_paper_opens WHERE student_id=$1 AND paper_key=$2', [sid, mid.startsWith('weekly:') ? mid : 'monthly:' + mid]);
     await query('INSERT INTO test_monthly_events (monthly_id,student_id,event,detail) VALUES ($1,$2,$3,$4)',
       [mid, sid, 'reopened', 'admin ne paper dobara khola']);
-    await notifyStudent(sid, 'monthly', '📷 Monthly Test dobara khul gaya hai',
-      'Admin ne aap ka cancelled monthly paper dobara khol diya hai. Monthly Test page par ja kar test dobara dein. Camera khula rahega, video record nahi hogi.');
+    const isWeekly = mid.startsWith('weekly:');
+    await notifyStudent(sid, 'monthly', isWeekly ? '📷 Weekly Test dobara khul gaya hai' : '📷 Monthly Test dobara khul gaya hai',
+      'Admin ne aap ka cancelled paper dobara khol diya hai. ' + (isWeekly ? 'Weekly Test' : 'Monthly Test') + ' page par ja kar test dobara dein. Camera khula rahega, video record nahi hogi. https://online-test-pacta.vercel.app/');
     res.json({ ok: true, name: st.rows[0].name });
   } catch (err) { handleError(res, err); }
 });
@@ -1864,6 +1865,18 @@ app.get('/api/watch/test-monthly-reminders', async (req, res) => {
     const cur = await query("SELECT value FROM test_questions WHERE key='monthly_list'", []);
     let list = [];
     if (cur.rows.length) { try { list = JSON.parse(cur.rows[0].value).list || []; } catch (e) {} }
+    // Weekly tests get the SAME automatic reminders (user 2026-12-21):
+    // 1 day before + 1 hour before, camera/cheating rules, site link.
+    // Weekly entries may only have a date; default time 09:00 PKT.
+    const curW = await query("SELECT value FROM test_questions WHERE key='weekly_list'", []);
+    if (curW.rows.length) {
+      try {
+        for (const w of (JSON.parse(curW.rows[0].value).list || [])) {
+          const dt = w.datetime || (w.date ? (w.date + 'T' + (w.time || '09:00') + ':00+05:00') : '');
+          list.push(Object.assign({}, w, { datetime: dt, _weekly: true }));
+        }
+      } catch (e) {}
+    }
     const now = Date.now(); let queued = 0;
     for (const t of list) {
       const start = Date.parse(t.datetime || '');
@@ -1878,11 +1891,12 @@ app.get('/api/watch/test-monthly-reminders', async (req, res) => {
         if (!s.email) continue;
         const when = new Date(start).toLocaleString('en-GB', { timeZone: 'Asia/Karachi' });
         const chapter = String(t.chapterName || (t.chapterIdx != null ? ('Chapter ' + (Number(t.chapterIdx) + 1)) : ''));
+        const kindName = t._weekly ? 'ہفتہ وار ٹیسٹ' : 'منتھلی ٹیسٹ';
         const subject = kind === '1day'
-          ? 'Pacta test 2027 — کل منتھلی ٹیسٹ ہے: ' + String(t.title || 'Monthly Test')
-          : 'Pacta test 2027 — Monthly Test aaj hai: ' + String(t.title || 'Monthly Test');
+          ? 'Pacta test 2027 — کل ' + kindName + ' ہے: ' + String(t.title || kindName)
+          : 'Pacta test 2027 — ایک گھنٹے بعد ' + kindName + ' ہے: ' + String(t.title || kindName);
         const body = 'السلام علیکم ' + s.name + '!\n\n'
-          + (kind === '1day' ? 'کل آپ کا منتھلی ٹیسٹ ہے۔\n' : 'ایک گھنٹے بعد آپ کا منتھلی ٹیسٹ ہے۔\n')
+          + (kind === '1day' ? 'کل آپ کا ' + kindName + ' ہے۔\n' : 'ایک گھنٹے بعد آپ کا ' + kindName + ' ہے۔\n')
           + 'Class ' + t.cls + ' — کتاب: ' + String(t.subject || '') + (chapter ? ' — چیپٹر: ' + chapter : '') + ' — ' + String(t.title || '') + '\n'
           + 'تاریخ اور وقت: ' + when + ' (Pakistan time)\n\n'
           + 'ٹیسٹ کیمرے کے سامنے ہوگا۔ کیمرہ کھلا رہے گا، ویڈیو ریکارڈ نہیں ہوگی۔\n'
@@ -1891,13 +1905,13 @@ app.get('/api/watch/test-monthly-reminders', async (req, res) => {
         const ins = await query(
           `INSERT INTO test_monthly_reminder_emails (monthly_id,student_id,name,email,class,subject,body)
            VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (monthly_id,student_id) DO NOTHING RETURNING id`,
-          [String(t.id) + ':' + kind, s.id, s.name, s.email, String(t.cls || ''), subject, body]);
+          [(t._weekly ? 'weekly:' : '') + String(t.id) + ':' + kind, s.id, s.name, s.email, String(t.cls || ''), subject, body]);
         if (ins.rows.length) {
           queued += 1;
           await notifyStudent(s.id, 'monthly',
             kind === '1day'
-              ? '📷 کل منتھلی ٹیسٹ ہے — ' + String(t.title || '')
-              : '📷 Monthly Test 1 ghante baad hai — ' + String(t.title || ''),
+              ? '📷 کل ' + kindName + ' ہے — ' + String(t.title || '')
+              : '📷 ایک گھنٹے بعد ' + kindName + ' ہے — ' + String(t.title || ''),
             'Class ' + t.cls + ' — کتاب: ' + String(t.subject || '') + (chapter ? ' — چیپٹر: ' + chapter : '')
             + '۔ تاریخ اور وقت: ' + when + ' (Pakistan time)۔ ٹیسٹ کیمرے کے سامنے ہوگا، کیمرہ کھلا رکھنا ضروری ہے، ویڈیو ریکارڈ نہیں ہوگی۔ کسی قسم کی نقل کرنا منع ہے۔ ٹیسٹ چھوڑ کر دوسری ایپ کھولنے پر پیپر فوراً کینسل ہو جائے گا اور دوبارہ نہیں کھلے گا۔ https://online-test-pacta.vercel.app/');
         }
