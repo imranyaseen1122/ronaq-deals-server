@@ -1810,7 +1810,7 @@ app.post('/api/test-monthly-event', async (req, res) => {
     const id = parseInt(req.body.student_id) || 0;
     if (!id || String(req.body.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again.' });
     const ev = String(req.body.event || '');
-    if (!['start','leave','finish'].includes(ev)) return res.status(400).json({ error: 'Bad event.' });
+    if (!['start','leave','finish','cancelled'].includes(ev)) return res.status(400).json({ error: 'Bad event.' });
     await ensureTestTables();
     await query('INSERT INTO test_monthly_events (monthly_id,student_id,event,detail) VALUES ($1,$2,$3,$4)',
       [String(req.body.monthly_id || '').slice(0, 40), id, ev, String(req.body.detail || '').slice(0, 200)]);
@@ -1844,7 +1844,7 @@ app.get('/api/watch/test-monthly-reminders', async (req, res) => {
           + 'Class ' + t.cls + ' — ' + String(t.subject || '') + ' — ' + String(t.title || '') + '\n'
           + 'وقت: ' + when + ' (Pakistan time)\n\n'
           + 'ٹیسٹ کیمرے کے سامنے ہوگا۔ کیمرہ کھلا رہے گا، ویڈیو ریکارڈ نہیں ہوگی۔\n'
-          + 'کسی قسم کی نقل کرنا منع ہے۔ ٹیسٹ چھوڑ کر دوسری ایپ کھولنے پر ایڈمن کو پتہ چل جائے گا۔\n\n'
+          + 'کسی قسم کی نقل کرنا منع ہے۔ ٹیسٹ چھوڑ کر دوسری ایپ کھولنے پر پیپر فوراً کینسل ہو جائے گا اور دوبارہ نہیں کھلے گا۔\n\n'
           + 'ٹیسٹ یہاں دیں:\nhttps://online-test-pacta.vercel.app/';
         const ins = await query(
           `INSERT INTO test_monthly_reminder_emails (monthly_id,student_id,name,email,class,subject,body)
