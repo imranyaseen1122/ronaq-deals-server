@@ -1817,6 +1817,40 @@ app.post('/api/test-monthly-event', async (req, res) => {
     res.json({ ok: true });
   } catch (err) { handleError(res, err); }
 });
+// Admin-only reopen of a cancelled monthly paper (user pick 2026-12-21).
+// Clears the server one-open lock and logs 'reopened'; the student page
+// then clears its local cancel lock. Students cannot call this.
+app.post('/api/test-admin/monthly-reopen', async (req, res) => {
+  if (!(await requireTestAdmin(req, res))) return;
+  try {
+    await ensureTestTables();
+    const sid = parseInt(req.body.student_id) || 0;
+    const mid = String(req.body.monthly_id || '').slice(0, 40);
+    if (!sid || !mid) return res.status(400).json({ error: 'Student and monthly test are required.' });
+    const st = await query('SELECT id,name FROM test_students WHERE id=$1', [sid]);
+    if (!st.rows.length) return res.status(404).json({ error: 'Student not found.' });
+    await query('DELETE FROM test_paper_opens WHERE student_id=$1 AND paper_key=$2', [sid, 'monthly:' + mid]);
+    await query('INSERT INTO test_monthly_events (monthly_id,student_id,event,detail) VALUES ($1,$2,$3,$4)',
+      [mid, sid, 'reopened', 'admin ne paper dobara khola']);
+    await notifyStudent(sid, 'monthly', '📷 Monthly Test dobara khul gaya hai',
+      'Admin ne aap ka cancelled monthly paper dobara khol diya hai. Monthly Test page par ja kar test dobara dein. Camera khula rahega, video record nahi hogi.');
+    res.json({ ok: true, name: st.rows[0].name });
+  } catch (err) { handleError(res, err); }
+});
+// Student checks own monthly cancel/reopen state (latest of the two wins).
+app.post('/api/test-monthly-status', async (req, res) => {
+  testCors(req, res);
+  try {
+    const id = parseInt(req.body.student_id) || 0;
+    if (!id || String(req.body.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again.' });
+    await ensureTestTables();
+    const r = await query(
+      "SELECT monthly_id,event,created_at FROM test_monthly_events WHERE student_id=$1 AND event IN ('cancelled','reopened','finish') ORDER BY created_at DESC,id DESC LIMIT 200", [id]);
+    const out = {};
+    for (const x of r.rows) { if (!(x.monthly_id in out)) out[x.monthly_id] = x.event; }
+    res.json({ ok: true, status: out });
+  } catch (err) { handleError(res, err); }
+});
 // Monthly test reminder: queues one email + inbox message per student of
 // the class when the test starts within the next hour (checked every
 // 5 minutes by cron). Sending itself is done by cron ONLY from
@@ -1909,7 +1943,7 @@ app.get('/api/test-admin/data', async (req, res) => {
     const resultEmails = await query('SELECT * FROM test_result_emails ORDER BY created_at DESC LIMIT 500', []).catch(() => ({ rows: [] }));
     await ensureTestTables().catch(() => {});
     await fillAutoAbsent(null).catch(() => {});
-    const monthlyEvents = await query("SELECT e.monthly_id,e.event,e.detail,e.created_at,s.name,s.class,s.roll FROM test_monthly_events e LEFT JOIN test_students s ON s.id=e.student_id ORDER BY e.created_at DESC LIMIT 500", []).catch(() => ({ rows: [] }));
+    const monthlyEvents = await query("SELECT e.id,e.monthly_id,e.student_id,e.event,e.detail,e.created_at,s.name,s.class,s.roll FROM test_monthly_events e LEFT JOIN test_students s ON s.id=e.student_id ORDER BY e.created_at DESC LIMIT 500", []).catch(() => ({ rows: [] }));
     const monthlyReminders = await query("SELECT monthly_id,class,sent,created_at FROM test_monthly_reminder_emails ORDER BY id DESC LIMIT 500", []).catch(() => ({ rows: [] }));
     const attendance = await query("SELECT a.student_id,a.att_date::text AS att_date,a.status,a.method,s.name,s.class,s.roll FROM test_attendance a LEFT JOIN test_students s ON s.id=a.student_id ORDER BY a.att_date DESC,a.id DESC LIMIT 1000", []).catch(() => ({ rows: [] }));
     res.json({ students: students.rows.map((x) => Object.assign({}, x, { card_code: cardCode(x.id) })), records: records.rows, reminders: reminders.rows, settings: settings.rows, result_emails: resultEmails.rows, attendance: attendance.rows, monthly_events: monthlyEvents.rows, monthly_reminders: monthlyReminders.rows });
