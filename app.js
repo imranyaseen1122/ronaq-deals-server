@@ -1867,28 +1867,39 @@ app.get('/api/watch/test-monthly-reminders', async (req, res) => {
     const now = Date.now(); let queued = 0;
     for (const t of list) {
       const start = Date.parse(t.datetime || '');
-      if (!start || now < start - 3600000 || now >= start) continue;
+      if (!start || now >= start) continue;
+      // Two automatic reminders (user 2026-12-21): 1 DAY before and
+      // 1 HOUR before. The queue key carries the kind so both can queue.
+      const kind = (now >= start - 3600000) ? '1hour'
+        : (now >= start - 86400000) ? '1day' : null;
+      if (!kind) continue;
       const students = await query('SELECT id,name,email,class FROM test_students WHERE class=$1', [String(t.cls || '')]);
       for (const s of students.rows) {
         if (!s.email) continue;
         const when = new Date(start).toLocaleString('en-GB', { timeZone: 'Asia/Karachi' });
-        const subject = 'Pacta test 2027 — Monthly Test aaj hai: ' + String(t.title || 'Monthly Test');
+        const chapter = String(t.chapterName || (t.chapterIdx != null ? ('Chapter ' + (Number(t.chapterIdx) + 1)) : ''));
+        const subject = kind === '1day'
+          ? 'Pacta test 2027 — کل منتھلی ٹیسٹ ہے: ' + String(t.title || 'Monthly Test')
+          : 'Pacta test 2027 — Monthly Test aaj hai: ' + String(t.title || 'Monthly Test');
         const body = 'السلام علیکم ' + s.name + '!\n\n'
-          + 'ایک گھنٹے بعد آپ کا منتھلی ٹیسٹ ہے۔\n'
-          + 'Class ' + t.cls + ' — ' + String(t.subject || '') + ' — ' + String(t.title || '') + '\n'
-          + 'وقت: ' + when + ' (Pakistan time)\n\n'
+          + (kind === '1day' ? 'کل آپ کا منتھلی ٹیسٹ ہے۔\n' : 'ایک گھنٹے بعد آپ کا منتھلی ٹیسٹ ہے۔\n')
+          + 'Class ' + t.cls + ' — کتاب: ' + String(t.subject || '') + (chapter ? ' — چیپٹر: ' + chapter : '') + ' — ' + String(t.title || '') + '\n'
+          + 'تاریخ اور وقت: ' + when + ' (Pakistan time)\n\n'
           + 'ٹیسٹ کیمرے کے سامنے ہوگا۔ کیمرہ کھلا رہے گا، ویڈیو ریکارڈ نہیں ہوگی۔\n'
           + 'کسی قسم کی نقل کرنا منع ہے۔ ٹیسٹ چھوڑ کر دوسری ایپ کھولنے پر پیپر فوراً کینسل ہو جائے گا اور دوبارہ نہیں کھلے گا۔\n\n'
           + 'ٹیسٹ یہاں دیں:\nhttps://online-test-pacta.vercel.app/';
         const ins = await query(
           `INSERT INTO test_monthly_reminder_emails (monthly_id,student_id,name,email,class,subject,body)
            VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (monthly_id,student_id) DO NOTHING RETURNING id`,
-          [String(t.id), s.id, s.name, s.email, String(t.cls || ''), subject, body]);
+          [String(t.id) + ':' + kind, s.id, s.name, s.email, String(t.cls || ''), subject, body]);
         if (ins.rows.length) {
           queued += 1;
           await notifyStudent(s.id, 'monthly',
-            '📷 Monthly Test 1 ghante baad hai — ' + String(t.title || ''),
-            'Class ' + t.cls + ' ' + String(t.subject || '') + ' monthly test ' + when + ' par hai. Camera khula rahega, video record nahi hogi. Naqal karna mana hai.');
+            kind === '1day'
+              ? '📷 کل منتھلی ٹیسٹ ہے — ' + String(t.title || '')
+              : '📷 Monthly Test 1 ghante baad hai — ' + String(t.title || ''),
+            'Class ' + t.cls + ' — کتاب: ' + String(t.subject || '') + (chapter ? ' — چیپٹر: ' + chapter : '')
+            + '۔ تاریخ اور وقت: ' + when + ' (Pakistan time)۔ ٹیسٹ کیمرے کے سامنے ہوگا، کیمرہ کھلا رکھنا ضروری ہے، ویڈیو ریکارڈ نہیں ہوگی۔ کسی قسم کی نقل کرنا منع ہے۔ ٹیسٹ چھوڑ کر دوسری ایپ کھولنے پر پیپر فوراً کینسل ہو جائے گا اور دوبارہ نہیں کھلے گا۔ https://online-test-pacta.vercel.app/');
         }
       }
     }
