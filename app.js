@@ -1305,6 +1305,16 @@ CREATE TABLE IF NOT EXISTS test_monthly_attendance_emails (
   sent BOOLEAN NOT NULL DEFAULT false, inbox_sent BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(), sent_at TIMESTAMPTZ,
   UNIQUE (student_id, month));
+CREATE TABLE IF NOT EXISTS test_monthly_events (
+  id SERIAL PRIMARY KEY, monthly_id TEXT NOT NULL, student_id INT NOT NULL,
+  event TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS test_monthly_reminder_emails (
+  id SERIAL PRIMARY KEY, monthly_id TEXT NOT NULL, student_id INT NOT NULL,
+  name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, class TEXT NOT NULL DEFAULT '',
+  subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
+  sent BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  sent_at TIMESTAMPTZ, UNIQUE (monthly_id, student_id));
 ALTER TABLE test_students ADD COLUMN IF NOT EXISTS picture TEXT NOT NULL DEFAULT '';
 ALTER TABLE test_students ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT '';
 ALTER TABLE test_students ADD COLUMN IF NOT EXISTS address TEXT NOT NULL DEFAULT '';`;
@@ -1791,6 +1801,76 @@ app.post('/api/watch/test-weekly-publish', async (req, res) => {
     res.json({ ok: true, count: list.length, id: entry.id, title: entry.title });
   } catch (err) { handleError(res, err); }
 });
+// Monthly camera test (user agreed 2026-12-21): camera stays open on the
+// student's own device only. No video is sent, recorded or stored anywhere.
+// Only start / leave-app / finish events are logged for Admin.
+app.post('/api/test-monthly-event', async (req, res) => {
+  testCors(req, res);
+  try {
+    const id = parseInt(req.body.student_id) || 0;
+    if (!id || String(req.body.token || '') !== studentToken(id)) return res.status(401).json({ error: 'Login again.' });
+    const ev = String(req.body.event || '');
+    if (!['start','leave','finish'].includes(ev)) return res.status(400).json({ error: 'Bad event.' });
+    await ensureTestTables();
+    await query('INSERT INTO test_monthly_events (monthly_id,student_id,event,detail) VALUES ($1,$2,$3,$4)',
+      [String(req.body.monthly_id || '').slice(0, 40), id, ev, String(req.body.detail || '').slice(0, 200)]);
+    res.json({ ok: true });
+  } catch (err) { handleError(res, err); }
+});
+// Monthly test reminder: queues one email + inbox message per student of
+// the class when the test starts within the next hour (checked every
+// 5 minutes by cron). Sending itself is done by cron ONLY from
+// onlinetest2027.28@gmail.com; if that Gmail needs reconnecting the mail
+// stays queued here, never sent from any other account.
+app.get('/api/watch/test-monthly-reminders', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureTestTables();
+    await query("CREATE TABLE IF NOT EXISTS test_questions (key TEXT PRIMARY KEY, value TEXT NOT NULL)", []);
+    const cur = await query("SELECT value FROM test_questions WHERE key='monthly_list'", []);
+    let list = [];
+    if (cur.rows.length) { try { list = JSON.parse(cur.rows[0].value).list || []; } catch (e) {} }
+    const now = Date.now(); let queued = 0;
+    for (const t of list) {
+      const start = Date.parse(t.datetime || '');
+      if (!start || now < start - 3600000 || now >= start) continue;
+      const students = await query('SELECT id,name,email,class FROM test_students WHERE class=$1', [String(t.cls || '')]);
+      for (const s of students.rows) {
+        if (!s.email) continue;
+        const when = new Date(start).toLocaleString('en-GB', { timeZone: 'Asia/Karachi' });
+        const subject = 'Pacta test 2027 — Monthly Test aaj hai: ' + String(t.title || 'Monthly Test');
+        const body = 'السلام علیکم ' + s.name + '!\n\n'
+          + 'ایک گھنٹے بعد آپ کا منتھلی ٹیسٹ ہے۔\n'
+          + 'Class ' + t.cls + ' — ' + String(t.subject || '') + ' — ' + String(t.title || '') + '\n'
+          + 'وقت: ' + when + ' (Pakistan time)\n\n'
+          + 'ٹیسٹ کیمرے کے سامنے ہوگا۔ کیمرہ کھلا رہے گا، ویڈیو ریکارڈ نہیں ہوگی۔\n'
+          + 'کسی قسم کی نقل کرنا منع ہے۔ ٹیسٹ چھوڑ کر دوسری ایپ کھولنے پر ایڈمن کو پتہ چل جائے گا۔\n\n'
+          + 'ٹیسٹ یہاں دیں:\nhttps://online-test-pacta.vercel.app/';
+        const ins = await query(
+          `INSERT INTO test_monthly_reminder_emails (monthly_id,student_id,name,email,class,subject,body)
+           VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (monthly_id,student_id) DO NOTHING RETURNING id`,
+          [String(t.id), s.id, s.name, s.email, String(t.cls || ''), subject, body]);
+        if (ins.rows.length) {
+          queued += 1;
+          await notifyStudent(s.id, 'monthly',
+            '📷 Monthly Test 1 ghante baad hai — ' + String(t.title || ''),
+            'Class ' + t.cls + ' ' + String(t.subject || '') + ' monthly test ' + when + ' par hai. Camera khula rahega, video record nahi hogi. Naqal karna mana hai.');
+        }
+      }
+    }
+    const pending = await query('SELECT * FROM test_monthly_reminder_emails WHERE sent=false ORDER BY id ASC LIMIT 200', []);
+    res.json({ ok: true, queued, pending: pending.rows });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/watch/test-monthly-reminders/sent', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureTestTables();
+    const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map((x) => parseInt(x)).filter(Boolean);
+    if (ids.length) await query('UPDATE test_monthly_reminder_emails SET sent=true, sent_at=now() WHERE id = ANY($1)', [ids]);
+    res.json({ ok: true, marked: ids.length });
+  } catch (err) { handleError(res, err); }
+});
 app.get('/api/test-settings', async (req, res) => {
   testCors(req, res);
   try {
@@ -1829,8 +1909,10 @@ app.get('/api/test-admin/data', async (req, res) => {
     const resultEmails = await query('SELECT * FROM test_result_emails ORDER BY created_at DESC LIMIT 500', []).catch(() => ({ rows: [] }));
     await ensureTestTables().catch(() => {});
     await fillAutoAbsent(null).catch(() => {});
+    const monthlyEvents = await query("SELECT e.monthly_id,e.event,e.detail,e.created_at,s.name,s.class,s.roll FROM test_monthly_events e LEFT JOIN test_students s ON s.id=e.student_id ORDER BY e.created_at DESC LIMIT 500", []).catch(() => ({ rows: [] }));
+    const monthlyReminders = await query("SELECT monthly_id,class,sent,created_at FROM test_monthly_reminder_emails ORDER BY id DESC LIMIT 500", []).catch(() => ({ rows: [] }));
     const attendance = await query("SELECT a.student_id,a.att_date::text AS att_date,a.status,a.method,s.name,s.class,s.roll FROM test_attendance a LEFT JOIN test_students s ON s.id=a.student_id ORDER BY a.att_date DESC,a.id DESC LIMIT 1000", []).catch(() => ({ rows: [] }));
-    res.json({ students: students.rows.map((x) => Object.assign({}, x, { card_code: cardCode(x.id) })), records: records.rows, reminders: reminders.rows, settings: settings.rows, result_emails: resultEmails.rows, attendance: attendance.rows });
+    res.json({ students: students.rows.map((x) => Object.assign({}, x, { card_code: cardCode(x.id) })), records: records.rows, reminders: reminders.rows, settings: settings.rows, result_emails: resultEmails.rows, attendance: attendance.rows, monthly_events: monthlyEvents.rows, monthly_reminders: monthlyReminders.rows });
   } catch (err) { handleError(res, err); }
 });
 app.post('/api/test-admin/student', async (req, res) => {
