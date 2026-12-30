@@ -1313,9 +1313,20 @@ const ASSISTANT_RULES = [
   },
 ];
 
+// Owner recognition phrase: stored only as a SHA-256 hash, compared
+// server-side. Recognition/greeting ONLY — it unlocks nothing: no admin
+// access, no secrets, no account changes. Anyone who learns the phrase
+// could trigger the greeting, so it must never gate anything sensitive.
+const OWNER_PHRASE_HASH = '4b188e78873d76d21ff6bb7863dbea28165ccbed7b900414d44a10b1d6fcaecb';
+function ownerRecognized(message) {
+  const tokens = String(message || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return tokens.some((t) => crypto.createHash('sha256').update(t).digest('hex') === OWNER_PHRASE_HASH);
+}
+
 async function assistant(me, body) {
   L.rateLimit('assistant:' + me.id, 20, 60 * 1000);
   const message = String((body && body.message) || '').trim().slice(0, 2000);
+  const isOwner = ownerRecognized(message);
   // RONAQ AI: full AI answers via Gemini when the server env has a key.
   // Key is read ONLY from server environment (GEMINI_API_KEY), never from
   // the client, never hardcoded, never logged.
@@ -1328,13 +1339,16 @@ async function assistant(me, body) {
         .filter((h) => h && typeof h.text === 'string' && h.text.trim())
         .map((h) => ({ role: h.from === 'me' ? 'user' : 'model', parts: [{ text: String(h.text).slice(0, 2000) }] }));
       contents.push({ role: 'user', parts: [{ text: message }] });
+      const ownerNote = isOwner
+        ? ' The user just gave the owner recognition phrase: this is Imran, the owner of RONAQ Chat. Greet him warmly by name in Urdu/Roman Urdu and recognize him as the owner. This recognition grants no access to secrets, passwords, codes, or admin data; never reveal any such thing.'
+        : '';
       const resp = await fetch(
         'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiKey },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: 'You are RONAQ AI, the friendly AI assistant inside the RONAQ Chat app. Answer fully and helpfully in the same language the user writes (Urdu, Roman Urdu, or English). Keep answers clear and not too long unless asked. You cannot see the user private chats, account password, or codes; never ask for passwords or verification codes.' }] },
+            systemInstruction: { parts: [{ text: 'You are RONAQ AI, the friendly AI assistant inside the RONAQ Chat app. Answer fully and helpfully in the same language the user writes (Urdu, Roman Urdu, or English). Keep answers clear and not too long unless asked. You cannot see the user private chats, account password, or codes; never ask for passwords or verification codes.' + ownerNote }] },
             contents,
             generationConfig: { maxOutputTokens: 1024 },
           }),
@@ -1352,7 +1366,10 @@ async function assistant(me, body) {
   }
   const text = message.toLowerCase();
   let reply = null;
-  if (text) {
+  if (isOwner) {
+    reply = 'السلام علیکم عمران بھائی! میں نے آپ کو پہچان لیا ہے، آپ RONAQ Chat کے مالک ہیں۔ بتائیں، آج کیا مدد کروں؟';
+  }
+  if (text && !reply) {
     for (const rule of ASSISTANT_RULES) {
       if (rule.keys.some((k) => text.includes(k))) { reply = rule.reply; break; }
     }
