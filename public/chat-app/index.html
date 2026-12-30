@@ -430,7 +430,7 @@ input.bad{border-color:#b3261e!important}
 
     <p class="err" id="authErr"></p>
     <p class="okmsg" id="authOk"></p>
-    <div id="installBox" style="margin-top:14px;text-align:center"><button type="button" class="btn alt" id="installAuthBtn"><svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:#fff;vertical-align:-4px"><path d="M19 9h-4V3H9v6H5l7 7zm-7 11a7 7 0 0 1-7-7H3a9 9 0 0 0 18 0h-2a7 7 0 0 1-7 7z"/></svg> Install RONAQ Chat</button><p class="center" style="margin-top:8px"><a href="download.html">Download page</a></p></div>
+    <div id="installBox" style="margin-top:14px;text-align:center"><button type="button" class="btn alt" id="installAuthBtn"><svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:#fff;vertical-align:-4px"><path d="M19 9h-4V3H9v6H5l7 7zm-7 11a7 7 0 0 1-7-7H3a9 9 0 0 0 18 0h-2a7 7 0 0 1-7 7z"/></svg> Install RONAQ Chat</button></div>
   </div></div>
 </section>
 
@@ -1914,9 +1914,8 @@ function openSettings(){
     '<div id="devicesList" style="margin-top:10px">Loading…</div>'+
     '<p class="err" id="devicesErr"></p><p class="okmsg" id="devicesOk"></p></div>'+
     '<div class="settings-sec"><h3>Help</h3>'+
-    '<p class="hint">Ask the RONAQ AI, or open the download page.</p>'+
-    '<button class="btn alt" id="helpAssistantBtn">RONAQ AI</button>'+
-    '<a class="btn alt" href="download.html" style="text-align:center;text-decoration:none">Download page</a></div>'+
+    '<p class="hint">Ask the RONAQ AI.</p>'+
+    '<button class="btn alt" id="helpAssistantBtn">RONAQ AI</button>'+'</div>'+
     '<button class="btn alt" id="closeSettingsBtn">Close</button>');
   $("#saveProfileBtn").onclick=async()=>{
     try{
