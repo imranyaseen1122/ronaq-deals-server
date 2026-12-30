@@ -441,7 +441,6 @@ input.bad{border-color:#b3261e!important}
 
     <p class="err" id="authErr"></p>
     <p class="okmsg" id="authOk"></p>
-    <div id="installBox" style="margin-top:14px;text-align:center"><button type="button" class="btn alt" id="installAuthBtn"><svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:#fff;vertical-align:-4px"><path d="M19 9h-4V3H9v6H5l7 7zm-7 11a7 7 0 0 1-7-7H3a9 9 0 0 0 18 0h-2a7 7 0 0 1-7 7z"/></svg> Install RONAQ Chat</button></div>
   </div></div>
 </section>
 
@@ -2513,7 +2512,7 @@ function updateInstallBox(){
 }
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;updateInstallBox();});
 window.addEventListener("appinstalled",()=>{deferredInstall=null;updateInstallBox();});
-$("#installAuthBtn").onclick=async()=>{
+const _ib=$("#installAuthBtn");if(_ib)_ib.onclick=async()=>{
   if(/Android/i.test(navigator.userAgent)||window.innerWidth<=900){location.href="RONAQ-Chat.apk";return;}
   if(!deferredInstall){location.href="download.html";return;}
   deferredInstall.prompt();
