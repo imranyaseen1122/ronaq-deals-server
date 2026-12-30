@@ -575,10 +575,15 @@ function ago(t){
 function authErr(m){$("#authErr").textContent=m||"";}
 function authOk(m){$("#authOk").textContent=m||"";}
 function isMobileApp(){
-  try{return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}
-  catch(e){return false;}
+  try{
+    if(window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true)return true;
+    // Android app (TWA/APK): first launch referrer is android-app://<package>
+    if(document.referrer&&document.referrer.indexOf("android-app://")===0){try{sessionStorage.setItem("ronaqAndroidApp","1");}catch(e){}return true;}
+    try{if(sessionStorage.getItem("ronaqAndroidApp")==="1")return true;}catch(e){}
+    return false;
+  }catch(e){return false;}
 }
-if(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)document.body.classList.add("standalone");
+if(isMobileApp())document.body.classList.add("standalone");
 function showAuthForm(id){
   ["loginForm","signupForm","verifyForm"].forEach(f=>$("#"+f).classList.toggle("hidden",f!==id));
   $("#qrSection").classList.toggle("hidden",id!=="loginForm");
@@ -2342,7 +2347,7 @@ async function pollSignals(){
 }
 
 /* ---------- Install (only before login, never when installed) ---------- */
-function isStandalone(){return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}
+function isStandalone(){return isMobileApp();}
 function updateInstallBox(){
   const box=$("#installBox");if(!box)return;
   box.style.display=(!me&&!token&&!isStandalone())?"block":"none";
