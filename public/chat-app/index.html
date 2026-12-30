@@ -21,14 +21,15 @@
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--green:#075e54;--green2:#128c7e;--bright:#25d366;--bg:#e5ddd5;--panel:#fff;--muted:#667781;--line:#e9edef;--bubble:#d9fdd3;--ink:#111b21}
 html,body{height:100%}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:#d1d7db}
+body{display:flex;flex-direction:column;height:100dvh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:#d1d7db}
 button,input,textarea,select{font:inherit}
 button{cursor:pointer;border:0;background:none}
 a{color:var(--green2)}
-#banner{display:none;background:#fff3cd;color:#664d03;padding:10px 14px;text-align:center;font-size:14px;border-bottom:1px solid #ffe69c}
+#banner{flex:0 0 auto;display:none;background:#fff3cd;color:#664d03;padding:10px 14px;text-align:center;font-size:14px;border-bottom:1px solid #ffe69c}
 #banner.show{display:block}
+@media(max-width:760px){body.hasbanner #main{top:40px}}
 /* Auth */
-#auth{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(180deg,var(--green) 0 32%,#f0f2f5 32%)}
+#auth{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(180deg,var(--green) 0 32%,#f0f2f5 32%)}
 .card{background:#fff;width:min(430px,100%);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:28px 24px}
 .logo{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:8px}
 .logo h1{font-size:28px;color:var(--green)}
@@ -56,7 +57,7 @@ select:disabled{background:#f0f2f5;color:var(--muted)}
 .devicecurrent{color:var(--green2);font-weight:700;font-size:12px}
 .hidden{display:none!important}
 /* App layout */
-#app{display:none;height:100dvh;max-width:1400px;margin:0 auto;background:var(--panel)}
+#app{display:none;flex:1;min-height:0;width:100%;max-width:1400px;margin:0 auto;background:var(--panel)}
 #app.show{display:flex}
 #side{width:380px;min-width:300px;border-right:1px solid var(--line);display:flex;flex-direction:column;background:#fff}
 header.bar{background:var(--green);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
@@ -161,7 +162,7 @@ header.bar .title{font-size:20px;font-weight:700;flex:1}
 /* ===== Redesign 2026-12-30: mockup style ===== */
 :root{--green:#075e54;--green2:#00a884;--bright:#25d366;--deep:#0b3d36}
 body{background:#d9e2e0}
-#auth{min-height:100dvh;display:flex;align-items:stretch;justify-content:center;gap:0;padding:0;background:linear-gradient(180deg,#075e54 0 240px,#e9f2ef 240px)}
+#auth{flex:1;min-height:0;overflow:auto;display:flex;align-items:stretch;justify-content:center;gap:0;padding:0;background:linear-gradient(180deg,#075e54 0 240px,#e9f2ef 240px)}
 .hero{flex:1;max-width:560px;color:#fff;padding:56px 44px;display:flex;flex-direction:column;justify-content:center}
 .hero img{width:118px;height:118px;filter:drop-shadow(0 14px 26px rgba(0,0,0,.35))}
 .hero h2{font-size:52px;line-height:1.05;margin:22px 0 12px;letter-spacing:-.5px}
@@ -342,7 +343,7 @@ input.bad{border-color:#b3261e!important}
 </style>
 </head>
 <body>
-<div id="banner" role="alert">Server not connected yet. Please try again later.</div>
+<div id="banner" role="alert">No internet. Showing saved chats.</div>
 
 <!-- AUTH -->
 <section id="auth">
@@ -529,7 +530,64 @@ let userSettings=null, assistantMsgs=[], assistantBusy=false;
 let enterToSend=localStorage.getItem("rc_enter_to_send")!=="0";
 let pendingEmail="", pollTimer=null, callPollTimer=null, deferredInstall=null;
 
-function showBanner(on){$("#banner").classList.toggle("show",!!on);}
+function showBanner(on,msg){const b=$("#banner");if(msg)b.textContent=msg;b.classList.toggle("show",!!on);document.body.classList.toggle("hasbanner",!!on);}
+function isOffline(){return navigator.onLine===false;}
+/* ---------- Offline cache + outbox (opens without internet, like WhatsApp) ---------- */
+let offlineCache={me:null,conversations:[],messagesByConv:{}};
+let outbox=[];
+try{const c=JSON.parse(localStorage.getItem("rc_cache_v1")||"null");if(c&&typeof c==="object")offlineCache=c;}catch(e){}
+try{outbox=JSON.parse(localStorage.getItem("rc_outbox_v1")||"[]")||[];}catch(e){outbox=[];}
+function saveOfflineCache(){
+  try{
+    const slim={me:me||offlineCache.me,conversations:conversations,messagesByConv:{}};
+    const src=offlineCache.messagesByConv||{};
+    Object.keys(src).slice(-30).forEach(k=>{
+      slim.messagesByConv[k]=(src[k]||[]).slice(-100).map(m=>{
+        const c=Object.assign({},m);
+        if(c.image&&c.image.length>200000)c.image=null;
+        if(c.audio&&c.audio.length>200000)c.audio=null;
+        if(c.senderPhoto&&c.senderPhoto.length>60000)c.senderPhoto=null;
+        return c;
+      });
+    });
+    offlineCache=slim;
+    localStorage.setItem("rc_cache_v1",JSON.stringify(slim));
+  }catch(e){/* storage full: app still works online */}
+}
+function saveOutbox(){try{localStorage.setItem("rc_outbox_v1",JSON.stringify(outbox));}catch(e){}}
+function pendingFor(convId){
+  return outbox.filter(o=>String(o.convId)===String(convId)).map(o=>({
+    id:o.clientId,clientId:o.clientId,senderId:me?me.id:o.senderId,senderName:me?me.name:"",
+    body:o.payload.body||"",image:o.payload.image||null,audio:o.payload.audio||null,
+    audioDuration:o.payload.audioDuration||null,forwarded:!!o.payload.forwarded,
+    deleted:false,replyTo:null,reactions:[],createdAt:o.createdAt,pending:true,readByOther:false
+  }));
+}
+function mergePending(convId,serverMsgs){
+  const seen={};(serverMsgs||[]).forEach(m=>{if(m.clientId)seen[m.clientId]=1;});
+  return (serverMsgs||[]).concat(pendingFor(convId).filter(m=>!seen[m.clientId]));
+}
+let flushingOutbox=false;
+async function flushOutbox(){
+  if(flushingOutbox||!token||isOffline()||!outbox.length)return;
+  flushingOutbox=true;
+  try{
+    for(const item of outbox.slice()){
+      try{
+        await api("/api/chat/conversations/"+encodeURIComponent(item.convId)+"/messages",
+          {method:"POST",body:Object.assign({},item.payload,{clientId:item.clientId})});
+        outbox=outbox.filter(o=>o.clientId!==item.clientId);saveOutbox();
+      }catch(e){
+        if(e&&e.isNetwork)break; /* still offline: keep queue, retry later */
+        outbox=outbox.filter(o=>o.clientId!==item.clientId);saveOutbox(); /* server refused: drop */
+      }
+    }
+  }finally{flushingOutbox=false;}
+  if(current&&messages.length){messages=messages.filter(m=>!m.pending||outbox.some(o=>o.clientId===m.clientId));renderMessages(false);}
+  if(!outbox.length&&current){try{await loadMessages(false);await loadConversations(true);}catch(e){}}
+}
+window.addEventListener("online",()=>{showBanner(false);flushOutbox();if(me)refreshAll().catch(()=>{});});
+window.addEventListener("offline",()=>{showBanner(true,"No internet. Showing saved chats.");});
 async function api(path,opts){
   opts=opts||{};
   const headers={"Content-Type":"application/json"};
@@ -537,11 +595,11 @@ async function api(path,opts){
   try{if(isMobileApp())headers["X-Ronaq-Client"]="mobile-app";}catch(e){}
   let res;
   try{res=await fetch(path,{method:opts.method||"GET",headers:headers,body:opts.body?JSON.stringify(opts.body):undefined});}
-  catch(e){showBanner(true);throw new Error("Server not connected yet. Please try again later.");}
+  catch(e){showBanner(true,"No internet. Showing saved chats.");const err=new Error("No internet connection.");err.isNetwork=true;throw err;}
   let data=null;
   try{data=await res.json();}catch(e){}
-  if(!data){showBanner(true);throw new Error("Server not connected yet. Please try again later.");}
-  showBanner(false);
+  if(!data){showBanner(true,"No internet. Showing saved chats.");const err=new Error("No internet connection.");err.isNetwork=true;throw err;}
+  if(!isOffline())showBanner(false);
   if(!res.ok)throw new Error(data.error||"Something went wrong. Please try again.");
   return data;
 }
@@ -883,6 +941,8 @@ $("#linkGetCodeBtn").onclick=async()=>{
 $("#logoutBtn").onclick=()=>{
   token="";me=null;current=null;channels=[];communities=[];replyToMsg=null;channelsError="";currentChannel=null;channelPosts=[];userSettings=null;assistantMsgs=[];
   localStorage.removeItem("rc_token");
+  localStorage.removeItem("rc_cache_v1");localStorage.removeItem("rc_outbox_v1");
+  offlineCache={me:null,conversations:[],messagesByConv:{}};outbox=[];me=null;conversations=[];current=null;messages=[];
   stopQrLogin();stopLinkLogin();stopScanCamera();closeSheet();
   clearInterval(pollTimer);clearInterval(callPollTimer);
   $("#app").classList.remove("show");$("#auth").style.display="flex";showAuthForm("loginForm");
@@ -893,13 +953,20 @@ async function enterApp(){
   $("#auth").style.display="none";$("#app").classList.add("show");
   $("#meLabel").textContent=me?me.name:"";
   $("#adminBtn").classList.toggle("hidden",!(me&&me.isAdmin));
+  if((!conversations||!conversations.length)&&offlineCache.conversations&&offlineCache.conversations.length){
+    conversations=offlineCache.conversations;renderList();
+  }
+  if(isOffline())showBanner(true,"No internet. Showing saved chats.");
+  saveOfflineCache();
   await refreshAll();
+  flushOutbox();
   clearInterval(pollTimer);clearInterval(callPollTimer);
   pollTimer=setInterval(pollTick,3000);
   callPollTimer=setInterval(pollSignals,2000);
 }
 async function pollTick(){
   if(!me)return;
+  flushOutbox();
   try{
     await loadConversations(false);
     if(tab==="status")await loadStatuses(false);
@@ -907,11 +974,13 @@ async function pollTick(){
   }catch(e){/* banner already shown */}
 }
 async function refreshAll(){
-  await loadConversations(true);
-  if(tab==="status")await loadStatuses(true);
-  if(tab==="calls")await loadCalls(true);
-  if(tab==="channels")await loadChannels(true);
-  if(tab==="communities")await loadCommunities(true);
+  try{await loadConversations(true);}catch(e){}
+  try{
+    if(tab==="status")await loadStatuses(true);
+    if(tab==="calls")await loadCalls(true);
+    if(tab==="channels")await loadChannels(true);
+    if(tab==="communities")await loadCommunities(true);
+  }catch(e){}
   renderList();
 }
 
@@ -936,8 +1005,16 @@ document.querySelectorAll(".tabs button").forEach(b=>{
 $("#searchInput").oninput=()=>renderList();
 
 async function loadConversations(render){
-  const d=await api("/api/chat/conversations");
-  conversations=d.conversations||[];
+  try{
+    const d=await api("/api/chat/conversations");
+    conversations=d.conversations||[];
+    saveOfflineCache();
+  }catch(e){
+    if(offlineCache.conversations&&offlineCache.conversations.length){
+      conversations=offlineCache.conversations;
+      showBanner(true,"No internet. Showing saved chats.");
+    }else throw e;
+  }
   if(render&&tab==="chats")renderList();
 }
 async function loadStatuses(render){
@@ -1091,11 +1168,19 @@ async function openChat(conv){
   $("#callBtn").style.visibility=conv.type==="group"?"hidden":"visible";
   $("#videoBtn").style.visibility=conv.type==="group"?"hidden":"visible";
   renderList();
+  const cached=(offlineCache.messagesByConv||{})[conv.id];
+  if(cached&&cached.length){messages=mergePending(conv.id,cached);renderMessages(true);}
   try{
     await loadMessages(true);
     await api("/api/chat/conversations/"+encodeURIComponent(conv.id)+"/read",{method:"POST",body:{}});
     conv.unread=0;renderList();
-  }catch(e){$("#messages").innerHTML='<div class="empty">'+esc(e.message)+"</div>";}
+  }catch(e){
+    if(!cached||!cached.length){
+      messages=mergePending(conv.id,[]);
+      if(messages.length)renderMessages(true);
+      else $("#messages").innerHTML='<div class="empty">No internet. Messages will load when internet comes back.</div>';
+    }
+  }
 }
 
 function fmtDayKey(t){const d=new Date(t);return isNaN(d)?"":d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate();}
@@ -1280,8 +1365,19 @@ $("#msgInput").addEventListener("input",syncSendBtn);
 
 async function loadMessages(scroll){
   if(!current)return;
-  const d=await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/messages");
-  messages=d.messages||[];
+  try{
+    const d=await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/messages");
+    const serverMsgs=d.messages||[];
+    offlineCache.messagesByConv=offlineCache.messagesByConv||{};
+    offlineCache.messagesByConv[current.id]=serverMsgs;
+    saveOfflineCache();
+    messages=mergePending(current.id,serverMsgs);
+  }catch(e){
+    const cached=(offlineCache.messagesByConv||{})[current.id]||[];
+    messages=mergePending(current.id,cached);
+    if(!messages.length&&!cached.length)throw e;
+    showBanner(true,"No internet. Showing saved chats.");
+  }
   renderMessages(scroll);
 }
 function fmtDur(sec){sec=Math.max(0,Math.round(Number(sec)||0));return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");}
@@ -1307,7 +1403,7 @@ function renderMessages(scroll){
   box.innerHTML=messages.map(m=>{
     const mine=me&&String(m.senderId)===String(me.id);
     let ticks="";
-    if(mine&&!m.deleted)ticks=m.readByOther?' <span class="ticks">✓✓</span>':' <span class="ticks grey">✓✓</span>';
+    if(mine&&!m.deleted)ticks=m.pending?' <span class="ticks grey" title="Waiting for internet">🕐</span>':(m.readByOther?' <span class="ticks">✓✓</span>':' <span class="ticks grey">✓✓</span>');
     const day=fmtDayKey(m.createdAt);let pill="";
     if(day&&day!==lastDay){lastDay=day;pill='<div class="datepill">'+esc(fmtDayLabel(m.createdAt))+"</div>";}
     let inner="";
@@ -1429,9 +1525,31 @@ async function sendMessage(body,image,extra){
   if(!current)return;
   const payload=Object.assign({body:body||"",image:image||null},extra||{});
   if(replyToMsg&&!payload.forwarded){payload.replyTo=replyToMsg.id;}
-  await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/messages",{method:"POST",body:payload});
+  const convId=current.id;
+  const clientId="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
   replyToMsg=null;$("#replyBar").classList.remove("show");
+  if(isOffline()){
+    outbox.push({clientId:clientId,convId:convId,payload:payload,createdAt:new Date().toISOString(),senderId:me?me.id:null});
+    saveOutbox();
+    messages=mergePending(convId,messages.filter(m=>!m.pending));renderMessages(true);
+    showBanner(true,"No internet. Message will send later.");
+    return {queued:true};
+  }
+  try{
+    await api("/api/chat/conversations/"+encodeURIComponent(convId)+"/messages",
+      {method:"POST",body:Object.assign({},payload,{clientId:clientId})});
+  }catch(e){
+    if(e&&e.isNetwork){
+      outbox.push({clientId:clientId,convId:convId,payload:payload,createdAt:new Date().toISOString(),senderId:me?me.id:null});
+      saveOutbox();
+      messages=mergePending(convId,messages.filter(m=>!m.pending));renderMessages(true);
+      showBanner(true,"No internet. Message will send later.");
+      return {queued:true};
+    }
+    throw e;
+  }
   await loadMessages(true);await loadConversations(true);
+  return {sent:true};
 }
 $("#composer").onsubmit=async e=>{
   e.preventDefault();
@@ -2264,6 +2382,7 @@ async function endCall(notify){
   if(tab==="calls")loadCalls(true).catch(()=>{});
 }
 async function startCall(kind){
+  if(isOffline()){alert("Calls need internet. Please turn on internet and try again.");return;}
   if(!current||current.type==="group")return;
   const peerId=current.otherId;
   if(!peerId){alert("Call is not ready for this chat.");return;}
@@ -2370,12 +2489,21 @@ if("serviceWorker" in navigator){
 /* ---------- Start ---------- */
 (async()=>{
   if(!token)return;
+  if(offlineCache.me){
+    me=offlineCache.me;
+    conversations=offlineCache.conversations||[];
+    enterApp(); /* opens offline from saved chats, refreshes when internet is on */
+  }
   try{
     const d=await api("/api/chat/me");
-    me=d.user;enterApp();
+    me=d.user;saveOfflineCache();
+    if(!offlineCache.me||$("#app").classList.contains("show")===false)enterApp();
+    else{$("#meLabel").textContent=me.name;$("#adminBtn").classList.toggle("hidden",!me.isAdmin);refreshAll().catch(()=>{});flushOutbox();}
   }catch(e){
-    if(/not connected/i.test(e.message)){showBanner(true);}
-    else{token="";localStorage.removeItem("rc_token");}
+    if(e&&e.isNetwork){
+      showBanner(true,"No internet. Showing saved chats.");
+      if(!me){/* no saved login yet: stay on login screen */}
+    }else if(!me){token="";localStorage.removeItem("rc_token");}
   }
 })();
 </script>

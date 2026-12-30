@@ -226,6 +226,8 @@ const SCHEMA = [
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to TEXT`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS forwarded BOOLEAN NOT NULL DEFAULT false`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_everyone BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS client_id TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS chat_messages_client_idx ON chat_messages (sender_id, client_id)`,
   `CREATE TABLE IF NOT EXISTS chat_message_reactions (
      message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
      user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,

@@ -665,7 +665,7 @@ async function listMessages(me, convId, query) {
   const rows = (await L.q(
     `SELECT msg.id, msg.sender_id, msg.body, msg.image, msg.audio,
             msg.audio_duration, msg.reply_to, msg.forwarded,
-            msg.deleted_everyone, msg.created_at,
+            msg.deleted_everyone, msg.created_at, msg.client_id,
             u.name AS sender_name, u.photo AS sender_photo,
             q.body AS quote_body, q.image AS quote_image, q.audio AS quote_audio,
             q.deleted_everyone AS quote_deleted, qu.name AS quote_sender
@@ -703,6 +703,7 @@ async function listMessages(me, convId, query) {
         const deleted = !!r.deleted_everyone;
         return {
           id: r.id,
+          clientId: r.client_id || null,
           senderId: r.sender_id,
           senderName: r.sender_name,
           senderPhoto: r.sender_photo || null,
@@ -761,12 +762,37 @@ async function sendMessage(me, convId, body) {
     if (!q) replyTo = null;
   }
   const forwarded = !!body.forwarded;
+  const clientId = body.clientId ? String(body.clientId).slice(0, 80) : null;
+  if (clientId) {
+    const existing = (await L.q(
+      'SELECT id, created_at FROM chat_messages WHERE sender_id=$1 AND client_id=$2',
+      [me.id, clientId])).rows[0];
+    if (existing) {
+      return { status: 200, body: { ok: true, id: existing.id, duplicate: true,
+        message: { id: existing.id, clientId, senderId: me.id, senderName: me.name,
+          senderPhoto: me.photo || null, body: text, image, audio,
+          audioDuration: audio ? audioDuration : null, forwarded, deleted: false,
+          replyTo: null, reactions: [], createdAt: L.iso(existing.created_at),
+          readByMe: true, readByOther: false } } };
+    }
+  }
   const id = crypto.randomUUID();
-  const row = (await L.q(
-    `INSERT INTO chat_messages
-       (id, conversation_id, sender_id, body, image, audio, audio_duration, reply_to, forwarded)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-    [id, convId, me.id, text, image, audio, audio ? audioDuration : null, replyTo, forwarded])).rows[0];
+  let row;
+  try {
+    row = (await L.q(
+      `INSERT INTO chat_messages
+         (id, conversation_id, sender_id, body, image, audio, audio_duration, reply_to, forwarded, client_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [id, convId, me.id, text, image, audio, audio ? audioDuration : null, replyTo, forwarded, clientId])).rows[0];
+  } catch (e) {
+    if (clientId && /unique|duplicate/i.test(String(e && e.message))) {
+      const existing = (await L.q(
+        'SELECT id, created_at FROM chat_messages WHERE sender_id=$1 AND client_id=$2',
+        [me.id, clientId])).rows[0];
+      if (existing) return { status: 200, body: { ok: true, id: existing.id, duplicate: true } };
+    }
+    throw e;
+  }
   await L.q('UPDATE chat_conversations SET updated_at=now() WHERE id=$1', [convId]);
   await L.q(
     'UPDATE chat_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2',
@@ -776,7 +802,7 @@ async function sendMessage(me, convId, body) {
     body: {
       ok: true, id,
       message: {
-        id, senderId: me.id, senderName: me.name, senderPhoto: me.photo || null,
+        id, clientId, senderId: me.id, senderName: me.name, senderPhoto: me.photo || null,
         body: text, image, audio, audioDuration: audio ? audioDuration : null,
         forwarded, deleted: false, replyTo: null, reactions: [],
         createdAt: L.iso(row.created_at),
