@@ -1156,6 +1156,74 @@ app.post('/api/watch/order-emails/sent', async (req, res) => {
 });
 
 
+// RONAQ Chat signup-code queue (user approved 2026-12-30: codes sent from
+// onlinetest2027.28@gmail.com by the scheduled queue sender; no fallback).
+// Claiming flips pending -> sending so a code gets one send attempt until
+// its outcome is settled (marked sent, or released after a known failure).
+async function ensureChatEmailQueue() {
+  await query(`CREATE TABLE IF NOT EXISTS chat_email_queue (
+    id TEXT PRIMARY KEY, to_email TEXT NOT NULL, subject TEXT NOT NULL,
+    body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), sent_at TIMESTAMPTZ)`, []);
+  await query('ALTER TABLE chat_email_queue ADD COLUMN IF NOT EXISTS attempts INT NOT NULL DEFAULT 0', []);
+  await query('ALTER TABLE chat_email_queue ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ', []);
+}
+app.get('/api/watch/chat-code-emails', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureChatEmailQueue();
+    // Never send an expired code: codes live 30 minutes from queueing.
+    await query(`UPDATE chat_email_queue SET status='expired'
+      WHERE status IN ('pending','sending') AND created_at < now() - interval '30 minutes'`, []);
+    const r = await query(
+      `UPDATE chat_email_queue SET status='sending', attempts=attempts+1, claimed_at=now()
+       WHERE id IN (SELECT id FROM chat_email_queue WHERE status='pending'
+                    ORDER BY created_at ASC LIMIT 20)
+       RETURNING id,to_email,subject,body,created_at,attempts`, []);
+    // Stuck 'sending' rows (outcome unknown) are reported separately so the
+    // sender checks Sent mail before any resend; they are not re-claimed.
+    const stuck = await query(
+      `SELECT id,to_email,subject,created_at,attempts FROM chat_email_queue
+       WHERE status='sending' AND claimed_at < now() - interval '10 minutes'
+       ORDER BY created_at ASC LIMIT 20`, []);
+    res.json({ emails: r.rows, stuck: stuck.rows });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/watch/chat-code-emails/sent', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureChatEmailQueue();
+    const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(String).filter(Boolean);
+    let marked = 0;
+    if (ids.length) {
+      const r = await query(
+        `UPDATE chat_email_queue SET status='sent', sent_at=now(), body=''
+         WHERE id = ANY($1) AND status IN ('pending','sending')`, [ids]);
+      marked = r.rowCount || 0;
+    }
+    res.json({ ok: true, marked });
+  } catch (err) { handleError(res, err); }
+});
+app.post('/api/watch/chat-code-emails/failed', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureChatEmailQueue();
+    const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(String).filter(Boolean);
+    const error = String(req.body.error || 'send failed').slice(0, 300);
+    let released = 0;
+    if (ids.length) {
+      // Known-not-sent failure (e.g. reauthorization): release for a later
+      // run while still inside the 30-minute code life; never past expiry.
+      const r = await query(
+        `UPDATE chat_email_queue SET status='pending', error=$2
+         WHERE id = ANY($1) AND status='sending'
+           AND created_at > now() - interval '30 minutes'`, [ids, error]);
+      released = r.rowCount || 0;
+    }
+    res.json({ ok: true, released });
+  } catch (err) { handleError(res, err); }
+});
+
 // Token-gated cleanup for TEST orders only (name must start with TEST):
 // deletes the order + items, restores stock, removes queued emails.
 app.post('/api/watch/test-order-cleanup', async (req, res) => {

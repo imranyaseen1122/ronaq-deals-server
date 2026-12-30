@@ -120,7 +120,7 @@ async function issueCode(email, opts) {
   await L.q('UPDATE chat_codes SET used_at=now() WHERE email=$1 AND used_at IS NULL', [email]);
   await L.q(
     `INSERT INTO chat_codes (id, email, code_hash, expires_at)
-     VALUES ($1,$2,$3, now() + interval '15 minutes')`,
+     VALUES ($1,$2,$3, now() + interval '30 minutes')`,
     [crypto.randomUUID(), email, L.codeHash(email, code)]);
   const result = await L.sendCodeEmail(email, code);
   return { sent: !!result.sent, queued: !!result.queued, providerError: !!result.providerError };
@@ -1299,7 +1299,7 @@ const ASSISTANT_RULES = [
   {
     keys: ['code nahi aaya', 'code nahi aya', 'email code', 'verification code',
       '6 digit', '6-digit'],
-    reply: 'Account banate waqt 6-digit code aap ki email par aata hai aur 15 minute ' +
+    reply: 'Account banate waqt 6-digit code aap ki email par aata hai aur 30 minute ' +
       'chalta hai. Email ka spam/junk folder bhi check karein. Code na aaye to ' +
       '"Resend code" dabayein, naya code aayega. Code kisi ko na dein.',
   },
@@ -1470,9 +1470,10 @@ module.exports = async function handler(req, res) {
         body: {
           ok: true, service: 'ronaq-chat',
           databaseConfigured: !!process.env.DATABASE_URL,
-          emailConfigured: !!(
-            (process.env.BREVO_API_KEY && process.env.CHAT_FROM_EMAIL) ||
-            (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)),
+          emailConfigured: true,
+          emailMode: ((process.env.BREVO_API_KEY && process.env.CHAT_FROM_EMAIL) ||
+            (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS))
+            ? 'provider' : 'queue-gmail',
         },
       };
     } else if (a === 'signup' && segments.length === 1) {

@@ -387,7 +387,7 @@ async function sendCodeEmail(email, code) {
   const text =
     'Assalam-o-Alaikum,\n\n' +
     'Your RONAQ Chat verification code is: ' + code + '\n\n' +
-    'This code expires in 15 minutes. Do not share it with anyone.\n' +
+    'This code expires in 30 minutes. Do not share it with anyone.\n' +
     'If you did not sign up for RONAQ Chat, ignore this email.\n';
   return sendEmail(email, subject, text);
 }
