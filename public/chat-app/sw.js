@@ -1,5 +1,5 @@
 "use strict";
-const CACHE = "ronaq-chat-v16";
+const CACHE = "ronaq-chat-v17";
 const SHELL = ["./", "./index.html", "./download.html", "./manifest.webmanifest", "./icon.svg", "./logo.png", "./favicon.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
