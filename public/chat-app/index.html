@@ -314,6 +314,31 @@ header.bar img.logoimg{width:40px;height:40px;border-radius:11px;background:#fff
 .callbox.video #callAvatar{display:none}
 #camBtn{background:#54656f}
 .annbox{background:#e7f6f0;border-left:4px solid #00a884;border-radius:10px;padding:12px 14px;margin:10px 0;white-space:pre-wrap}
+
+/* ===== Fast account + computer-only QR/link 2026-12-31 ===== */
+@media(max-width:900px){.computerOnly{display:none!important}}
+@media(display-mode:standalone){.computerOnly{display:none!important}}
+body.standalone .computerOnly{display:none!important}
+/* Desktop = link device only; mobile = email login + create */
+@media(min-width:901px){.mobileOnly{display:none!important}}
+body.standalone .mobileOnly{display:block}
+#desktopLinkNote{display:none}
+@media(min-width:901px){#desktopLinkNote{display:block}}
+body.standalone #desktopLinkNote{display:none!important}
+#installFirstNote{display:none;background:#e7f6f0;border:1px solid #bfe3da;color:#075e54;border-radius:12px;padding:12px 14px;margin-top:14px;text-align:center;font-size:14.5px;line-height:1.5}
+body:not(.standalone) #installFirstNote.show{display:block}
+@media(min-width:901px){#auth{background:linear-gradient(90deg,#075e54 0 52%,#e9f2ef 52%)}#qrSection .divider{display:none}}
+.pwwrap{position:relative}
+.pwwrap input{padding-right:52px}
+.pweye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;color:#54656f;font-size:19px;display:flex;align-items:center;justify-content:center}
+.fieldhint{font-size:12.5px;min-height:16px;margin-top:4px;color:#8696a0}
+.fieldhint.bad{color:#b3261e}.fieldhint.good{color:#128c7e}
+input.bad{border-color:#b3261e!important}
+.bigcreate{padding:17px;font-size:18px;margin-top:14px}
+.codeboxes{display:flex;gap:8px;justify-content:center;margin:16px 0 6px}
+.codeboxes input{width:48px;height:58px;text-align:center;font-size:26px;font-weight:700;padding:0;border-radius:13px}
+@media(max-width:400px){.codeboxes{gap:6px}.codeboxes input{width:42px;height:54px;font-size:23px}}
+#resendBtn:disabled{color:#8696a0;cursor:default}
 </style>
 </head>
 <body>
@@ -338,18 +363,19 @@ header.bar img.logoimg{width:40px;height:40px;border-radius:11px;background:#fff
       <h1>RONAQ Chat</h1>
     </div>
     <p class="sub">Chat, status, groups and voice calls</p>
-    <p class="hint center hidden" id="mobileOnlyNote" style="color:#54656f">Account is made only in the mobile app.<br>Install RONAQ Chat on your phone, create your account there, then scan the QR code here to log in on computer.</p>
+    <p class="hint center" id="desktopLinkNote" style="color:#54656f;font-size:15px;line-height:1.55">Link this computer with your mobile app.<br>کمپیوٹر کو موبائل ایپ سے جوڑو</p>
+    <div id="installFirstNote">New account is made in the installed mobile app.<br>نیا اکاؤنٹ موبائل ایپ میں بنے گا — پہلے ایپ انسٹال کرو</div>
 
-    <form id="loginForm">
+    <form id="loginForm" class="mobileOnly">
       <label for="loginEmail">Email</label>
-      <input id="loginEmail" type="email" autocomplete="email" required>
+      <input id="loginEmail" type="email" autocomplete="email" inputmode="email" enterkeyhint="next" placeholder="name@email.com" required>
       <label for="loginPass">Password</label>
-      <input id="loginPass" type="password" autocomplete="current-password" required>
+      <div class="pwwrap"><input id="loginPass" type="password" autocomplete="current-password" enterkeyhint="go" placeholder="Password" required><button type="button" class="pweye" data-pw="loginPass" aria-label="Show password">👁</button></div>
       <button class="btn" type="submit">Log in</button>
       <p class="center"><button type="button" class="linkbtn" id="showSignup">New here? Create account</button></p>
     </form>
 
-    <div id="qrSection">
+    <div id="qrSection" class="computerOnly">
       <div class="divider">or</div>
       <button type="button" class="btn alt" id="qrStartBtn">Login with QR code</button>
       <div id="qrPanel" class="hidden">
@@ -363,7 +389,7 @@ header.bar img.logoimg{width:40px;height:40px;border-radius:11px;background:#fff
       </div>
     </div>
 
-    <div id="linkSection">
+    <div id="linkSection" class="computerOnly">
       <div class="divider">or</div>
       <button type="button" class="btn alt" id="linkStartBtn">Link with phone number instead</button>
       <div id="linkPanel" class="hidden">
@@ -378,24 +404,27 @@ header.bar img.logoimg{width:40px;height:40px;border-radius:11px;background:#fff
       </div>
     </div>
 
-    <form id="signupForm" class="hidden">
-      <label for="suName">Your name</label>
-      <input id="suName" type="text" autocomplete="name" required maxlength="60">
-      <label for="suPhone">Mobile number</label>
-      <input id="suPhone" type="tel" autocomplete="tel" placeholder="03xx xxxxxxx" required>
-      <label for="suEmail">Email</label>
-      <input id="suEmail" type="email" autocomplete="email" required>
-      <label for="suPass">Password</label>
-      <input id="suPass" type="password" autocomplete="new-password" required minlength="6">
-      <button class="btn" type="submit">Create account</button>
+    <form id="signupForm" class="hidden mobileOnly" novalidate>
+      <label for="suName">Your name — آپ کا نام</label>
+      <input id="suName" type="text" autocomplete="name" enterkeyhint="next" placeholder="Your name" required maxlength="60">
+      <div class="fieldhint" id="hintName"></div>
+      <label for="suPhone">Mobile number — موبائل نمبر</label>
+      <input id="suPhone" type="tel" autocomplete="tel" inputmode="tel" enterkeyhint="next" placeholder="03xx xxxxxxx" required>
+      <div class="fieldhint" id="hintPhone"></div>
+      <label for="suEmail">Email — ای میل</label>
+      <input id="suEmail" type="email" autocomplete="email" inputmode="email" enterkeyhint="next" placeholder="name@email.com" required>
+      <div class="fieldhint" id="hintEmail">Code will come on this email — کوڈ اسی ای میل پر آئے گا</div>
+      <label for="suPass">Password — پاس ورڈ</label>
+      <div class="pwwrap"><input id="suPass" type="password" autocomplete="new-password" enterkeyhint="go" placeholder="6 or more letters/numbers" required minlength="6"><button type="button" class="pweye" data-pw="suPass" aria-label="Show password">👁</button></div>
+      <div class="fieldhint" id="hintPass"></div>
+      <button class="btn bigcreate" type="submit">Create account — اکاؤنٹ بناؤ</button>
       <p class="center"><button type="button" class="linkbtn" id="showLogin">Already have an account? Log in</button></p>
     </form>
 
-    <form id="verifyForm" class="hidden">
-      <p class="hint center" style="color:#667781">We sent a code to your email.<br>Write the code here.</p>
-      <label for="verifyCode">Code</label>
-      <input id="verifyCode" type="text" inputmode="numeric" autocomplete="one-time-code" required>
-      <button class="btn" type="submit">Check code</button>
+    <form id="verifyForm" class="hidden mobileOnly" novalidate>
+      <p class="hint center" style="color:#667781">Code sent to your email — کوڈ ای میل پر بھیج دیا<br>Write the 6-number code here.</p>
+      <div class="codeboxes" id="codeBoxes"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 1" autocomplete="one-time-code"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 2"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 3"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 4"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 5"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 6"></div>
+      <button class="btn bigcreate" type="submit">Check code — کوڈ چیک کرو</button>
       <p class="center"><button type="button" class="linkbtn" id="resendBtn">Send code again</button></p>
     </form>
 
@@ -545,37 +574,116 @@ function ago(t){
 /* ---------- Auth ---------- */
 function authErr(m){$("#authErr").textContent=m||"";}
 function authOk(m){$("#authOk").textContent=m||"";}
+function isMobileApp(){
+  try{return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}
+  catch(e){return false;}
+}
+if(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)document.body.classList.add("standalone");
 function showAuthForm(id){
   ["loginForm","signupForm","verifyForm"].forEach(f=>$("#"+f).classList.toggle("hidden",f!==id));
   $("#qrSection").classList.toggle("hidden",id!=="loginForm");
-  if(id!=="loginForm")stopQrLogin();
+  $("#linkSection").classList.toggle("hidden",id!=="loginForm");
+  if(id!=="loginForm"){stopQrLogin();stopLinkLogin();}
   authErr("");authOk("");
+  setTimeout(()=>{
+    const first=id==="signupForm"?$("#suName"):id==="verifyForm"?document.querySelector(".codebox"):$("#loginEmail");
+    if(first&&window.innerWidth>900)first.focus();
+    if(first&&id==="verifyForm")first.focus();
+  },60);
 }
-$("#showSignup").onclick=()=>showAuthForm("signupForm");
+$("#showSignup").onclick=()=>{
+  if(!isMobileApp()){
+    $("#installFirstNote").classList.add("show");
+    authErr("");
+    const box=$("#installBox");if(box)box.scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
+  $("#installFirstNote").classList.remove("show");
+  showAuthForm("signupForm");
+};
 $("#showLogin").onclick=()=>showAuthForm("loginForm");
-
+document.querySelectorAll(".pweye").forEach(b=>{b.onclick=()=>{
+  const inp=$("#"+b.dataset.pw);const show=inp.type==="password";
+  inp.type=show?"text":"password";b.textContent=show?"🙈":"👁";inp.focus();
+};});
+function setHint(id,msg,cls){const h=$("#"+id);if(h){h.textContent=msg||"";h.className="fieldhint "+(cls||"");}}
+function validName(){return $("#suName").value.trim().length>=2;}
+function validPhone(){const d=$("#suPhone").value.replace(/\D/g,"");return d.length>=10&&d.length<=13;}
+function validEmail(){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("#suEmail").value.trim());}
+function validPass(){return $("#suPass").value.length>=6;}
+function checkField(kind,live){
+  const map={name:[validName,"suName","hintName","Write your name — نام لکھو"],
+    phone:[validPhone,"suPhone","hintPhone","Write correct mobile number — صحیح نمبر لکھو"],
+    email:[validEmail,"suEmail","hintEmail","Write correct email — صحیح ای میل لکھو"],
+    pass:[validPass,"suPass","hintPass","Password 6 or more — پاس ورڈ 6 یا زیادہ"]};
+  const m=map[kind];const ok=m[0]();const inp=$("#"+m[1]);
+  inp.classList.toggle("bad",!ok&&!live||(!ok&&inp.value.length>2));
+  if(ok)setHint(m[2],"✓","good");
+  else if(!live||inp.value.length>2)setHint(m[2],m[3],"bad");
+  return ok;
+}
+[["suName","name"],["suPhone","phone"],["suEmail","email"],["suPass","pass"]].forEach(([id,kind])=>{
+  const inp=$("#"+id);
+  inp.addEventListener("input",()=>checkField(kind,true));
+  inp.addEventListener("blur",()=>{if(inp.value)checkField(kind,false);});
+});
+$("#suPhone").addEventListener("input",e=>{e.target.value=e.target.value.replace(/[^0-9+ ]/g,"");});
+let resendTimer=null;
+function startResendTimer(){
+  const btn=$("#resendBtn");let left=60;
+  clearInterval(resendTimer);btn.disabled=true;
+  const tick=()=>{btn.textContent=left>0?("Send code again ("+left+")"):"Send code again";
+    if(left<=0){clearInterval(resendTimer);btn.disabled=false;}left--;};
+  tick();resendTimer=setInterval(tick,1000);
+}
+const codeBoxes=()=>Array.from(document.querySelectorAll(".codebox"));
+function codeValue(){return codeBoxes().map(b=>b.value).join("");}
+function clearCode(){codeBoxes().forEach(b=>b.value="");}
+codeBoxes().forEach((box,i,all)=>{
+  box.addEventListener("input",()=>{
+    box.value=box.value.replace(/\D/g,"").slice(-1);
+    if(box.value&&i<all.length-1)all[i+1].focus();
+    if(codeValue().length===6)$("#verifyForm").requestSubmit();
+  });
+  box.addEventListener("keydown",e=>{
+    if(e.key==="Backspace"&&!box.value&&i>0){all[i-1].focus();all[i-1].value="";}
+  });
+  box.addEventListener("paste",e=>{
+    e.preventDefault();
+    const digits=((e.clipboardData||window.clipboardData).getData("text")||"").replace(/\D/g,"").slice(0,6);
+    digits.split("").forEach((d,j)=>{if(all[j])all[j].value=d;});
+    const next=all[Math.min(digits.length,5)];if(next)next.focus();
+    if(digits.length===6)$("#verifyForm").requestSubmit();
+  });
+});
 $("#signupForm").onsubmit=async e=>{
   e.preventDefault();authErr("");
-  const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+  const checks=[["name","#suName"],["phone","#suPhone"],["email","#suEmail"],["pass","#suPass"]];
+  for(const [kind,sel] of checks){if(!checkField(kind,false)){$(sel).focus();authErr("Please fix the red line — لال والی جگہ ٹھیک کرو");return;}}
+  const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Making account…";
   try{
     pendingEmail=$("#suEmail").value.trim();
     await api("/api/chat/signup",{method:"POST",body:{name:$("#suName").value.trim(),phone:$("#suPhone").value.trim(),email:pendingEmail,password:$("#suPass").value}});
-    showAuthForm("verifyForm");authOk("Code sent to your email.");
+    clearCode();showAuthForm("verifyForm");authOk("Code sent to your email.");startResendTimer();
   }catch(err){authErr(err.message);}
-  btn.disabled=false;
+  btn.disabled=false;btn.textContent="Create account — اکاؤنٹ بناؤ";
 };
+let verifying=false;
 $("#verifyForm").onsubmit=async e=>{
-  e.preventDefault();authErr("");
-  const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+  e.preventDefault();if(verifying)return;authErr("");
+  const code=codeValue();
+  if(code.length!==6){authErr("Write full 6-number code — پورا کوڈ لکھو");const b=codeBoxes().find(x=>!x.value);if(b)b.focus();return;}
+  verifying=true;
+  const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Checking…";
   try{
-    const d=await api("/api/chat/verify",{method:"POST",body:{email:pendingEmail,code:$("#verifyCode").value.trim()}});
+    const d=await api("/api/chat/verify",{method:"POST",body:{email:pendingEmail,code:code}});
     token=d.token;localStorage.setItem("rc_token",token);me=d.user;enterApp();
-  }catch(err){authErr(err.message);}
-  btn.disabled=false;
+  }catch(err){authErr(err.message);clearCode();const b=codeBoxes()[0];if(b)b.focus();}
+  verifying=false;btn.disabled=false;btn.textContent="Check code — کوڈ چیک کرو";
 };
 $("#resendBtn").onclick=async()=>{
   authErr("");
-  try{await api("/api/chat/resend",{method:"POST",body:{email:pendingEmail}});authOk("Code sent again.");}
+  try{await api("/api/chat/resend",{method:"POST",body:{email:pendingEmail}});authOk("Code sent again.");clearCode();startResendTimer();const b=codeBoxes()[0];if(b)b.focus();}
   catch(err){authErr(err.message);}
 };
 $("#loginForm").onsubmit=async e=>{
