@@ -85,6 +85,16 @@ const SCHEMA = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+  // Permanent admin number lock: once the admin account verifies, its
+  // mobile number is locked to the admin email forever. The number can
+  // never be changed or registered by anyone else (phone is also UNIQUE
+  // on chat_users). No email is stored here.
+  `CREATE TABLE IF NOT EXISTS chat_admin_lock (
+     id INTEGER PRIMARY KEY CHECK (id = 1),
+     phone TEXT NOT NULL UNIQUE,
+     user_id TEXT,
+     locked_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
   `CREATE TABLE IF NOT EXISTS chat_codes (
      id TEXT PRIMARY KEY,
      email TEXT NOT NULL,

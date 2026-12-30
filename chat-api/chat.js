@@ -93,6 +93,36 @@ function requireAdmin(user) {
   if (!L.isAdminEmail(user.email)) throw L.httpError(403, 'Sirf admin ke liye hai.');
 }
 
+/* Permanent admin number lock (owner rule): the mobile number registered
+ * with the admin email becomes permanent once verified. It can never be
+ * changed, and nobody else can register it. Admin status stays tied to
+ * that email + that number. */
+async function adminLockRow() {
+  // Lazily lock an already-verified admin account (registered before
+  // this lock existed).
+  const admin = L.adminEmail();
+  if (admin) {
+    const u = (await L.q(
+      'SELECT id, phone FROM chat_users WHERE email=$1 AND verified=true', [admin])).rows[0];
+    if (u) {
+      await L.q(
+        `INSERT INTO chat_admin_lock (id, phone, user_id) VALUES (1,$1,$2)
+         ON CONFLICT (id) DO NOTHING`, [u.phone, u.id]).catch(() => {});
+    }
+  }
+  return (await L.q('SELECT phone, user_id FROM chat_admin_lock WHERE id=1')).rows[0] || null;
+}
+async function checkAdminLock(email, phone) {
+  const lock = await adminLockRow();
+  if (!lock) return;
+  if (L.isAdminEmail(email) && phone !== lock.phone) {
+    throw L.httpError(409, 'This account number is permanent and cannot be changed.');
+  }
+  if (!L.isAdminEmail(email) && phone === lock.phone) {
+    throw L.httpError(409, 'Ye mobile number pehle se registered hai.');
+  }
+}
+
 /* ---------------- verification codes ---------------- */
 
 /**
@@ -146,6 +176,7 @@ async function signup(req, body) {
   const email = L.cleanEmail(body.email);
   const password = L.cleanPassword(body.password);
 
+  await checkAdminLock(email, phone);
   const byEmail = (await L.q('SELECT * FROM chat_users WHERE email=$1', [email])).rows[0];
   const byPhone = (await L.q('SELECT * FROM chat_users WHERE phone=$1', [phone])).rows[0];
   if (byEmail && byEmail.verified) throw L.httpError(409, 'Ye email pehle se registered hai. Login karein.');
@@ -190,9 +221,16 @@ async function verify(req, body) {
     throw generic();
   }
   await L.q('UPDATE chat_codes SET used_at=now() WHERE id=$1', [row.id]);
+  await checkAdminLock(user.email, user.phone);
   const updated = (await L.q(
     'UPDATE chat_users SET verified=true, last_seen=now(), updated_at=now() WHERE id=$1 RETURNING *',
     [user.id])).rows[0];
+  if (L.isAdminEmail(updated.email)) {
+    // First verified admin registration locks this number permanently.
+    await L.q(
+      `INSERT INTO chat_admin_lock (id, phone, user_id) VALUES (1,$1,$2)
+       ON CONFLICT (id) DO NOTHING`, [updated.phone, updated.id]);
+  }
   return { status: 200, body: { ok: true, token: L.signToken(updated.id), user: L.publicUser(updated) } };
 }
 
@@ -1360,6 +1398,9 @@ async function pollSignals(me) {
 /* ---------------- profile ---------------- */
 
 async function updateProfile(me, body) {
+  if (body.phone !== undefined && L.cleanPhone(body.phone) !== me.phone) {
+    throw L.httpError(409, 'Mobile number cannot be changed.');
+  }
   const sets = [];
   const params = [];
   const add = (col, val) => { params.push(val); sets.push(col + '=$' + params.length); };
