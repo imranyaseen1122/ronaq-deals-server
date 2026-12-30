@@ -12,9 +12,10 @@
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://ronaq-deals.vercel.app/chat-app/">
 <meta property="og:url" content="https://ronaq-deals.vercel.app/chat-app/">
-<meta property="og:image" content="https://ronaq-deals.vercel.app/chat-app/icon-512.png">
+<meta property="og:image" content="https://ronaq-deals.vercel.app/chat-app/og-image.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"RONAQ Chat","applicationCategory":"CommunicationApplication","operatingSystem":"Android, Windows, Web","url":"https://ronaq-deals.vercel.app/chat-app/","downloadUrl":"https://ronaq-deals.vercel.app/chat-app/download.html","description":"Chat, status, groups, channels and voice calls with people you save by mobile number.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"}}</script>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -156,6 +157,81 @@ header.bar .title{font-size:20px;font-weight:700;flex:1}
   #messages{padding:14px 10px}
   .msg{max-width:86%}
 }
+
+/* ===== Redesign 2026-12-30: mockup style ===== */
+:root{--green:#075e54;--green2:#00a884;--bright:#25d366;--deep:#0b3d36}
+body{background:#d9e2e0}
+#auth{min-height:100dvh;display:flex;align-items:stretch;justify-content:center;gap:0;padding:0;background:linear-gradient(180deg,#075e54 0 240px,#e9f2ef 240px)}
+.hero{flex:1;max-width:560px;color:#fff;padding:56px 44px;display:flex;flex-direction:column;justify-content:center}
+.hero img{width:118px;height:118px;filter:drop-shadow(0 14px 26px rgba(0,0,0,.35))}
+.hero h2{font-size:52px;line-height:1.05;margin:22px 0 12px;letter-spacing:-.5px}
+.hero h2 span{color:#8ef0b3}
+.hero p{font-size:18px;line-height:1.55;color:#d7f2e6;max-width:440px}
+.pills{display:flex;flex-wrap:wrap;gap:9px;margin-top:26px}
+.pills span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;padding:8px 15px;border-radius:20px;font-size:14px;font-weight:600}
+.phone{margin-top:34px;background:#efeae2;border-radius:26px;padding:16px;max-width:380px;box-shadow:0 22px 44px rgba(0,0,0,.28);color:#111b21}
+.phone .ph{display:flex;align-items:center;gap:10px;background:#075e54;color:#fff;margin:-16px -16px 14px;padding:13px 16px;border-radius:26px 26px 0 0;font-weight:700}
+.phone .ph img{width:34px;height:34px;filter:none}
+.bub{max-width:82%;padding:9px 12px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.14);margin:7px 0;font-size:14.5px;line-height:1.4}
+.bub.me{background:#d9fdd3;margin-left:auto;border-radius:12px 12px 3px 12px}
+.bub.ai{background:linear-gradient(135deg,#e7fff1,#d3f8e2);border:1px solid #a9e8c3}
+.authwrap{display:flex;align-items:center;padding:34px 26px}
+.card{width:min(440px,100%);border-radius:26px;box-shadow:0 24px 60px rgba(7,60,50,.28);padding:32px 30px}
+.logo img{width:76px;height:76px}
+.logo h1{font-size:32px;color:#075e54;letter-spacing:-.4px}
+.sub{font-size:15px;margin-bottom:8px}
+input[type=text],input[type=email],input[type=password],input[type=tel],textarea,select{padding:14px 16px;border:1.5px solid #d7e0dd;border-radius:14px;background:#f7faf9;font-size:16px}
+input:focus,textarea:focus,select:focus{border-color:#00a884;box-shadow:0 0 0 3px rgba(0,168,132,.16);background:#fff}
+label{font-weight:600;color:#3b4a54}
+.btn{padding:15px;border-radius:28px;background:linear-gradient(135deg,#00a884,#128c7e);font-size:16.5px;box-shadow:0 8px 20px rgba(0,168,132,.35);transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 11px 24px rgba(0,168,132,.42)}
+.btn.alt{background:#fff;color:#128c7e;border:1.5px solid #bfe3da;box-shadow:none}
+#installBox .btn{background:linear-gradient(135deg,#25d366,#00a884);color:#fff;border:0}
+@media(max-width:900px){.hero{display:none}.authwrap{width:100%;justify-content:center;padding:22px 14px}#auth{background:linear-gradient(180deg,#075e54 0 190px,#e9f2ef 190px)}}
+/* App */
+#app{box-shadow:0 0 44px rgba(0,0,0,.18)}
+#side{position:relative;background:#fff}
+header.bar{background:linear-gradient(135deg,#075e54,#0a7a68);padding:14px 16px}
+header.bar .title{font-size:22px;letter-spacing:-.3px}
+header.bar img.logoimg{width:40px;height:40px;border-radius:11px;background:#fff;padding:2px}
+.iconbtn svg{width:22px;height:22px;fill:#fff}
+.searchbox{background:#fff;padding:10px 14px 6px}
+.searchbox input{background:#f0f2f5;border-radius:22px;padding:12px 18px 12px 42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23667781'%3E%3Cpath d='M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:14px center;background-size:19px}
+.tabs{order:9;background:#fff;color:#667781;border-top:1px solid #e9edef;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabs button{color:#667781;text-transform:none;letter-spacing:0;font-size:12.5px;border-bottom:0;border-radius:16px;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabs button svg{width:23px;height:23px;fill:currentColor}
+.tabs button.active{color:#075e54;background:#d9f5e8}
+#listWrap{padding-bottom:86px}
+.row{padding:12px 16px;border-bottom:0;gap:14px}
+.row:hover{background:#f5f6f6}.row.active{background:#e7f6f0}
+.row .name{font-size:16.5px}
+.avatar{width:50px;height:50px;font-size:19px;background:linear-gradient(135deg,#00a884,#075e54)}
+.avatar.sm{width:40px;height:40px}
+.row.airow{background:linear-gradient(90deg,#eafff2,#f4fff8);border-bottom:1px solid #d3f2df}
+.aiava{background:linear-gradient(135deg,#25d366,#00a884)!important;box-shadow:0 5px 14px rgba(37,211,102,.45)}
+.aiava svg{width:27px;height:27px;fill:#fff}
+.badge{background:#25d366;box-shadow:0 2px 7px rgba(37,211,102,.5)}
+.fab{position:absolute;right:18px;bottom:118px;margin:0;width:58px;height:58px;background:linear-gradient(135deg,#25d366,#00a884);box-shadow:0 10px 24px rgba(0,168,132,.45);display:flex;align-items:center;justify-content:center;z-index:5}
+.fab svg{width:27px;height:27px;fill:#fff}
+.sidefoot{order:8;border-top:0;padding:4px 14px 8px}
+.smallbtn{padding:9px 15px;border-radius:20px;display:inline-flex;align-items:center;gap:7px}
+.smallbtn svg{width:17px;height:17px;fill:#075e54}
+#welcome{background:linear-gradient(160deg,#f0f2f5,#e2f3ec)}
+#welcome img{width:132px;height:132px;filter:drop-shadow(0 16px 28px rgba(7,94,84,.3))}
+#chatHead{background:#f0f2f5;padding:10px 16px}
+#messages{background-color:#efeae2;background-image:radial-gradient(rgba(7,94,84,.07) 1.2px,transparent 1.3px),radial-gradient(rgba(0,168,132,.06) 1px,transparent 1.1px);background-size:26px 26px,34px 34px;background-position:0 0,13px 17px;padding:18px 7%}
+.msg{border-radius:12px 12px 12px 3px;padding:8px 11px 6px;box-shadow:0 1px 2px rgba(0,0,0,.13);line-height:1.45}
+.msg.me{border-radius:12px 12px 3px 12px}
+#composer{background:#efeae2;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+#composer textarea{border-radius:26px;padding:14px 18px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.round{width:50px;height:50px;background:linear-gradient(135deg,#25d366,#00a884);box-shadow:0 6px 16px rgba(0,168,132,.4);display:flex;align-items:center;justify-content:center}
+.round svg{width:23px;height:23px;fill:#fff}
+.round.grey{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.round.grey svg{fill:#54656f}
+.sheet{border-radius:24px;padding:26px}
+.overlay{background:rgba(7,40,34,.55);backdrop-filter:blur(3px)}
+.callbox .avatar{width:110px;height:110px}
+@media(max-width:760px){.fab{bottom:112px}#messages{padding:14px 12px}}
 </style>
 </head>
 <body>
@@ -163,9 +239,20 @@ header.bar .title{font-size:20px;font-weight:700;flex:1}
 
 <!-- AUTH -->
 <section id="auth">
-  <div class="card">
+  <div class="hero">
+    <img src="logo.png" alt="RONAQ Chat logo">
+    <h2>Chat with<br><span>your people.</span></h2>
+    <p>Find friends by mobile number. Send messages and photos, share status, make groups and channels, and call — all in one clean app.</p>
+    <div class="pills"><span>Chats</span><span>Status</span><span>Groups</span><span>Channels</span><span>Voice calls</span><span>RONAQ AI</span></div>
+    <div class="phone"><div class="ph"><img src="logo.png" alt=""> RONAQ Chat</div>
+      <div class="bub">Assalam-o-Alaikum! RONAQ Chat par aa gaye?</div>
+      <div class="bub me">Wa-Alaikum-Salaam! Haan, ab yahin baat hogi. <span class="ticks">✓✓</span></div>
+      <div class="bub ai"><b>RONAQ AI</b><br>Ask me anything — study, writing, ideas.</div>
+    </div>
+  </div>
+  <div class="authwrap"><div class="card">
     <div class="logo">
-      <svg width="52" height="52" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#128c7e"/><path d="M20 46V18h13.2c6.6 0 11 3.7 11 9.4 0 4.4-2.6 7.7-6.7 9L45 46h-7.4l-6.4-8.6H26V46h-6zm6-13.7h6.8c3.3 0 5.4-1.8 5.4-4.7s-2.1-4.7-5.4-4.7H26v9.4z" fill="#fff"/></svg>
+      <img src="logo.png" alt="RONAQ Chat logo">
       <h1>RONAQ Chat</h1>
     </div>
     <p class="sub">Chat, status, groups and voice calls</p>
@@ -232,56 +319,56 @@ header.bar .title{font-size:20px;font-weight:700;flex:1}
 
     <p class="err" id="authErr"></p>
     <p class="okmsg" id="authOk"></p>
-    <div id="installBox" style="margin-top:14px;text-align:center"><button type="button" class="btn alt" id="installAuthBtn">⬇ Install RONAQ Chat</button><p class="center" style="margin-top:8px"><a href="download.html">Download page</a></p></div>
-  </div>
+    <div id="installBox" style="margin-top:14px;text-align:center"><button type="button" class="btn alt" id="installAuthBtn"><svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:#fff;vertical-align:-4px"><path d="M19 9h-4V3H9v6H5l7 7zm-7 11a7 7 0 0 1-7-7H3a9 9 0 0 0 18 0h-2a7 7 0 0 1-7 7z"/></svg> Install RONAQ Chat</button><p class="center" style="margin-top:8px"><a href="download.html">Download page</a></p></div>
+  </div></div>
 </section>
 
 <!-- APP -->
 <div id="app">
   <aside id="side">
     <header class="bar">
-      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#fff"/><path d="M20 46V18h13.2c6.6 0 11 3.7 11 9.4 0 4.4-2.6 7.7-6.7 9L45 46h-7.4l-6.4-8.6H26V46h-6zm6-13.7h6.8c3.3 0 5.4-1.8 5.4-4.7s-2.1-4.7-5.4-4.7H26v9.4z" fill="#128c7e"/></svg>
+      <img class="logoimg" src="logo.png" alt="RONAQ Chat logo">
       <div class="title">RONAQ Chat</div>
-      <button class="iconbtn" id="scanQrBtn" title="Scan QR code" aria-label="Scan QR code">▦</button>
-      <button class="iconbtn" id="profileBtn" title="Settings" aria-label="Settings">👤</button>
-      <button class="iconbtn" id="logoutBtn" title="Log out">⏻</button>
+      <button class="iconbtn" id="scanQrBtn" title="Scan QR code" aria-label="Scan QR code"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm11-2h2v2h-2zm3 0h2v5h-2zm-6 3h3v2h-3zm3 3h2v2h-2zm3 0h2v2h-2z"/></svg></button>
+      <button class="iconbtn" id="profileBtn" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z"/></svg></button>
+      <button class="iconbtn" id="logoutBtn" title="Log out"><svg viewBox="0 0 24 24"><path d="M13 3h-2v8h2zm4.2 2.3-1.4 1.4A7 7 0 1 1 8.2 6.7L6.8 5.3A9 9 0 1 0 17.2 5.3z"/></svg></button>
     </header>
     <nav class="tabs" role="tablist">
-      <button data-tab="chats" class="active">Chats</button>
-      <button data-tab="status">Status</button>
-      <button data-tab="calls">Calls</button>
-      <button data-tab="channels">Channels</button>
+      <button data-tab="chats" class="active"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>Chats</button>
+      <button data-tab="status"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 4a6 6 0 1 1-6 6 6 6 0 0 1 6-6zm0 3a3 3 0 1 0 3 3 3 3 0 0 0-3-3z"/></svg>Status</button>
+      <button data-tab="calls"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>Calls</button>
+      <button data-tab="channels"><svg viewBox="0 0 24 24"><path d="M3 10v4l4 1 2 6h2l-1.8-5.4L21 18V4L7 9zm18-4.2v10.4L8.6 11.4z"/></svg>Channels</button>
     </nav>
     <div class="searchbox"><input id="searchInput" type="text" placeholder="Search"></div>
     <div id="listWrap"></div>
-    <button class="fab" id="fabBtn" title="New chat">💬</button>
+    <button class="fab" id="fabBtn" title="New chat"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg></button>
     <div class="sidefoot">
       <span id="meLabel"></span>
-      <button class="smallbtn" id="assistantBtn">🤖 RONAQ AI</button>
-      <button class="smallbtn" id="settingsBtn">⚙ Settings</button>
+      <button class="smallbtn" id="assistantBtn"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zm7 11l.9 3.1L23 17l-3.1.9L19 21l-.9-3.1L15 17l3.1-.9zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7z"/></svg>RONAQ AI</button>
+      <button class="smallbtn" id="settingsBtn"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/></svg>Settings</button>
       <button class="smallbtn hidden" id="adminBtn">Admin</button>
     </div>
   </aside>
 
   <main id="main">
     <div id="welcome">
-      <svg width="90" height="90" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#128c7e"/><path d="M20 46V18h13.2c6.6 0 11 3.7 11 9.4 0 4.4-2.6 7.7-6.7 9L45 46h-7.4l-6.4-8.6H26V46h-6zm6-13.7h6.8c3.3 0 5.4-1.8 5.4-4.7s-2.1-4.7-5.4-4.7H26v9.4z" fill="#fff"/></svg>
+      <img src="logo.png" alt="RONAQ Chat logo">
       <h2>RONAQ Chat</h2>
-      <p>Pick a chat, or tap 💬 to find a person by mobile number.</p>
+      <p>Pick a chat, or tap the green button to find a person by mobile number.</p>
     </div>
     <section id="chatPane">
       <div id="chatHead">
         <button id="backBtn" aria-label="Back">←</button>
         <span id="chatAvatar"></span>
         <div class="grow"><div class="name" id="chatTitle"></div><div class="sub2" id="chatSub"></div></div>
-        <button class="iconbtn" id="callBtn" title="Voice call" style="color:#54656f">📞</button>
+        <button class="iconbtn" id="callBtn" title="Voice call" style="color:#54656f"><svg style="width:22px;height:22px;fill:#54656f" viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg></button>
       </div>
       <div id="messages"></div>
       <form id="composer">
-        <button type="button" class="round grey" id="photoBtn" title="Send photo">📷</button>
+        <button type="button" class="round grey" id="photoBtn" title="Send photo"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0-3.2-3.2A3.2 3.2 0 0 0 12 15.2zM9 2 7.2 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.2L15 2zm3 15a5 5 0 1 1 5-5 5 5 0 0 1-5 5z"/></svg></button>
         <input type="file" id="photoInput" accept="image/*" class="hidden">
         <textarea id="msgInput" rows="1" placeholder="Type a message"></textarea>
-        <button class="round" type="submit" title="Send">➤</button>
+        <button class="round" type="submit" title="Send"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg></button>
       </form>
     </section>
   </main>
@@ -298,9 +385,9 @@ header.bar .title{font-size:20px;font-weight:700;flex:1}
     <p id="callState">Calling…</p>
     <p id="callTimer"></p>
     <div class="callbtns">
-      <button class="mute hidden" id="muteBtn" title="Mute">🎤</button>
-      <button id="acceptBtn" class="hidden" title="Answer">📞</button>
-      <button class="end" id="endBtn" title="End call">📞</button>
+      <button class="mute hidden" id="muteBtn" title="Mute"><svg style="width:26px;height:26px;fill:#fff" viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button>
+      <button id="acceptBtn" class="hidden" title="Answer"><svg style="width:28px;height:28px;fill:#fff" viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg></button>
+      <button class="end" id="endBtn" title="End call"><svg style="width:28px;height:28px;fill:#fff" viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg></button>
     </div>
     <audio id="remoteAudio" autoplay></audio>
   </div>
@@ -337,7 +424,8 @@ function avatarHTML(name,photo,cls){
   cls=cls||"";
   if(photo)return '<span class="avatar '+cls+'"><img alt="" src="'+esc(photo)+'"></span>';
   const letter=(name||"?").trim().charAt(0).toUpperCase()||"?";
-  return '<span class="avatar '+cls+'">'+esc(letter)+"</span>";
+  let hue=0;const nm=String(name||"");for(let i=0;i<nm.length;i++)hue=(hue*31+nm.charCodeAt(i))%360;
+  return '<span class="avatar '+cls+'" style="background:linear-gradient(135deg,hsl('+hue+',55%,42%),hsl('+((hue+40)%360)+',60%,32%))">'+esc(letter)+"</span>";
 }
 function fmtTime(t){
   if(!t)return "";
@@ -621,7 +709,7 @@ document.querySelectorAll(".tabs button").forEach(b=>{
   b.onclick=async()=>{
     tab=b.dataset.tab;
     document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));
-    $("#fabBtn").textContent=(tab==="status"||tab==="channels")?"＋":(tab==="calls"?"📞":"💬");
+    $("#fabBtn").innerHTML=(tab==="status"||tab==="channels")?'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>':(tab==="calls"?'<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>');
     $("#fabBtn").title=tab==="status"?"Add status":(tab==="channels"?"Create channel":(tab==="calls"?"New call":"New chat"));
     $("#searchInput").placeholder=tab==="channels"?"Search channels":"Search";
     try{
@@ -672,8 +760,9 @@ function renderList(){
   const wrap=$("#listWrap");
   if(tab==="chats"){
     const items=conversations.filter(c=>!q||(c.title||"").toLowerCase().includes(q));
-    if(!items.length){wrap.innerHTML='<div class="empty">No chats yet.<br>Tap 💬 and find a person by mobile number.</div>';return;}
-    wrap.innerHTML=items.map(c=>
+    const aiRow=(!q||"ronaq ai".includes(q))?'<button class="row airow" id="aiPinnedRow"><span class="avatar aiava">'+'<svg viewBox="0 0 24 24"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zm7 11l.9 3.1L23 17l-3.1.9L19 21l-.9-3.1L15 17l3.1-.9zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7z"/></svg>'+'</span><span class="grow"><span class="name">RONAQ AI</span><span class="prev" style="display:block">Ask anything — study, writing, ideas</span></span><span class="meta"><span class="badge">AI</span></span></button>':"";
+    if(!items.length){wrap.innerHTML=aiRow+'<div class="empty">No chats yet.<br>Tap the green button and find a person by mobile number.</div>';const a=$("#aiPinnedRow");if(a)a.onclick=()=>openAssistant(false);return;}
+    wrap.innerHTML=aiRow+items.map(c=>
       '<button class="row'+(current&&current.id===c.id?" active":"")+'" data-conv="'+esc(c.id)+'">'+
       avatarHTML(c.title,c.photo)+
       '<span class="grow"><span class="name">'+esc(c.title||"Chat")+(c.type==="group"?" 👥":"")+'</span>'+
@@ -682,6 +771,7 @@ function renderList(){
       (c.online?'<br><span class="dot" title="Online"></span>':"")+
       (c.unread?'<br><span class="badge">'+esc(c.unread)+"</span>":"")+
       "</span></button>").join("");
+    const aiEl=$("#aiPinnedRow");if(aiEl)aiEl.onclick=()=>openAssistant(false);
     wrap.querySelectorAll("[data-conv]").forEach(el=>el.onclick=()=>{
       const c=conversations.find(x=>String(x.id)===el.dataset.conv);if(c)openChat(c);
     });
@@ -734,7 +824,7 @@ function renderList(){
     });
   }else{
     const items=calls.filter(c=>!q||(c.otherName||"").toLowerCase().includes(q));
-    if(!items.length){wrap.innerHTML='<div class="empty">No calls yet.<br>Open a chat and tap 📞 to call.</div>';return;}
+    if(!items.length){wrap.innerHTML='<div class="empty">No calls yet.<br>Open a chat and tap the call button to call.</div>';return;}
     wrap.innerHTML=items.map(c=>{
       const arrow=c.direction==="outgoing"?"↗":(c.direction==="missed"?"↙":"↙");
       const dur=c.durationSec?Math.floor(c.durationSec/60)+":"+String(c.durationSec%60).padStart(2,"0"):"";
@@ -1121,7 +1211,7 @@ async function sendAssistant(text){
   renderAssistantMsgs();
 }
 function openAssistant(fromSettings){
-  openSheet('<h3>🤖 RONAQ AI</h3>'+
+  openSheet('<h3>RONAQ AI</h3>'+
     '<p class="hint">Ask anything. If the AI key is not connected yet, simple help answers will come.</p>'+
     '<div id="assistMsgs"></div>'+
     '<div class="chiprow">'+ASSIST_TOPICS.map(t=>'<button class="chip" data-topic="'+esc(t)+'">'+esc(t)+"</button>").join("")+"</div>"+
@@ -1222,7 +1312,7 @@ function openSettings(){
     '<p class="err" id="devicesErr"></p><p class="okmsg" id="devicesOk"></p></div>'+
     '<div class="settings-sec"><h3>Help</h3>'+
     '<p class="hint">Ask the RONAQ AI, or open the download page.</p>'+
-    '<button class="btn alt" id="helpAssistantBtn">🤖 RONAQ AI</button>'+
+    '<button class="btn alt" id="helpAssistantBtn">RONAQ AI</button>'+
     '<a class="btn alt" href="download.html" style="text-align:center;text-decoration:none">Download page</a></div>'+
     '<button class="btn alt" id="closeSettingsBtn">Close</button>');
   $("#saveProfileBtn").onclick=async()=>{
@@ -1546,7 +1636,7 @@ function cleanupCall(){
   if(pc){try{pc.close();}catch(e){}pc=null;}
   if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
   $("#remoteAudio").srcObject=null;
-  callPeer=null;incomingOffer=null;muted=false;pendingIce=[];$("#muteBtn").textContent="🎤";
+  callPeer=null;incomingOffer=null;muted=false;pendingIce=[];$("#muteBtn").style.opacity="1";
   $("#callOverlay").classList.remove("show");
 }
 async function endCall(notify){
@@ -1599,7 +1689,7 @@ $("#muteBtn").onclick=()=>{
   if(!localStream)return;
   muted=!muted;
   localStream.getAudioTracks().forEach(t=>t.enabled=!muted);
-  $("#muteBtn").textContent=muted?"🔇":"🎤";
+  $("#muteBtn").style.opacity=muted?"0.45":"1";
 };
 async function pollSignals(){
   if(!me)return;
