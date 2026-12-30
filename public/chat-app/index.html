@@ -577,6 +577,7 @@ function authOk(m){$("#authOk").textContent=m||"";}
 function isMobileApp(){
   try{
     if(window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true)return true;
+    if(navigator.userAgent&&navigator.userAgent.indexOf("RONAQChatAndroid")>=0)return true;
     // Android app (TWA/APK): first launch referrer is android-app://<package>
     if(document.referrer&&document.referrer.indexOf("android-app://")===0){try{sessionStorage.setItem("ronaqAndroidApp","1");}catch(e){}return true;}
     try{if(sessionStorage.getItem("ronaqAndroidApp")==="1")return true;}catch(e){}
