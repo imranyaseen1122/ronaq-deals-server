@@ -232,6 +232,45 @@ header.bar img.logoimg{width:40px;height:40px;border-radius:11px;background:#fff
 .overlay{background:rgba(7,40,34,.55);backdrop-filter:blur(3px)}
 .callbox .avatar{width:110px;height:110px}
 @media(max-width:760px){.fab{bottom:112px}#messages{padding:14px 12px}}
+
+/* ===== Conversation v2 2026-12-31: screenshot style ===== */
+#chatHead{background:#fff;padding:7px 10px 7px 4px;gap:9px;box-shadow:0 1px 3px rgba(0,0,0,.10);border-bottom:0;z-index:3}
+#backBtn{display:block;color:#111b21;padding:8px 4px}
+#backBtn svg{width:24px;height:24px;fill:#111b21;display:block}
+#chatHead .avatar{width:42px;height:42px}
+#chatHead .name{font-size:17px;font-weight:600;color:#111b21}
+#chatHead .sub2{font-size:13px;color:#667781}
+.headbtn{color:#111b21;padding:9px 7px;border-radius:50%;display:flex;align-items:center}
+.headbtn svg{width:23px;height:23px;fill:#111b21}
+.headbtn .caret{width:14px;height:14px;margin-left:1px}
+#messages{background-color:#ece5dd;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23c9bcab' stroke-width='1.4' opacity='.55'%3E%3Ccircle cx='18' cy='20' r='7'/%3E%3Cpath d='M52 12l5 10-10 2zM92 24c6-6 14 2 8 8M14 66c8-8 18 0 10 8M70 58h16v11H70zM104 78l4 9-9 2M34 104c7-7 16 1 9 8M84 106h14'/%3E%3Cpath d='M40 40c3-4 9-1 7 4l-7 6-7-6c-2-5 4-8 7-4zM108 44l2 5 5 1-4 4 1 5-4-3-5 3 1-5-4-4 5-1z'/%3E%3C/g%3E%3C/svg%3E");padding:14px 5% 18px;gap:3px}
+.datepill{align-self:center;background:#fff;color:#54656f;font-size:12.5px;font-weight:500;padding:6px 13px;border-radius:9px;box-shadow:0 1px 2px rgba(0,0,0,.14);margin:12px 0 9px}
+.msg{position:relative;max-width:78%;padding:7px 10px 6px;border-radius:9px;border-top-left-radius:0;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.14);font-size:15.5px;line-height:1.42;color:#111b21;margin-top:2px}
+.msg::before{content:"";position:absolute;top:0;left:-8px;border:4px solid transparent;border-top-color:#fff;border-right-color:#fff}
+.msg.me{background:#d9fdd3;border-radius:9px;border-top-right-radius:0}
+.msg.me::before{left:auto;right:-8px;border-top-color:#d9fdd3;border-right-color:transparent;border-left-color:#d9fdd3}
+.msg .time{font-size:11.5px;color:#667781;margin:10px 0 0 12px;white-space:nowrap}
+.ticks{color:#53bdeb}
+.linkcard{display:flex;gap:0;background:rgba(0,0,0,.06);border-radius:8px;overflow:hidden;margin:-2px -4px 6px;min-width:min(300px,72vw)}
+.linkcard .thumb{width:82px;min-height:78px;background:#1c2b33;color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.linkcard .thumb svg{width:30px;height:30px;fill:#fff}
+.linkcard .lmeta{padding:10px 12px;min-width:0}
+.linkcard .ltitle{font-weight:600;font-size:15px;line-height:1.3}
+.linkcard .ldomain{color:#667781;font-size:13px;margin-top:5px;display:flex;align-items:center;gap:5px}
+.linkcard .ldomain svg{width:14px;height:14px;fill:#667781}
+#composer{background:transparent;padding:6px 8px calc(8px + env(safe-area-inset-bottom));gap:7px;align-items:flex-end}
+.comppill{flex:1;display:flex;align-items:flex-end;background:#fff;border-radius:26px;box-shadow:0 1px 3px rgba(0,0,0,.16);padding:3px 6px 3px 4px;min-width:0}
+#composer textarea{flex:1;border:0;box-shadow:none;border-radius:20px;padding:11px 6px;font-size:16px;background:transparent}
+#composer textarea:focus{box-shadow:none}
+.compbtn{color:#54656f;padding:9px 7px;display:flex;flex:0 0 auto}
+.compbtn svg{width:25px;height:25px;fill:#54656f}
+#sendBtn{width:50px;height:50px;background:#00a884;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#sendBtn svg{width:24px;height:24px;fill:#fff}
+#emojiRow{display:none;background:#fff;padding:9px 12px;gap:4px;flex-wrap:wrap}
+#emojiRow.show{display:flex}
+#emojiRow button{font-size:25px;padding:5px 7px;border-radius:10px}
+#emojiRow button:hover{background:#f0f2f5}
+@media(max-width:760px){#messages{padding:12px 14px 16px}.msg{max-width:84%}}
 </style>
 </head>
 <body>
@@ -358,17 +397,24 @@ header.bar img.logoimg{width:40px;height:40px;border-radius:11px;background:#fff
     </div>
     <section id="chatPane">
       <div id="chatHead">
-        <button id="backBtn" aria-label="Back">←</button>
+        <button id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
         <span id="chatAvatar"></span>
         <div class="grow"><div class="name" id="chatTitle"></div><div class="sub2" id="chatSub"></div></div>
-        <button class="iconbtn" id="callBtn" title="Voice call" style="color:#54656f"><svg style="width:22px;height:22px;fill:#54656f" viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg></button>
+        <button class="headbtn" id="callBtn" title="Voice call" aria-label="Voice call"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg></button>
+        <button class="headbtn" id="videoBtn" title="Video call" aria-label="Video call"><svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></svg><svg class="caret" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg></button>
+        <button class="headbtn" id="chatMenuBtn" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
       </div>
       <div id="messages"></div>
+      <div id="emojiRow"></div>
       <form id="composer">
-        <button type="button" class="round grey" id="photoBtn" title="Send photo"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0-3.2-3.2A3.2 3.2 0 0 0 12 15.2zM9 2 7.2 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.2L15 2zm3 15a5 5 0 1 1 5-5 5 5 0 0 1-5 5z"/></svg></button>
+        <div class="comppill">
+          <button type="button" class="compbtn" id="emojiBtn" title="Emoji" aria-label="Emoji"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM8.5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 17.5c2.3 0 4.3-1.4 5.2-3.5H6.8c.9 2.1 2.9 3.5 5.2 3.5z"/></svg></button>
+          <textarea id="msgInput" rows="1" placeholder="Message"></textarea>
+          <button type="button" class="compbtn" id="attachBtn" title="Attach photo" aria-label="Attach"><svg viewBox="0 0 24 24"><path d="M16.5 6.5 8 15a3.5 3.5 0 0 0 5 5l8.5-8.5a5.5 5.5 0 0 0-7.8-7.8L5.2 12.2a7.5 7.5 0 0 0 10.6 10.6l7.7-7.7-1.4-1.4-7.7 7.7a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.5 3.5 0 0 1 5 5L13.6 19a1.5 1.5 0 0 1-2.1-2.1l7-7z"/></svg></button>
+          <button type="button" class="compbtn" id="photoBtn" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0-3.2-3.2A3.2 3.2 0 0 0 12 15.2zM9 2 7.2 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.2L15 2zm3 15a5 5 0 1 1 5-5 5 5 0 0 1-5 5z"/></svg></button>
+        </div>
         <input type="file" id="photoInput" accept="image/*" class="hidden">
-        <textarea id="msgInput" rows="1" placeholder="Type a message"></textarea>
-        <button class="round" type="submit" title="Send"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg></button>
+        <button class="round" id="sendBtn" type="submit" title="Voice message" aria-label="Voice message"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button>
       </form>
     </section>
   </main>
@@ -844,7 +890,7 @@ async function openChat(conv){
   $("#main").classList.add("open");
   $("#chatTitle").textContent=conv.title||"Chat";
   $("#chatAvatar").innerHTML=avatarHTML(conv.title,conv.photo,"sm");
-  $("#chatSub").textContent=conv.type==="group"?"Group":(conv.online?"online":"");
+  $("#chatSub").textContent=conv.type==="group"?"Group":(conv.online?"online":"RONAQ Chat");
   $("#callBtn").style.visibility=conv.type==="group"?"hidden":"visible";
   renderList();
   try{
@@ -853,7 +899,22 @@ async function openChat(conv){
     conv.unread=0;renderList();
   }catch(e){$("#messages").innerHTML='<div class="empty">'+esc(e.message)+"</div>";}
 }
+
+function fmtDayKey(t){const d=new Date(t);return isNaN(d)?"":d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate();}
+function fmtDayLabel(t){const d=new Date(t);if(isNaN(d))return "";const now=new Date();const a=new Date(now.getFullYear(),now.getMonth(),now.getDate());const b=new Date(d.getFullYear(),d.getMonth(),d.getDate());const diff=Math.round((a-b)/864e5);if(diff===0)return "Today";if(diff===1)return "Yesterday";if(diff>1&&diff<7)return d.toLocaleDateString([],{weekday:"long"});return d.toLocaleDateString([],{month:"long",day:"numeric",year:"numeric"});}
+function linkCardHTML(body){const m=String(body||"").match(/https?:\/\/[^\s]+/i);if(!m)return "";let host="";try{host=new URL(m[0]).hostname.replace(/^www\./,"");}catch(e){return "";}return '<div class="linkcard"><div class="thumb"><svg viewBox="0 0 24 24"><path d="M10.6 13.4a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.5 1.5 1.4 1.4 1.5-1.5a2 2 0 1 1 2.9 2.9l-3 3a2 2 0 0 1-2.9 0zm2.8-2.8a4 4 0 0 0-5.7 0l-3 3a4 4 0 1 0 5.7 5.7l1.5-1.5-1.4-1.4-1.5 1.5a2 2 0 1 1-2.9-2.9l3-3a2 2 0 0 1 2.9 0z"/></svg></div><div class="lmeta"><div class="ltitle">Open link</div><div class="ldomain"><svg viewBox="0 0 24 24"><path d="M10.6 13.4a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.5 1.5 1.4 1.4 1.5-1.5a2 2 0 1 1 2.9 2.9l-3 3a2 2 0 0 1-2.9 0z"/></svg>'+esc(host)+"</div></div></div>";}
+const MIC_SVG='<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>';
+const SEND_SVG='<svg viewBox="0 0 24 24"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg>';
+function syncSendBtn(){const has=$("#msgInput").value.trim().length>0;const b=$("#sendBtn");b.innerHTML=has?SEND_SVG:MIC_SVG;b.title=has?"Send":"Voice message";b.setAttribute("aria-label",has?"Send":"Voice message");}
 $("#backBtn").onclick=()=>{$("#main").classList.remove("open");};
+$("#videoBtn").onclick=()=>alert("Video call is coming soon. Voice call works now.");
+$("#chatMenuBtn").onclick=()=>{if(current)alert((current.title||"Chat")+"\n"+(current.type==="group"?"Group":"RONAQ Chat"));};
+$("#attachBtn").onclick=()=>$("#photoInput").click();
+const EMOJIS=["😀","😂","😊","😍","😢","😮","👍","🙏","❤️","🔥","🎉","👋"];
+$("#emojiRow").innerHTML=EMOJIS.map(e=>'<button type="button">'+e+"</button>").join("");
+$("#emojiRow").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("#msgInput").value+=b.textContent;syncSendBtn();$("#msgInput").focus();});
+$("#emojiBtn").onclick=()=>$("#emojiRow").classList.toggle("show");
+$("#msgInput").addEventListener("input",syncSendBtn);
 
 async function loadMessages(scroll){
   if(!current)return;
@@ -865,13 +926,17 @@ function renderMessages(scroll){
   const box=$("#messages");
   const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
   if(!messages.length){box.innerHTML='<div class="empty">No messages yet. Say hello 👋</div>';return;}
+  let lastDay="";
   box.innerHTML=messages.map(m=>{
     const mine=me&&String(m.senderId)===String(me.id);
     let ticks="";
-    if(mine)ticks=m.readByOther?' <span class="ticks">✓✓</span>':' <span class="ticks grey">✓</span>';
-    return '<div class="msg'+(mine?" me":"")+'">'+
+    if(mine)ticks=m.readByOther?' <span class="ticks">✓✓</span>':' <span class="ticks grey">✓✓</span>';
+    const day=fmtDayKey(m.createdAt);let pill="";
+    if(day&&day!==lastDay){lastDay=day;pill='<div class="datepill">'+esc(fmtDayLabel(m.createdAt))+"</div>";}
+    return pill+'<div class="msg'+(mine?" me":"")+'">'+
       (!mine&&current&&current.type==="group"?'<div class="sender">'+esc(m.senderName||"")+"</div>":"")+
       (m.image?'<img alt="Photo" src="'+esc(m.image)+'">':"")+
+      linkCardHTML(m.body||"")+
       esc(m.body||"")+
       '<span class="time">'+esc(fmtClock(m.createdAt))+ticks+"</span></div>";
   }).join("");
@@ -884,10 +949,10 @@ async function sendMessage(body,image){
 }
 $("#composer").onsubmit=async e=>{
   e.preventDefault();
-  const text=$("#msgInput").value.trim();if(!text)return;
-  $("#msgInput").value="";
+  const text=$("#msgInput").value.trim();if(!text){alert("Voice messages are coming soon. Type a message to send.");return;}
+  $("#msgInput").value="";syncSendBtn();$("#emojiRow").classList.remove("show");
   try{await sendMessage(text,null);}
-  catch(err){alert(err.message);$("#msgInput").value=text;}
+  catch(err){alert(err.message);$("#msgInput").value=text;syncSendBtn();}
 };
 $("#msgInput").addEventListener("keydown",e=>{
   if(e.key==="Enter"&&!e.shiftKey&&enterToSend){e.preventDefault();$("#composer").requestSubmit();}
