@@ -220,6 +220,68 @@ const SCHEMA = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
   `CREATE INDEX IF NOT EXISTS chat_channel_posts_channel_idx ON chat_channel_posts (channel_id, created_at DESC)`,
+  // Voice messages, reply/quote, delete, forward.
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS audio TEXT`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS audio_duration INTEGER`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to TEXT`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS forwarded BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_everyone BOOLEAN NOT NULL DEFAULT false`,
+  `CREATE TABLE IF NOT EXISTS chat_message_reactions (
+     message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     emoji TEXT NOT NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (message_id, user_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_message_hidden (
+     message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (message_id, user_id)
+   )`,
+  // Chat menu: mute + clear chat per member.
+  `ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS muted BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS cleared_at TIMESTAMPTZ`,
+  // Block + report.
+  `CREATE TABLE IF NOT EXISTS chat_blocks (
+     blocker_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     blocked_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (blocker_id, blocked_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_reports (
+     id TEXT PRIMARY KEY,
+     reporter_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     reported_id TEXT REFERENCES chat_users(id) ON DELETE SET NULL,
+     conversation_id TEXT,
+     reason TEXT NOT NULL DEFAULT '',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  // Communities: umbrella with announcement + linked groups.
+  `CREATE TABLE IF NOT EXISTS chat_communities (
+     id TEXT PRIMARY KEY,
+     owner_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT '',
+     photo TEXT,
+     announcement TEXT NOT NULL DEFAULT '',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_community_members (
+     community_id TEXT NOT NULL REFERENCES chat_communities(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (community_id, user_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_community_groups (
+     community_id TEXT NOT NULL REFERENCES chat_communities(id) ON DELETE CASCADE,
+     conversation_id TEXT NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (community_id, conversation_id)
+   )`,
+  // Call kind: voice or video.
+  `ALTER TABLE chat_calls ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'voice'`,
   `CREATE TABLE IF NOT EXISTS chat_email_queue (
      id TEXT PRIMARY KEY,
      to_email TEXT NOT NULL,
@@ -428,6 +490,18 @@ function cleanImage(v, maxChars, field) {
   }
   return s;
 }
+/** Data-URL audio (voice message) with a hard size cap. */
+function cleanAudio(v, maxChars) {
+  if (v === undefined || v === null || v === '') return null;
+  const s = String(v);
+  if (!/^data:audio\/(webm|ogg|mp4|mpeg|wav|x-wav|aac|3gpp)(;codecs=[A-Za-z0-9._-]+)?;base64,[A-Za-z0-9+/=]+$/.test(s)) {
+    throw httpError(400, 'Voice message sirf audio ho sakta hai.');
+  }
+  if (s.length > maxChars) {
+    throw httpError(413, 'Voice message bohat bara hai. Chhota voice bhejein.');
+  }
+  return s;
+}
 const CAPS = {
   profilePhoto: 700000,   // ~500 KB binary
   messageImage: 1400000,  // ~1 MB binary
@@ -435,6 +509,7 @@ const CAPS = {
   groupPhoto: 700000,
   channelPhoto: 700000,
   channelPostImage: 1400000,
+  voiceMessage: 1900000, // ~1.4 MB binary, about 2 min opus
 };
 
 /* ---------------- rate limiting (in-memory, per instance) ----------------
@@ -488,6 +563,6 @@ module.exports = {
   getPool, ensureSchema, q, fixedDatabaseUrl,
   hashPassword, checkPassword, signToken, verifyToken,
   newCode, codeHash, secretHash, secretMatches, sendEmail, sendCodeEmail, queueEmail,
-  cleanEmail, cleanPhone, cleanName, cleanPassword, cleanImage, CAPS,
+  cleanEmail, cleanPhone, cleanName, cleanPassword, cleanImage, cleanAudio, CAPS,
   rateLimit, clientIp, publicUser, isOnline, iso,
 };
