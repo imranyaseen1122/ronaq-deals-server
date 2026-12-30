@@ -1224,6 +1224,23 @@ app.post('/api/watch/chat-code-emails/failed', async (req, res) => {
   } catch (err) { handleError(res, err); }
 });
 
+// Counts-only pending check for the event hook that wakes the email sender
+// the moment a RONAQ Chat code (or other queued email) appears, so codes go
+// out automatically within seconds instead of waiting for a timed job.
+app.get('/api/watch/email-pending-counts', async (req, res) => {
+  try {
+    if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
+    await ensureChatEmailQueue();
+    await ensureOrderEmailTable();
+    await ensureTestTables();
+    const one = async (sql) => { try { const r = await query(sql, []); return Number(r.rows[0].n || 0); } catch (e) { return 0; } };
+    const chatCodes = await one("SELECT count(*)::int AS n FROM chat_email_queue WHERE status='pending' AND created_at > now() - interval '30 minutes'");
+    const orderEmails = await one('SELECT count(*)::int AS n FROM order_email_queue WHERE sent=false');
+    const resultEmails = await one('SELECT count(*)::int AS n FROM test_result_emails WHERE sent=false');
+    res.json({ ok: true, chatCodes, orderEmails, resultEmails });
+  } catch (err) { handleError(res, err); }
+});
+
 // Token-gated cleanup for TEST orders only (name must start with TEST):
 // deletes the order + items, restores stock, removes queued emails.
 app.post('/api/watch/test-order-cleanup', async (req, res) => {
