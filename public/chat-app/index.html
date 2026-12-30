@@ -436,7 +436,6 @@ input.bad{border-color:#b3261e!important}
     </form>
 
     <form id="verifyForm" class="hidden mobileOnly" novalidate>
-      <p class="hint center" style="color:#667781">Code sent to your email.<br>Enter the 6-digit code here.</p>
       <div class="codeboxes" id="codeBoxes"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 1" autocomplete="one-time-code"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 2"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 3"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 4"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 5"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 6"></div>
       <button class="btn bigcreate" type="submit">Verify code</button>
       <p class="center"><button type="button" class="linkbtn" id="resendBtn">Send code again</button></p>
@@ -722,8 +721,9 @@ function codeValue(){return codeBoxes().map(b=>b.value).join("");}
 function clearCode(){codeBoxes().forEach(b=>b.value="");}
 codeBoxes().forEach((box,i,all)=>{
   box.addEventListener("input",()=>{
-    box.value=box.value.replace(/\D/g,"").slice(-1);
-    if(box.value&&i<all.length-1)all[i+1].focus();
+    const digits=box.value.replace(/\D/g,"");
+    if(digits.length>1){digits.slice(0,6-i).split("").forEach((d,j)=>{if(all[i+j])all[i+j].value=d;});const next=all[Math.min(i+digits.length,5)];if(next)next.focus();}
+    else{box.value=digits;if(box.value&&i<all.length-1)all[i+1].focus();}
     if(codeValue().length===6)$("#verifyForm").requestSubmit();
   });
   box.addEventListener("keydown",e=>{
@@ -745,7 +745,7 @@ $("#signupForm").onsubmit=async e=>{
   try{
     pendingEmail=$("#suEmail").value.trim();
     await api("/api/chat/signup",{method:"POST",body:{name:$("#suName").value.trim(),phone:$("#suPhone").value.trim(),email:pendingEmail,password:$("#suPass").value}});
-    clearCode();showAuthForm("verifyForm");authOk("Code sent to your email.");startResendTimer();
+    clearCode();showAuthForm("verifyForm");startResendTimer();
   }catch(err){authErr(err.message);}
   btn.disabled=false;btn.textContent="Create account";
 };
@@ -764,7 +764,7 @@ $("#verifyForm").onsubmit=async e=>{
 };
 $("#resendBtn").onclick=async()=>{
   authErr("");
-  try{await api("/api/chat/resend",{method:"POST",body:{email:pendingEmail}});authOk("Code sent again.");clearCode();startResendTimer();const b=codeBoxes()[0];if(b)b.focus();}
+  try{await api("/api/chat/resend",{method:"POST",body:{email:pendingEmail}});clearCode();startResendTimer();const b=codeBoxes()[0];if(b)b.focus();}
   catch(err){authErr(err.message);}
 };
 $("#loginForm").onsubmit=async e=>{
