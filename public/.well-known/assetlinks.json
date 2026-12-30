@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.ronaq.chat",
+    "sha256_cert_fingerprints": ["8C:0E:4B:61:23:FA:90:A5:17:2A:60:F9:36:BE:B0:30:D1:C7:CC:6C:00:FC:9B:A3:F4:CD:EE:2D:A2:32:D4:5A"]
+  }
+}]
