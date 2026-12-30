@@ -337,7 +337,9 @@ body:not(.standalone) #installFirstNote.show{display:block}
 .fieldhint.bad{color:#b3261e}.fieldhint.good{color:#128c7e}
 input.bad{border-color:#b3261e!important}
 .bigcreate{padding:17px;font-size:18px;margin-top:14px}
-#codeInput{height:58px;margin:16px 0 6px}
+.codeboxes{display:flex;gap:8px;justify-content:center;margin:16px 0 6px}
+.codeboxes input{width:48px;height:58px;text-align:center;font-size:26px;font-weight:700;padding:0;border-radius:13px}
+@media(max-width:400px){.codeboxes{gap:6px}.codeboxes input{width:42px;height:54px;font-size:23px}}
 #resendBtn:disabled{color:#8696a0;cursor:default}
 #adminLoginWrap{text-align:center;margin-top:16px}
 #adminLoginForm{margin-top:10px;text-align:left}
@@ -434,7 +436,7 @@ input.bad{border-color:#b3261e!important}
     </form>
 
     <form id="verifyForm" class="hidden mobileOnly" novalidate>
-      <input id="codeInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" aria-label="Code" placeholder="Code" style="text-align:center;font-size:26px;font-weight:700;letter-spacing:8px">
+      <div class="codeboxes" id="codeBoxes"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 1" autocomplete="one-time-code"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 2"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 3"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 4"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 5"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 6"></div>
       <button class="btn bigcreate" type="submit">Verify code</button>
       <p class="center"><button type="button" class="linkbtn" id="resendBtn">Send code again</button></p>
     </form>
@@ -663,7 +665,7 @@ function showAuthForm(id){
   if(id!=="loginForm"){stopQrLogin();stopLinkLogin();}
   authErr("");authOk("");
   setTimeout(()=>{
-    const first=id==="signupForm"?$("#suName"):id==="verifyForm"?$("#codeInput"):$("#loginEmail");
+    const first=id==="signupForm"?$("#suName"):id==="verifyForm"?document.querySelector(".codebox"):$("#loginEmail");
     if(first&&window.innerWidth>900)first.focus();
     if(first&&id==="verifyForm")first.focus();
   },60);
@@ -713,17 +715,26 @@ function startResendTimer(){
     if(left<=0){clearInterval(resendTimer);btn.disabled=false;}left--;};
   tick();resendTimer=setInterval(tick,1000);
 }
-function codeValue(){return $("#codeInput").value.replace(/\D/g,"").slice(0,6);}
-function clearCode(){$("#codeInput").value="";}
-$("#codeInput").addEventListener("input",e=>{
-  e.target.value=e.target.value.replace(/\D/g,"").slice(0,6);
-  if(e.target.value.length===6)$("#verifyForm").requestSubmit();
-});
-$("#codeInput").addEventListener("paste",e=>{
-  e.preventDefault();
-  const digits=((e.clipboardData||window.clipboardData).getData("text")||"").replace(/\D/g,"").slice(0,6);
-  e.target.value=digits;
-  if(digits.length===6)$("#verifyForm").requestSubmit();
+const codeBoxes=()=>Array.from(document.querySelectorAll(".codebox"));
+function codeValue(){return codeBoxes().map(b=>b.value).join("");}
+function clearCode(){codeBoxes().forEach(b=>b.value="");}
+codeBoxes().forEach((box,i,all)=>{
+  box.addEventListener("input",()=>{
+    const digits=box.value.replace(/\D/g,"");
+    if(digits.length>1){digits.slice(0,6-i).split("").forEach((d,j)=>{if(all[i+j])all[i+j].value=d;});const next=all[Math.min(i+digits.length,5)];if(next)next.focus();}
+    else{box.value=digits;if(box.value&&i<all.length-1)all[i+1].focus();}
+    if(codeValue().length===6)$("#verifyForm").requestSubmit();
+  });
+  box.addEventListener("keydown",e=>{
+    if(e.key==="Backspace"&&!box.value&&i>0){all[i-1].focus();all[i-1].value="";}
+  });
+  box.addEventListener("paste",e=>{
+    e.preventDefault();
+    const digits=((e.clipboardData||window.clipboardData).getData("text")||"").replace(/\D/g,"").slice(0,6);
+    digits.split("").forEach((d,j)=>{if(all[j])all[j].value=d;});
+    const next=all[Math.min(digits.length,5)];if(next)next.focus();
+    if(digits.length===6)$("#verifyForm").requestSubmit();
+  });
 });
 $("#signupForm").onsubmit=async e=>{
   e.preventDefault();authErr("");
@@ -741,18 +752,18 @@ let verifying=false;
 $("#verifyForm").onsubmit=async e=>{
   e.preventDefault();if(verifying)return;authErr("");
   const code=codeValue();
-  if(code.length!==6){authErr("Enter the full 6-digit code");$("#codeInput").focus();return;}
+  if(code.length!==6){authErr("Enter the full 6-digit code");const b=codeBoxes().find(x=>!x.value);if(b)b.focus();return;}
   verifying=true;
   const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Checking…";
   try{
     const d=await api("/api/chat/verify",{method:"POST",body:{email:pendingEmail,code:code}});
     token=d.token;localStorage.setItem("rc_token",token);me=d.user;enterApp();
-  }catch(err){authErr(err.message);clearCode();$("#codeInput").focus();}
+  }catch(err){authErr(err.message);clearCode();const b=codeBoxes()[0];if(b)b.focus();}
   verifying=false;btn.disabled=false;btn.textContent="Verify code";
 };
 $("#resendBtn").onclick=async()=>{
   authErr("");
-  try{await api("/api/chat/resend",{method:"POST",body:{email:pendingEmail}});clearCode();startResendTimer();$("#codeInput").focus();}
+  try{await api("/api/chat/resend",{method:"POST",body:{email:pendingEmail}});clearCode();startResendTimer();const b=codeBoxes()[0];if(b)b.focus();}
   catch(err){authErr(err.message);}
 };
 $("#loginForm").onsubmit=async e=>{
