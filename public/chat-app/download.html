@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://ronaq-deals.vercel.app/chat-app/og-image.png">
 <link rel="canonical" href="https://ronaq-deals.vercel.app/chat-app/download.html">
 <meta name="robots" content="index,follow">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"RONAQ Chat","applicationCategory":"CommunicationApplication","operatingSystem":"Android, Windows, Web","url":"https://ronaq-deals.vercel.app/chat-app/download.html","downloadUrl":"https://ronaq-deals.vercel.app/chat-app/","description":"Download and install RONAQ Chat free from your browser. Chat, status, groups and voice calls.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"RONAQ Chat","applicationCategory":"CommunicationApplication","operatingSystem":"Android, Windows, Web","url":"https://ronaq-deals.vercel.app/chat-app/download.html","downloadUrl":"https://ronaq-deals.vercel.app/chat-app/RONAQ-Chat.apk","description":"Download and install RONAQ Chat free from your browser. Chat, status, groups and voice calls.","offers":{"@type":"Offer","price":"0","priceCurrency":"PKR"}}</script>
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -115,6 +115,7 @@ main{max-width:760px;margin-top:-76px;position:relative}
 <script>
 "use strict";
 let deferred=null;
+if(/Android/i.test(navigator.userAgent)||window.innerWidth<=900){document.getElementById("openBtn").href="RONAQ-Chat.apk";}
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;});
 document.getElementById("openBtn").addEventListener("click",function(e){
   if(deferred){e.preventDefault();deferred.prompt();}

@@ -2350,6 +2350,7 @@ function updateInstallBox(){
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;updateInstallBox();});
 window.addEventListener("appinstalled",()=>{deferredInstall=null;updateInstallBox();});
 $("#installAuthBtn").onclick=async()=>{
+  if(/Android/i.test(navigator.userAgent)||window.innerWidth<=900){location.href="RONAQ-Chat.apk";return;}
   if(!deferredInstall){location.href="download.html";return;}
   deferredInstall.prompt();
   try{await deferredInstall.userChoice;}catch(e){}
