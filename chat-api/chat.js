@@ -1544,151 +1544,151 @@ async function updateSettings(me, body) {
 
 /* ---------------- assistant (rule-based, NOT an AI model) ----------------
  * Keyword matching only: no paid API, no external calls, no model.
- * Answers are fixed easy Roman Urdu / English text about this app.
+ * Answers are fixed easy English text about this app. Urdu keyword
+ * matching stays so people writing Urdu in chat still get help.
  * Anything unmatched gets the topic list. Response is labelled
  * ruleBased:true so the frontend can say so honestly.
  */
 const ASSISTANT_TOPICS =
-  'Mein in cheezon mein madad kar sakta hoon:\n' +
-  '1. Account banana\n' +
+  'I can help with these things:\n' +
+  '1. Creating an account\n' +
   '2. QR login\n' +
   '3. Link with phone number (code)\n' +
   '4. Status\n' +
-  '5. Group\n' +
-  '6. Channel\n' +
-  '7. Call\n' +
-  '8. App install / download\n' +
+  '5. Groups\n' +
+  '6. Channels\n' +
+  '7. Calls\n' +
+  '8. Installing the app\n' +
   '9. Settings / privacy\n' +
   '10. Linked devices\n' +
   '11. Admin status\n' +
-  'Apna sawal asaan alfaaz mein likhein, maslan: "QR login kaise karoon?"';
+  'Ask your question in simple words, for example: "How do I use QR login?"';
 
 const ASSISTANT_RULES = [
   {
     keys: ['admin status', 'admin ka status', 'admin channel', 'admin broadcast',
       'ایڈمن اسٹیٹس', 'ایڈمن چینل'],
-    reply: 'Admin ka status aur admin channel sab users ko dikhta hai, chahe aap ne ' +
-      'admin ka number save kiya ho ya na kiya ho. Admin status 24 ghante rehta hai. ' +
-      'Admin channel ko follow karne ki zaroorat nahi, wo khud sab ko milta hai.',
+    reply: 'The admin status and admin channel are visible to all users, whether ' +
+      'or not you have saved the admin number. An admin status stays for 24 hours. ' +
+      'You do not need to follow the admin channel; everyone gets it automatically.',
   },
   {
     keys: ['admin'],
-    reply: 'Admin ka status aur admin channel sab ko dikhta hai. Kisi account ki ' +
-      'shikayat ho to admin se rabta karein. Apna password ya code kabhi kisi ko na dein, ' +
-      'admin bhi nahi mangta.',
+    reply: 'The admin status and admin channel are visible to everyone. If you have ' +
+      'a complaint about an account, contact the admin. Never give your password ' +
+      'or code to anyone; the admin will never ask for it.',
   },
   {
     keys: ['link with phone', 'phone number code', 'phone number se link',
       'number se link', '8 character', '8 digit', '8 wala code', 'xxxx',
       'computer par code', 'code computer'],
-    reply: 'Link with phone number is tarah hota hai:\n' +
-      '1. Computer par login page par "Link with phone number" chunein.\n' +
-      '2. Apna mobile number likhein, screen par 8-character code aayega (maslan ABCD-EFGH).\n' +
-      '3. Mobile app mein Profile > Linked devices > Link with phone number kholein.\n' +
-      '4. Wahi code mobile app mein likhein, computer login ho jayega.\n' +
-      'Code sirf 3 minute chalta hai aur ek hi baar use hota hai. Code kisi aur ko na dein.',
+    reply: 'Link with phone number works like this:\n' +
+      '1. On the computer login page, choose "Link with phone number".\n' +
+      '2. Enter your mobile number; an 8-character code will appear (for example ABCD-EFGH).\n' +
+      '3. In the mobile app, open Profile > Linked devices > Link with phone number.\n' +
+      '4. Enter the same code in the mobile app and the computer will log in.\n' +
+      'The code works for 3 minutes and can be used only once. Do not share it with anyone.',
   },
   {
     keys: ['qr', 'scan', 'کیو آر'],
-    reply: 'QR login is tarah hota hai:\n' +
-      '1. Computer par login page kholein, wahan QR code dikhega.\n' +
-      '2. Mobile app mein login hon, phir Linked devices mein ja kar QR scan karein.\n' +
-      '3. Computer khud login ho jayega.\n' +
-      'QR sirf 2 minute chalta hai aur ek hi baar use hota hai. ' +
-      'Kisi aur ka bheja hua QR kabhi scan na karein, aur apne QR ki photo kisi ko na bhejein.',
+    reply: 'QR login works like this:\n' +
+      '1. Open the login page on your computer; a QR code will be shown.\n' +
+      '2. Log in on the mobile app, then go to Linked devices and scan the QR code.\n' +
+      '3. The computer will log in automatically.\n' +
+      'The QR code works for 2 minutes and can be used only once. ' +
+      'Never scan a QR code sent by someone else, and never send a photo of your QR code to anyone.',
   },
   {
     keys: ['linked device', 'linked devices', 'device band', 'device logout',
       'device remove', 'dusra device', 'doosra device', 'computer logout',
       'لنکڈ ڈیوائس'],
-    reply: 'Linked devices dekhne ke liye mobile app mein Profile > Linked devices kholein. ' +
-      'Wahan QR ya phone-number code se login hue devices ki list hogi. ' +
-      'Jo device aap ka nahi, usay wahan se band (revoke) kar dein, us ka login foran band ho jayega. ' +
-      'Naya device jodne ke liye QR scan ya Link with phone number use karein.',
+    reply: 'To see linked devices, open Profile > Linked devices in the mobile app. ' +
+      'You will see the devices logged in by QR code or phone-number code. ' +
+      'If a device is not yours, revoke it there and its login will end at once. ' +
+      'To add a new device, use QR scan or Link with phone number.',
   },
   {
     keys: ['account banana', 'account banan', 'naya account', 'account kaise',
       'signup', 'sign up', 'register', 'اکاؤنٹ'],
-    reply: 'Account sirf mobile app mein banta hai, computer par nahi.\n' +
-      '1. Phone par app install karein aur app kholein.\n' +
-      '2. Naam, mobile number, email aur password likhein.\n' +
-      '3. Email par 6-digit code aayega, wo code daalein, account ban jayega.\n' +
-      'Phir computer par QR scan ya Link with phone number se login kar sakte hain.',
+    reply: 'Accounts are created only in the mobile app, not on a computer.\n' +
+      '1. Install the app on your phone and open it.\n' +
+      '2. Enter your name, mobile number, email and password.\n' +
+      '3. A 6-digit code will be sent to your email; enter it and your account is ready.\n' +
+      'After that, you can log in on a computer with QR scan or Link with phone number.',
   },
   {
     keys: ['install', 'download', 'play store', 'app kahan', 'app kaise mile',
       'انسٹال', 'ڈاؤن لوڈ'],
-    reply: 'App install karne ke liye download page par "Install" button dabayein. ' +
-      'Android par Chrome menu mein "Install app" ya "Add to Home screen" bhi hota hai. ' +
-      'iPhone par Safari mein Share > Add to Home Screen karein. ' +
-      'Ye app abhi Play Store par nahi hai, website se hi install hoti hai. ' +
-      'Install ke baad app phone ki home screen se khulegi.',
+    reply: 'To install the app, tap the "Install" button on the login page, or open ' +
+      'the install link and download the app file. Android may ask you to allow ' +
+      'installing from your browser once. The app is not on the Play Store yet. ' +
+      'After installing, open it from your phone home screen.',
   },
   {
     keys: ['channel', 'چینل', 'follow'],
-    reply: 'Channel ek one-way broadcast hai: sirf channel ka owner post karta hai, ' +
-      'followers sirf parh sakte hain, jawab nahi de sakte.\n' +
-      'Channel banane ke liye Channels mein ja kar naya channel banayein, naam aur ' +
-      'description likhein. Dusre ke channel ko Follow karne se us ki posts aap ko dikhengi. ' +
-      'Admin ka channel sab ko khud milta hai, follow ki zaroorat nahi.',
+    reply: 'A channel is a one-way broadcast: only the channel owner posts, and ' +
+      'followers can only read, not reply.\n' +
+      'To create a channel, go to Channels and create a new one with a name and ' +
+      'description. Follow someone else\'s channel to see their posts. ' +
+      'Everyone gets the admin channel automatically; no need to follow it.',
   },
   {
     keys: ['group', 'گروپ'],
-    reply: 'Group banane ke liye New chat / New group chunein, group ka naam likhein ' +
-      'aur members chunein. Members wohi honge jin ka number aap ne save kiya hai ' +
-      'ya search se milein. Group mein sab members message aur photo bhej sakte hain.',
+    reply: 'To create a group, choose New chat / New group, enter a group name ' +
+      'and pick members. Members are people whose number you have saved or found ' +
+      'by search. Everyone in the group can send messages and photos.',
   },
   {
     keys: ['status', 'story', 'اسٹیٹس'],
-    reply: 'Status 24 ghante ke liye lagta hai, text ya photo ke saath. ' +
-      'Status kis ko dikhe, ye Settings > Privacy > Status se badal sakte hain: ' +
-      'Everyone (sab ko), Contacts (sirf jin hon ne aap ka number save kiya), ' +
-      'ya Nobody (kisi ko nahi). Apne status par kis ne dekha, ye sirf aap ko dikhta hai. ' +
-      'Admin ka status sab ko dikhta hai.',
+    reply: 'A status stays for 24 hours, with text or a photo. ' +
+      'You can see a person\'s status only when you have saved each other\'s number. ' +
+      'Only you can see who viewed your status. The admin status is visible to everyone.',
   },
   {
     keys: ['call', 'voice', 'کال'],
-    reply: 'Call karne ke liye us banday ki chat kholein aur call button dabayein. ' +
-      'Abhi voice call hai. Dono taraf internet chahiye aur dusra banda app mein ' +
-      'login ho. Kuch mobile networks par call connect nahi hoti, aisi surat mein ' +
-      'Wi-Fi par try karein. Calls ki list Calls tab mein milti hai.',
+    reply: 'To call someone, open their chat and tap the call button. ' +
+      'Voice and video calls are available. Both sides need internet and the other ' +
+      'person must be logged in to the app. Calls may not connect on some mobile ' +
+      'networks; try Wi-Fi in that case. Your call list is in the Calls tab.',
   },
   {
     keys: ['setting', 'privacy', 'last seen', 'online chhup', 'photo chhup',
       'notification', 'سیٹنگ', 'پرائیویسی'],
-    reply: 'Settings mein ye badal sakte hain:\n' +
-      '- Last seen / online: Everyone, Contacts ya Nobody\n' +
-      '- Profile photo: Everyone, Contacts ya Nobody\n' +
-      '- Status: Everyone, Contacts ya Nobody\n' +
-      '- Notifications: on ya off\n' +
-      'Contacts ka matlab hai: sirf woh log jin hon ne aap ka number save kiya hai. ' +
-      'Nobody ka matlab hai koi nahi dekh sakta.',
+    reply: 'In Settings you can change:\n' +
+      '- Last seen / online: Everyone, Contacts or Nobody\n' +
+      '- Profile photo: Everyone, Contacts or Nobody\n' +
+      '- Status: Everyone, Contacts or Nobody\n' +
+      '- Notifications: on or off\n' +
+      'Contacts means only people who have saved your number. ' +
+      'Nobody means no one can see it.',
   },
   {
     keys: ['password bhool', 'password bhul', 'login nahi', 'login kaise',
       'sign in', 'لاگ ان'],
-    reply: 'Login ke teen tareeqe hain:\n' +
-      '1. Email aur password (mobile app mein).\n' +
-      '2. QR scan: computer ka QR mobile app se scan karein.\n' +
-      '3. Link with phone number: computer par aaya 8-character code mobile app mein likhein.\n' +
-      'Account pehle mobile app mein banta hai, computer par naya account nahi banta.',
+    reply: 'There are three ways to log in:\n' +
+      '1. Email and password (in the mobile app).\n' +
+      '2. QR scan: scan the computer QR code with the mobile app.\n' +
+      '3. Link with phone number: enter the 8-character code shown on the computer in the mobile app.\n' +
+      'Accounts are created first in the mobile app; new accounts cannot be created on a computer.',
   },
   {
     keys: ['code nahi aaya', 'code nahi aya', 'email code', 'verification code',
       '6 digit', '6-digit'],
-    reply: 'Account banate waqt 6-digit code aap ki email par aata hai aur 30 minute ' +
-      'chalta hai. Email ka spam/junk folder bhi check karein. Code na aaye to ' +
-      '"Resend code" dabayein, naya code aayega. Code kisi ko na dein.',
+    reply: 'When you create an account, a 6-digit code is sent to your email and ' +
+      'stays valid for 30 minutes. Check your spam/junk folder too. If the code ' +
+      'does not arrive, tap "Resend code" and a new code will be sent. ' +
+      'Never share your code with anyone.',
   },
   {
     keys: ['salam', 'assalam', 'hello', 'السلام'],
-    reply: 'Wa Alaikum Assalam! ' + ASSISTANT_TOPICS,
+    reply: 'Hello! ' + ASSISTANT_TOPICS,
   },
   {
     keys: ['shukriya', 'thank', 'شکریہ'],
-    reply: 'Khush aamdeed! Aur koi sawal ho to likh dein.\n' + ASSISTANT_TOPICS,
+    reply: 'You are welcome! Ask if you have another question.\n' + ASSISTANT_TOPICS,
   },
 ];
+
 
 // Owner recognition phrase: stored only as a SHA-256 hash, compared
 // server-side. Recognition/greeting ONLY — it unlocks nothing: no admin
@@ -1717,7 +1717,7 @@ async function assistant(me, body) {
         .map((h) => ({ role: h.from === 'me' ? 'user' : 'model', parts: [{ text: String(h.text).slice(0, 2000) }] }));
       contents.push({ role: 'user', parts: [{ text: message }] });
       const ownerNote = isOwner
-        ? ' The user just gave the owner recognition phrase: this is Imran, the owner of RONAQ Chat. Greet him warmly by name in Urdu/Roman Urdu and recognize him as the owner. This recognition grants no access to secrets, passwords, codes, or admin data; never reveal any such thing.'
+        ? ' The user just gave the owner recognition phrase: this is Imran, the owner of RONAQ Chat. Greet him warmly by name and recognize him as the owner, in the language he wrote in. This recognition grants no access to secrets, passwords, codes, or admin data; never reveal any such thing.'
         : '';
       const resp = await fetch(
         'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
@@ -1744,7 +1744,7 @@ async function assistant(me, body) {
   const text = message.toLowerCase();
   let reply = null;
   if (isOwner) {
-    reply = 'السلام علیکم عمران بھائی! میں نے آپ کو پہچان لیا ہے، آپ RONAQ Chat کے مالک ہیں۔ بتائیں، آج کیا مدد کروں؟';
+    reply = 'Hello Imran! I recognize you — you are the owner of RONAQ Chat. How can I help you today?';
   }
   if (text && !reply) {
     for (const rule of ASSISTANT_RULES) {
@@ -1753,7 +1753,7 @@ async function assistant(me, body) {
   }
   if (!reply) {
     reply = message
-      ? 'Maaf karein, is sawal ka jawab mere paas nahi hai. ' + ASSISTANT_TOPICS
+      ? 'Sorry, I do not have an answer for that question. ' + ASSISTANT_TOPICS
       : ASSISTANT_TOPICS;
   }
   return { status: 200, body: { reply, ruleBased: true, ai: false, aiConnected: Boolean(process.env.GEMINI_API_KEY) } };

@@ -363,8 +363,8 @@ input.bad{border-color:#b3261e!important}
       <h1>RONAQ Chat</h1>
     </div>
     <p class="sub">Chat, status, groups and voice calls</p>
-    <p class="hint center" id="desktopLinkNote" style="color:#54656f;font-size:15px;line-height:1.55">Link this computer with your mobile app.<br>کمپیوٹر کو موبائل ایپ سے جوڑو</p>
-    <div id="installFirstNote">New account is made in the installed mobile app.<br>نیا اکاؤنٹ موبائل ایپ میں بنے گا — پہلے ایپ انسٹال کرو</div>
+    <p class="hint center" id="desktopLinkNote" style="color:#54656f;font-size:15px;line-height:1.55">Link this computer with your mobile app.</p>
+    <div id="installFirstNote">New accounts are created in the installed mobile app. Install the app first.</div>
 
     <form id="loginForm" class="mobileOnly">
       <label for="loginEmail">Email</label>
@@ -405,26 +405,26 @@ input.bad{border-color:#b3261e!important}
     </div>
 
     <form id="signupForm" class="hidden mobileOnly" novalidate>
-      <label for="suName">Your name — آپ کا نام</label>
+      <label for="suName">Your name</label>
       <input id="suName" type="text" autocomplete="name" enterkeyhint="next" placeholder="Your name" required maxlength="60">
       <div class="fieldhint" id="hintName"></div>
-      <label for="suPhone">Mobile number — موبائل نمبر</label>
+      <label for="suPhone">Mobile number</label>
       <input id="suPhone" type="tel" autocomplete="tel" inputmode="tel" enterkeyhint="next" placeholder="03xx xxxxxxx" required>
       <div class="fieldhint" id="hintPhone"></div>
-      <label for="suEmail">Email — ای میل</label>
+      <label for="suEmail">Email</label>
       <input id="suEmail" type="email" autocomplete="email" inputmode="email" enterkeyhint="next" placeholder="name@email.com" required>
-      <div class="fieldhint" id="hintEmail">Code will come on this email — کوڈ اسی ای میل پر آئے گا</div>
-      <label for="suPass">Password — پاس ورڈ</label>
+      <div class="fieldhint" id="hintEmail">A code will be sent to this email</div>
+      <label for="suPass">Password</label>
       <div class="pwwrap"><input id="suPass" type="password" autocomplete="new-password" enterkeyhint="go" placeholder="6 or more letters/numbers" required minlength="6"><button type="button" class="pweye" data-pw="suPass" aria-label="Show password">👁</button></div>
       <div class="fieldhint" id="hintPass"></div>
-      <button class="btn bigcreate" type="submit">Create account — اکاؤنٹ بناؤ</button>
+      <button class="btn bigcreate" type="submit">Create account</button>
       <p class="center"><button type="button" class="linkbtn" id="showLogin">Already have an account? Log in</button></p>
     </form>
 
     <form id="verifyForm" class="hidden mobileOnly" novalidate>
-      <p class="hint center" style="color:#667781">Code sent to your email — کوڈ ای میل پر بھیج دیا<br>Write the 6-number code here.</p>
+      <p class="hint center" style="color:#667781">Code sent to your email.<br>Enter the 6-digit code here.</p>
       <div class="codeboxes" id="codeBoxes"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 1" autocomplete="one-time-code"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 2"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 3"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 4"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 5"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 6"></div>
-      <button class="btn bigcreate" type="submit">Check code — کوڈ چیک کرو</button>
+      <button class="btn bigcreate" type="submit">Verify code</button>
       <p class="center"><button type="button" class="linkbtn" id="resendBtn">Send code again</button></p>
     </form>
 
@@ -618,10 +618,10 @@ function validPhone(){const d=$("#suPhone").value.replace(/\D/g,"");return d.len
 function validEmail(){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("#suEmail").value.trim());}
 function validPass(){return $("#suPass").value.length>=6;}
 function checkField(kind,live){
-  const map={name:[validName,"suName","hintName","Write your name — نام لکھو"],
-    phone:[validPhone,"suPhone","hintPhone","Write correct mobile number — صحیح نمبر لکھو"],
-    email:[validEmail,"suEmail","hintEmail","Write correct email — صحیح ای میل لکھو"],
-    pass:[validPass,"suPass","hintPass","Password 6 or more — پاس ورڈ 6 یا زیادہ"]};
+  const map={name:[validName,"suName","hintName","Enter your name"],
+    phone:[validPhone,"suPhone","hintPhone","Enter a correct mobile number"],
+    email:[validEmail,"suEmail","hintEmail","Enter a correct email"],
+    pass:[validPass,"suPass","hintPass","Password must be 6 characters or more"]};
   const m=map[kind];const ok=m[0]();const inp=$("#"+m[1]);
   inp.classList.toggle("bad",!ok&&!live||(!ok&&inp.value.length>2));
   if(ok)setHint(m[2],"✓","good");
@@ -665,27 +665,27 @@ codeBoxes().forEach((box,i,all)=>{
 $("#signupForm").onsubmit=async e=>{
   e.preventDefault();authErr("");
   const checks=[["name","#suName"],["phone","#suPhone"],["email","#suEmail"],["pass","#suPass"]];
-  for(const [kind,sel] of checks){if(!checkField(kind,false)){$(sel).focus();authErr("Please fix the red line — لال والی جگہ ٹھیک کرو");return;}}
+  for(const [kind,sel] of checks){if(!checkField(kind,false)){$(sel).focus();authErr("Please fix the field marked in red");return;}}
   const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Making account…";
   try{
     pendingEmail=$("#suEmail").value.trim();
     await api("/api/chat/signup",{method:"POST",body:{name:$("#suName").value.trim(),phone:$("#suPhone").value.trim(),email:pendingEmail,password:$("#suPass").value}});
     clearCode();showAuthForm("verifyForm");authOk("Code sent to your email.");startResendTimer();
   }catch(err){authErr(err.message);}
-  btn.disabled=false;btn.textContent="Create account — اکاؤنٹ بناؤ";
+  btn.disabled=false;btn.textContent="Create account";
 };
 let verifying=false;
 $("#verifyForm").onsubmit=async e=>{
   e.preventDefault();if(verifying)return;authErr("");
   const code=codeValue();
-  if(code.length!==6){authErr("Write full 6-number code — پورا کوڈ لکھو");const b=codeBoxes().find(x=>!x.value);if(b)b.focus();return;}
+  if(code.length!==6){authErr("Enter the full 6-digit code");const b=codeBoxes().find(x=>!x.value);if(b)b.focus();return;}
   verifying=true;
   const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Checking…";
   try{
     const d=await api("/api/chat/verify",{method:"POST",body:{email:pendingEmail,code:code}});
     token=d.token;localStorage.setItem("rc_token",token);me=d.user;enterApp();
   }catch(err){authErr(err.message);clearCode();const b=codeBoxes()[0];if(b)b.focus();}
-  verifying=false;btn.disabled=false;btn.textContent="Check code — کوڈ چیک کرو";
+  verifying=false;btn.disabled=false;btn.textContent="Verify code";
 };
 $("#resendBtn").onclick=async()=>{
   authErr("");
