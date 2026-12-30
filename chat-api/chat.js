@@ -71,6 +71,11 @@ async function requireUser(req) {
   // rejects the token. Normal login tokens have no device id and are
   // unaffected, exactly as before.
   user._deviceId = payload.dev ? String(payload.dev) : null;
+  // Admin logs in only with email + password (owner rule): a linked-device
+  // (QR / link-code) token never works for the admin account.
+  if (user._deviceId && L.isAdminEmail(user.email)) {
+    throw L.httpError(401, 'This account can only log in with email and password.');
+  }
   if (user._deviceId) {
     const dev = (await L.q(
       'SELECT id, revoked, last_seen FROM chat_devices WHERE id=$1 AND user_id=$2',
@@ -258,6 +263,11 @@ async function login(req, body) {
   const user = (await L.q('SELECT * FROM chat_users WHERE email=$1', [email])).rows[0];
   const ok = user ? await L.checkPassword(String(body.password || ''), user.password_hash) : false;
   if (!user || !ok) throw L.httpError(401, 'Email ya password ghalat hai.');
+  // Desktop email/password form is for the admin only; normal users link
+  // the computer from the mobile app (QR / link code) as before.
+  if (body.adminOnly === true && !L.isAdminEmail(user.email)) {
+    throw L.httpError(403, 'On a computer, link your mobile app with QR code or phone number.');
+  }
   if (!user.verified) {
     throw L.httpError(403, 'Pehle email par aaya code daal kar account verify karein.', { pending: true });
   }
@@ -347,7 +357,7 @@ async function qrPoll(req, query) {
     [qrId])).rows[0];
   if (!consumed) return { status: 200, body: { status: 'consumed' } };
   const user = (await L.q('SELECT * FROM chat_users WHERE id=$1', [consumed.user_id])).rows[0];
-  if (!user || !user.verified || user.disabled) {
+  if (!user || !user.verified || user.disabled || L.isAdminEmail(user.email)) {
     return { status: 200, body: { status: 'revoked' } };
   }
   if (consumed.device_id) {
@@ -371,6 +381,9 @@ async function qrPoll(req, query) {
 }
 
 async function qrApprove(req, me, body) {
+  if (L.isAdminEmail(me.email)) {
+    throw L.httpError(403, 'This account can only log in with email and password.');
+  }
   L.rateLimit('qr-approve:' + me.id, 20, 10 * 60 * 1000);
   L.rateLimit('qr-approve-ip:' + L.clientIp(req), 40, 10 * 60 * 1000);
   const qrId = String(body.qrId || '');
@@ -420,9 +433,12 @@ async function linkStart(req, body) {
   const phone = L.cleanPhone(body && body.phone);
   if (!phone) throw L.httpError(400, 'Mobile number sahi likhein.');
   const user = (await L.q(
-    'SELECT id FROM chat_users WHERE phone=$1 AND verified=true AND disabled=false',
+    'SELECT id, email FROM chat_users WHERE phone=$1 AND verified=true AND disabled=false',
     [phone])).rows[0];
   if (!user) throw L.httpError(404, 'Is number par RONAQ Chat account nahi mila. Pehle mobile app mein account banayein.');
+  if (L.isAdminEmail(user.email)) {
+    throw L.httpError(403, 'This account can only log in with email and password.');
+  }
   const linkId = crypto.randomUUID();
   const pollSecret = crypto.randomBytes(32).toString('base64url');
   const code = makeLinkCode();
@@ -437,6 +453,9 @@ async function linkStart(req, body) {
   return { status: 200, body: { ok: true, linkId, pollSecret, code, expiresAt: expiresAt.toISOString() } };
 }
 async function linkApprove(req, me, body) {
+  if (L.isAdminEmail(me.email)) {
+    throw L.httpError(403, 'This account can only log in with email and password.');
+  }
   L.rateLimit('link-approve:' + me.id, 20, 10 * 60 * 1000);
   const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const generic = () => L.httpError(400, 'Code ghalat hai ya expire ho gaya. Computer par naya code banwayein.');

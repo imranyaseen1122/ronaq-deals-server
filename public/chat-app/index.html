@@ -341,6 +341,9 @@ input.bad{border-color:#b3261e!important}
 .codeboxes input{width:48px;height:58px;text-align:center;font-size:26px;font-weight:700;padding:0;border-radius:13px}
 @media(max-width:400px){.codeboxes{gap:6px}.codeboxes input{width:42px;height:54px;font-size:23px}}
 #resendBtn:disabled{color:#8696a0;cursor:default}
+#adminLoginWrap{text-align:center;margin-top:16px}
+#adminLoginToggle{background:none;border:0;color:#8696a0;font-size:13px;cursor:pointer;text-decoration:underline}
+#adminLoginForm{margin-top:10px;text-align:left}
 </style>
 </head>
 <body>
@@ -404,6 +407,17 @@ input.bad{border-color:#b3261e!important}
         <p class="qrstatus" id="linkStatus"></p>
         <p class="securitynote">Only type this code in your own mobile app. Never share this code with anyone.</p>
       </div>
+    </div>
+
+    <div id="adminLoginWrap" class="computerOnly">
+      <button type="button" id="adminLoginToggle">Admin login</button>
+      <form id="adminLoginForm" class="hidden">
+        <label for="adminEmail">Email</label>
+        <input id="adminEmail" type="email" autocomplete="email" inputmode="email" placeholder="name@email.com" required>
+        <label for="adminPass">Password</label>
+        <div class="pwwrap"><input id="adminPass" type="password" autocomplete="current-password" placeholder="Password" required><button type="button" class="pweye" data-pw="adminPass" aria-label="Show password">👁</button></div>
+        <button class="btn" type="submit">Log in</button>
+      </form>
     </div>
 
     <form id="signupForm" class="hidden mobileOnly" novalidate>
@@ -760,6 +774,20 @@ $("#loginForm").onsubmit=async e=>{
   const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
   try{
     const d=await api("/api/chat/login",{method:"POST",body:{email:$("#loginEmail").value.trim(),password:$("#loginPass").value}});
+    token=d.token;localStorage.setItem("rc_token",token);me=d.user;enterApp();
+  }catch(err){authErr(err.message);}
+  btn.disabled=false;
+};
+/* ---------- Admin login (computer, email + password only) ---------- */
+$("#adminLoginToggle").onclick=()=>{
+  const f=$("#adminLoginForm");f.classList.toggle("hidden");
+  if(!f.classList.contains("hidden"))$("#adminEmail").focus();
+};
+$("#adminLoginForm").onsubmit=async e=>{
+  e.preventDefault();authErr("");
+  const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+  try{
+    const d=await api("/api/chat/login",{method:"POST",body:{email:$("#adminEmail").value.trim(),password:$("#adminPass").value,adminOnly:true}});
     token=d.token;localStorage.setItem("rc_token",token);me=d.user;enterApp();
   }catch(err){authErr(err.message);}
   btn.disabled=false;
