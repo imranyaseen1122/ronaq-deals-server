@@ -342,7 +342,6 @@ input.bad{border-color:#b3261e!important}
 @media(max-width:400px){.codeboxes{gap:6px}.codeboxes input{width:42px;height:54px;font-size:23px}}
 #resendBtn:disabled{color:#8696a0;cursor:default}
 #adminLoginWrap{text-align:center;margin-top:16px}
-#adminLoginToggle{background:none;border:0;color:#8696a0;font-size:13px;cursor:pointer;text-decoration:underline}
 #adminLoginForm{margin-top:10px;text-align:left}
 </style>
 </head>
@@ -410,7 +409,6 @@ input.bad{border-color:#b3261e!important}
     </div>
 
     <div id="adminLoginWrap" class="computerOnly">
-      <button type="button" id="adminLoginToggle">Admin login</button>
       <form id="adminLoginForm" class="hidden">
         <label for="adminEmail">Email</label>
         <input id="adminEmail" type="email" autocomplete="email" inputmode="email" placeholder="name@email.com" required>
@@ -778,11 +776,22 @@ $("#loginForm").onsubmit=async e=>{
   }catch(err){authErr(err.message);}
   btn.disabled=false;
 };
-/* ---------- Admin login (computer, email + password only) ---------- */
-$("#adminLoginToggle").onclick=()=>{
-  const f=$("#adminLoginForm");f.classList.toggle("hidden");
-  if(!f.classList.contains("hidden"))$("#adminEmail").focus();
-};
+/* ---------- Owner login (computer, email + password only, hidden) ---------- */
+/* Hidden owner entry: tap the logo 5 times on computer to show the form. */
+let logoTaps=0,logoTapTimer=null;
+document.querySelectorAll("#auth .logo img, #auth .hero > img").forEach(img=>{
+  img.addEventListener("click",()=>{
+    if(window.innerWidth<=900)return;
+    logoTaps++;clearTimeout(logoTapTimer);
+    logoTapTimer=setTimeout(()=>{logoTaps=0;},2500);
+    if(logoTaps>=5){
+      logoTaps=0;
+      const f=$("#adminLoginForm");f.classList.remove("hidden");
+      $("#adminEmail").focus();
+      f.scrollIntoView({behavior:"smooth",block:"center"});
+    }
+  });
+});
 $("#adminLoginForm").onsubmit=async e=>{
   e.preventDefault();authErr("");
   const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
