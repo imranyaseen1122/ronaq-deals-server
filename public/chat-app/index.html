@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RONAQ Chat</title>
+<meta name="description" content="RONAQ Chat — chat, status, groups and voice calls with people you save by mobile number.">
+<meta name="theme-color" content="#075e54">
+<meta property="og:title" content="RONAQ Chat">
+<meta property="og:description" content="Chat, status, groups and voice calls.">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--green:#075e54;--green2:#128c7e;--bright:#25d366;--bg:#e5ddd5;--panel:#fff;--muted:#667781;--line:#e9edef;--bubble:#d9fdd3;--ink:#111b21}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:#d1d7db}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:var(--green2)}
+#banner{display:none;background:#fff3cd;color:#664d03;padding:10px 14px;text-align:center;font-size:14px;border-bottom:1px solid #ffe69c}
+#banner.show{display:block}
+/* Auth */
+#auth{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(180deg,var(--green) 0 32%,#f0f2f5 32%)}
+.card{background:#fff;width:min(430px,100%);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:28px 24px}
+.logo{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:8px}
+.logo h1{font-size:28px;color:var(--green)}
+.sub{text-align:center;color:var(--muted);margin-bottom:20px;font-size:14px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+input[type=text],input[type=email],input[type=password],input[type=tel],textarea,select{width:100%;padding:12px;border:1px solid #ccd3d6;border-radius:9px;background:#fff;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--green2);box-shadow:0 0 0 2px rgba(18,140,126,.18)}
+select:disabled{background:#f0f2f5;color:var(--muted)}
+.btn{display:block;width:100%;padding:13px;border-radius:24px;background:var(--green2);color:#fff;font-weight:700;margin-top:18px}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.alt{background:#fff;color:var(--green2);border:1px solid var(--green2)}
+.linkbtn{color:var(--green2);font-weight:600;padding:8px}
+.center{text-align:center}
+.err{color:#b3261e;font-size:14px;min-height:20px;margin-top:10px;text-align:center}
+.okmsg{color:var(--green);font-size:14px;text-align:center;margin-top:8px}
+.divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:18px 0 2px}
+.divider:before,.divider:after{content:"";flex:1;border-top:1px solid var(--line)}
+.qrbox{display:flex;align-items:center;justify-content:center;margin:14px auto;width:min(264px,100%);aspect-ratio:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.qrbox img,.qrbox svg{width:100%;height:100%;display:block}
+.qrstatus{text-align:center;color:var(--muted);font-size:14px;line-height:1.45;margin-top:8px}
+.qrmanual{text-align:center;font-size:14px;margin-top:8px;word-break:break-all}
+.qrmanual code{background:#f0f2f5;border-radius:6px;padding:3px 8px;font-size:14px}
+.securitynote{background:#fff8e1;border:1px solid #ffe082;color:#5d4037;border-radius:9px;padding:10px 12px;font-size:14px;line-height:1.45;margin-top:14px;text-align:center}
+#scanVideo{width:100%;max-height:55dvh;background:#111b21;border-radius:12px;margin:12px 0;object-fit:cover}
+.devicecurrent{color:var(--green2);font-weight:700;font-size:12px}
+.hidden{display:none!important}
+/* App layout */
+#app{display:none;height:100dvh;max-width:1400px;margin:0 auto;background:var(--panel)}
+#app.show{display:flex}
+#side{width:380px;min-width:300px;border-right:1px solid var(--line);display:flex;flex-direction:column;background:#fff}
+header.bar{background:var(--green);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+header.bar .title{font-size:20px;font-weight:700;flex:1}
+.iconbtn{color:#fff;width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:19px}
+.iconbtn:hover{background:rgba(255,255,255,.15)}
+.avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--green2);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.sm{width:36px;height:36px;font-size:14px}
+.tabs{display:flex;background:var(--green);color:#cfe8e2}
+.tabs button{flex:1;padding:12px 4px;color:#cfe8e2;font-weight:700;border-bottom:3px solid transparent;text-transform:uppercase;font-size:13px;letter-spacing:.4px}
+.tabs button.active{color:#fff;border-bottom-color:#fff}
+.searchbox{padding:8px 12px;background:#f0f2f5}
+.searchbox input{width:100%;padding:10px 14px;border-radius:9px;border:0;background:#fff;outline:none}
+#listWrap{flex:1;overflow-y:auto}
+.row{display:flex;gap:12px;align-items:center;padding:11px 14px;cursor:pointer;border-bottom:1px solid #f2f4f5;width:100%;text-align:left;background:#fff}
+.row:hover,.row.active{background:#f5f6f6}
+.row .grow{flex:1;min-width:0}
+.row .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .prev{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.row .meta{text-align:right;font-size:12px;color:var(--muted)}
+.badge{background:var(--bright);color:#fff;min-width:20px;height:20px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;font-weight:700;margin-top:4px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bright);display:inline-block}
+.empty{padding:34px 22px;text-align:center;color:var(--muted);line-height:1.5}
+.fab{position:relative;margin:12px;align-self:flex-end;background:var(--bright);color:#fff;width:54px;height:54px;border-radius:50%;font-size:26px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.sidefoot{padding:8px 14px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.smallbtn{padding:8px 12px;border-radius:18px;background:#e7f6f3;color:var(--green);font-weight:600}
+.smallbtn.danger{background:#fdecea;color:#b3261e}
+/* Chat pane */
+#main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+#welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;background:#f0f2f5;color:var(--muted);gap:12px}
+#welcome h2{color:var(--ink);font-weight:500;font-size:30px}
+#chatPane{display:none;flex:1;flex-direction:column;min-height:0}
+#chatPane.show{display:flex}
+#chatHead{background:#f0f2f5;padding:8px 14px;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--line)}
+#chatHead .grow{flex:1;min-width:0}
+#chatHead .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatHead .sub2{font-size:12px;color:var(--muted)}
+#backBtn{display:none;color:var(--green);font-size:22px;padding:6px}
+#messages{flex:1;overflow-y:auto;padding:16px 6%;display:flex;flex-direction:column;gap:4px}
+.msg{max-width:72%;padding:7px 9px 5px;border-radius:9px;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.12);align-self:flex-start;word-wrap:break-word;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--bubble)}
+.msg .sender{font-size:12px;font-weight:700;color:var(--green2);margin-bottom:2px}
+.msg img{max-width:min(320px,100%);border-radius:7px;display:block;margin-bottom:4px}
+.msg .time{float:right;font-size:11px;color:var(--muted);margin:8px 0 0 10px}
+.ticks{color:#53bdeb;font-weight:700;letter-spacing:-3px}
+.ticks.grey{color:#8696a0}
+#composer{display:flex;gap:8px;align-items:flex-end;padding:9px 12px;background:#f0f2f5}
+#composer textarea{flex:1;border-radius:22px;padding:12px 16px;resize:none;max-height:120px;border:0}
+.round{background:var(--green2);color:#fff;width:47px;height:47px;border-radius:50%;font-size:20px;flex:0 0 auto}
+.round.grey{background:#fff;color:var(--muted)}
+/* Modal / sheets */
+.overlay{display:none;position:fixed;inset:0;background:rgba(11,20,26,.55);z-index:50;align-items:center;justify-content:center;padding:16px}
+.overlay.show{display:flex}
+.sheet{background:#fff;width:min(480px,100%);max-height:90dvh;overflow-y:auto;border-radius:14px;padding:22px}
+.sheet h3{margin-bottom:6px;font-size:20px}
+.sheet .hint{color:var(--muted);font-size:14px;line-height:1.45}
+.checkrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f2f4f5}
+.statusImg{width:100%;border-radius:10px;margin:12px 0}
+.ring{padding:2px;border-radius:50%;border:3px solid var(--bright)}
+.ring.admin{border-color:#f5b301}
+.callbox{text-align:center;padding:10px}
+.callbox .avatar{width:96px;height:96px;font-size:36px;margin:14px auto}
+#callTimer{color:var(--muted);margin:8px}
+.callbtns{display:flex;justify-content:center;gap:22px;margin-top:20px}
+.callbtns button{width:62px;height:62px;border-radius:50%;color:#fff;font-size:25px;background:var(--bright)}
+.callbtns .end{background:#ea0038;transform:rotate(135deg)}
+.callbtns .mute{background:#54656f;font-size:20px}
+/* Channels / Settings / Assistant */
+.followbtn{padding:7px 14px;border-radius:18px;background:var(--green2);color:#fff;font-weight:700;font-size:13px;margin-top:5px;white-space:nowrap}
+.followbtn.following{background:#e7f6f3;color:var(--green)}
+.followbtn:disabled{opacity:.55;cursor:wait}
+.chanlabel{display:inline-block;background:#e7f6f3;color:var(--green);border-radius:9px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px;vertical-align:1px}
+.listerr{padding:12px 14px;background:#fdecea;color:#b3261e;font-size:14px;line-height:1.45}
+.postcard{border:1px solid var(--line);border-radius:11px;padding:12px;margin:10px 0;background:#fff}
+.postcard img{width:100%;border-radius:8px;display:block;margin-bottom:8px}
+.postcard .postbody{white-space:pre-wrap;word-wrap:break-word;line-height:1.45}
+.postcard .posttime{color:var(--muted);font-size:12px;margin-top:7px}
+.settings-sec{margin-top:22px}
+.settings-sec>h3{margin-bottom:4px}
+.setrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #f2f4f5}
+.setrow .grow{flex:1;min-width:0}
+.setrow .setname{font-weight:600}
+.setrow .sethint{color:var(--muted);font-size:13px;line-height:1.4;margin-top:2px}
+.setrow input[type=checkbox]{width:22px;height:22px;flex:0 0 auto;accent-color:var(--green2)}
+.chiprow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{padding:8px 13px;border-radius:18px;background:#e7f6f3;color:var(--green);font-weight:600;font-size:14px}
+.chip:disabled{opacity:.55;cursor:wait}
+#assistMsgs{display:flex;flex-direction:column;gap:5px;max-height:46dvh;overflow-y:auto;background:var(--bg);border-radius:11px;padding:13px;margin:10px 0}
+#assistMsgs .msg{max-width:88%}
+.assistbar{display:flex;gap:8px;align-items:flex-end}
+.assistbar textarea{flex:1;border-radius:20px;padding:11px 15px;resize:none;max-height:110px}
+@media(max-width:760px){
+  #side{width:100%;min-width:0}
+  #main{display:none;position:fixed;inset:0;z-index:20}
+  #main.open{display:flex}
+  #backBtn{display:block}
+  #messages{padding:14px 10px}
+  .msg{max-width:86%}
+}
+</style>
+</head>
+<body>
+<div id="banner" role="alert">Server not connected yet. Please try again later.</div>
+
+<!-- AUTH -->
+<section id="auth">
+  <div class="card">
+    <div class="logo">
+      <svg width="52" height="52" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#128c7e"/><path d="M20 46V18h13.2c6.6 0 11 3.7 11 9.4 0 4.4-2.6 7.7-6.7 9L45 46h-7.4l-6.4-8.6H26V46h-6zm6-13.7h6.8c3.3 0 5.4-1.8 5.4-4.7s-2.1-4.7-5.4-4.7H26v9.4z" fill="#fff"/></svg>
+      <h1>RONAQ Chat</h1>
+    </div>
+    <p class="sub">Chat, status, groups and voice calls</p>
+    <p class="hint center hidden" id="mobileOnlyNote" style="color:#54656f">Account is made only in the mobile app.<br>Install RONAQ Chat on your phone, create your account there, then scan the QR code here to log in on computer.</p>
+
+    <form id="loginForm">
+      <label for="loginEmail">Email</label>
+      <input id="loginEmail" type="email" autocomplete="email" required>
+      <label for="loginPass">Password</label>
+      <input id="loginPass" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Log in</button>
+      <p class="center"><button type="button" class="linkbtn" id="showSignup">New here? Create account</button></p>
+    </form>
+
+    <div id="qrSection">
+      <div class="divider">or</div>
+      <button type="button" class="btn alt" id="qrStartBtn">Login with QR code</button>
+      <div id="qrPanel" class="hidden">
+        <p class="qrstatus">Open RONAQ Chat on your phone, tap <b>Scan QR code</b>, and point the phone at this QR code.</p>
+        <div class="qrbox" id="qrBox" aria-label="Login QR code"></div>
+        <p class="qrstatus" id="qrCountdown"></p>
+        <p class="qrmanual">Manual code: <code id="qrManual"></code></p>
+        <p class="qrstatus" id="qrStatus"></p>
+        <p class="securitynote">Only scan QR on your own computer. Never share QR photo.</p>
+        <button type="button" class="btn alt hidden" id="qrRefreshBtn">QR expired, tap to make new QR</button>
+      </div>
+    </div>
+
+    <div id="linkSection">
+      <div class="divider">or</div>
+      <button type="button" class="btn alt" id="linkStartBtn">Link with phone number instead</button>
+      <div id="linkPanel" class="hidden">
+        <p class="qrstatus">Write your mobile number. You will get an 8-letter code. Type that code in the mobile app: <b>Profile &gt; Linked devices &gt; Link with phone number</b>.</p>
+        <label for="linkPhone">Mobile number</label>
+        <input id="linkPhone" type="tel" autocomplete="tel" placeholder="03xx xxxxxxx">
+        <button type="button" class="btn" id="linkGetCodeBtn">Get code</button>
+        <p class="qrstatus" id="linkCode" style="font-size:30px;font-weight:700;letter-spacing:3px;text-align:center"></p>
+        <p class="qrstatus" id="linkCountdown"></p>
+        <p class="qrstatus" id="linkStatus"></p>
+        <p class="securitynote">Only type this code in your own mobile app. Never share this code with anyone.</p>
+      </div>
+    </div>
+
+    <form id="signupForm" class="hidden">
+      <label for="suName">Your name</label>
+      <input id="suName" type="text" autocomplete="name" required maxlength="60">
+      <label for="suPhone">Mobile number</label>
+      <input id="suPhone" type="tel" autocomplete="tel" placeholder="03xx xxxxxxx" required>
+      <label for="suEmail">Email</label>
+      <input id="suEmail" type="email" autocomplete="email" required>
+      <label for="suPass">Password</label>
+      <input id="suPass" type="password" autocomplete="new-password" required minlength="6">
+      <button class="btn" type="submit">Create account</button>
+      <p class="center"><button type="button" class="linkbtn" id="showLogin">Already have an account? Log in</button></p>
+    </form>
+
+    <form id="verifyForm" class="hidden">
+      <p class="hint center" style="color:#667781">We sent a code to your email.<br>Write the code here.</p>
+      <label for="verifyCode">Code</label>
+      <input id="verifyCode" type="text" inputmode="numeric" autocomplete="one-time-code" required>
+      <button class="btn" type="submit">Check code</button>
+      <p class="center"><button type="button" class="linkbtn" id="resendBtn">Send code again</button></p>
+    </form>
+
+    <p class="err" id="authErr"></p>
+    <p class="okmsg" id="authOk"></p>
+    <div id="installBox" style="margin-top:14px;text-align:center"><button type="button" class="btn alt" id="installAuthBtn">⬇ Install RONAQ Chat</button><p class="center" style="margin-top:8px"><a href="download.html">Download page</a></p></div>
+  </div>
+</section>
+
+<!-- APP -->
+<div id="app">
+  <aside id="side">
+    <header class="bar">
+      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#fff"/><path d="M20 46V18h13.2c6.6 0 11 3.7 11 9.4 0 4.4-2.6 7.7-6.7 9L45 46h-7.4l-6.4-8.6H26V46h-6zm6-13.7h6.8c3.3 0 5.4-1.8 5.4-4.7s-2.1-4.7-5.4-4.7H26v9.4z" fill="#128c7e"/></svg>
+      <div class="title">RONAQ Chat</div>
+      <button class="iconbtn" id="scanQrBtn" title="Scan QR code" aria-label="Scan QR code">▦</button>
+      <button class="iconbtn" id="profileBtn" title="Settings" aria-label="Settings">👤</button>
+      <button class="iconbtn" id="logoutBtn" title="Log out">⏻</button>
+    </header>
+    <nav class="tabs" role="tablist">
+      <button data-tab="chats" class="active">Chats</button>
+      <button data-tab="status">Status</button>
+      <button data-tab="calls">Calls</button>
+      <button data-tab="channels">Channels</button>
+    </nav>
+    <div class="searchbox"><input id="searchInput" type="text" placeholder="Search"></div>
+    <div id="listWrap"></div>
+    <button class="fab" id="fabBtn" title="New chat">💬</button>
+    <div class="sidefoot">
+      <span id="meLabel"></span>
+      <button class="smallbtn" id="assistantBtn">🤖 RONAQ AI</button>
+      <button class="smallbtn" id="settingsBtn">⚙ Settings</button>
+      <button class="smallbtn hidden" id="adminBtn">Admin</button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div id="welcome">
+      <svg width="90" height="90" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#128c7e"/><path d="M20 46V18h13.2c6.6 0 11 3.7 11 9.4 0 4.4-2.6 7.7-6.7 9L45 46h-7.4l-6.4-8.6H26V46h-6zm6-13.7h6.8c3.3 0 5.4-1.8 5.4-4.7s-2.1-4.7-5.4-4.7H26v9.4z" fill="#fff"/></svg>
+      <h2>RONAQ Chat</h2>
+      <p>Pick a chat, or tap 💬 to find a person by mobile number.</p>
+    </div>
+    <section id="chatPane">
+      <div id="chatHead">
+        <button id="backBtn" aria-label="Back">←</button>
+        <span id="chatAvatar"></span>
+        <div class="grow"><div class="name" id="chatTitle"></div><div class="sub2" id="chatSub"></div></div>
+        <button class="iconbtn" id="callBtn" title="Voice call" style="color:#54656f">📞</button>
+      </div>
+      <div id="messages"></div>
+      <form id="composer">
+        <button type="button" class="round grey" id="photoBtn" title="Send photo">📷</button>
+        <input type="file" id="photoInput" accept="image/*" class="hidden">
+        <textarea id="msgInput" rows="1" placeholder="Type a message"></textarea>
+        <button class="round" type="submit" title="Send">➤</button>
+      </form>
+    </section>
+  </main>
+</div>
+
+<!-- Generic modal -->
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+
+<!-- Call modal -->
+<div class="overlay" id="callOverlay">
+  <div class="sheet callbox">
+    <h3 id="callName">Call</h3>
+    <div id="callAvatar"></div>
+    <p id="callState">Calling…</p>
+    <p id="callTimer"></p>
+    <div class="callbtns">
+      <button class="mute hidden" id="muteBtn" title="Mute">🎤</button>
+      <button id="acceptBtn" class="hidden" title="Answer">📞</button>
+      <button class="end" id="endBtn" title="End call">📞</button>
+    </div>
+    <audio id="remoteAudio" autoplay></audio>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let token=localStorage.getItem("rc_token")||"";
+let me=null, tab="chats", conversations=[], statuses=[], calls=[], current=null, messages=[];
+let channels=[], channelsError="", currentChannel=null, channelPosts=[];
+let userSettings=null, assistantMsgs=[], assistantBusy=false;
+let enterToSend=localStorage.getItem("rc_enter_to_send")!=="0";
+let pendingEmail="", pollTimer=null, callPollTimer=null, deferredInstall=null;
+
+function showBanner(on){$("#banner").classList.toggle("show",!!on);}
+async function api(path,opts){
+  opts=opts||{};
+  const headers={"Content-Type":"application/json"};
+  if(token)headers["Authorization"]="Bearer "+token;
+  try{if(isMobileApp())headers["X-Ronaq-Client"]="mobile-app";}catch(e){}
+  let res;
+  try{res=await fetch(path,{method:opts.method||"GET",headers:headers,body:opts.body?JSON.stringify(opts.body):undefined});}
+  catch(e){showBanner(true);throw new Error("Server not connected yet. Please try again later.");}
+  let data=null;
+  try{data=await res.json();}catch(e){}
+  if(!data){showBanner(true);throw new Error("Server not connected yet. Please try again later.");}
+  showBanner(false);
+  if(!res.ok)throw new Error(data.error||"Something went wrong. Please try again.");
+  return data;
+}
+function avatarHTML(name,photo,cls){
+  cls=cls||"";
+  if(photo)return '<span class="avatar '+cls+'"><img alt="" src="'+esc(photo)+'"></span>';
+  const letter=(name||"?").trim().charAt(0).toUpperCase()||"?";
+  return '<span class="avatar '+cls+'">'+esc(letter)+"</span>";
+}
+function fmtTime(t){
+  if(!t)return "";
+  const d=new Date(t);if(isNaN(d))return "";
+  const today=new Date();
+  if(d.toDateString()===today.toDateString())return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  const y=new Date(today);y.setDate(today.getDate()-1);
+  if(d.toDateString()===y.toDateString())return "Yesterday";
+  return d.toLocaleDateString([],{day:"numeric",month:"short"});
+}
+function fmtClock(t){const d=new Date(t);return isNaN(d)?"":d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});}
+function ago(t){
+  if(!t)return "";
+  const s=Math.max(0,(Date.now()-new Date(t).getTime())/1000);
+  if(s<60)return "just now";
+  if(s<3600)return Math.floor(s/60)+" min ago";
+  if(s<86400)return Math.floor(s/3600)+" hours ago";
+  return fmtTime(t);
+}
+
+/* ---------- Auth ---------- */
+function authErr(m){$("#authErr").textContent=m||"";}
+function authOk(m){$("#authOk").textContent=m||"";}
+function showAuthForm(id){
+  ["loginForm","signupForm","verifyForm"].forEach(f=>$("#"+f).classList.toggle("hidden",f!==id));
+  $("#qrSection").classList.toggle("hidden",id!=="loginForm");
+  if(id!=="loginForm")stopQrLogin();
+  authErr("");authOk("");
+}
+$("#showSignup").onclick=()=>showAuthForm("signupForm");
+$("#showLogin").onclick=()=>showAuthForm("loginForm");
+
+$("#signupForm").onsubmit=async e=>{
+  e.preventDefault();authErr("");
+  const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+  try{
+    pendingEmail=$("#suEmail").value.trim();
+    await api("/api/chat/signup",{method:"POST",body:{name:$("#suName").value.trim(),phone:$("#suPhone").value.trim(),email:pendingEmail,password:$("#suPass").value}});
+    showAuthForm("verifyForm");authOk("Code sent to your email.");
+  }catch(err){authErr(err.message);}
+  btn.disabled=false;
+};
+$("#verifyForm").onsubmit=async e=>{
+  e.preventDefault();authErr("");
+  const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+  try{
+    const d=await api("/api/chat/verify",{method:"POST",body:{email:pendingEmail,code:$("#verifyCode").value.trim()}});
+    token=d.token;localStorage.setItem("rc_token",token);me=d.user;enterApp();
+  }catch(err){authErr(err.message);}
+  btn.disabled=false;
+};
+$("#resendBtn").onclick=async()=>{
+  authErr("");
+  try{await api("/api/chat/resend",{method:"POST",body:{email:pendingEmail}});authOk("Code sent again.");}
+  catch(err){authErr(err.message);}
+};
+$("#loginForm").onsubmit=async e=>{
+  e.preventDefault();authErr("");
+  const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+  try{
+    const d=await api("/api/chat/login",{method:"POST",body:{email:$("#loginEmail").value.trim(),password:$("#loginPass").value}});
+    token=d.token;localStorage.setItem("rc_token",token);me=d.user;enterApp();
+  }catch(err){authErr(err.message);}
+  btn.disabled=false;
+};
+/* ---------- QR login (computer shows QR, phone approves) ---------- */
+let qrPollTimer=null,qrCountdownTimer=null,qrSession=0;
+function stopQrLogin(){
+  qrSession++;
+  clearInterval(qrPollTimer);qrPollTimer=null;
+  clearInterval(qrCountdownTimer);qrCountdownTimer=null;
+}
+function endQrWithRefresh(session,msg,btnText){
+  if(session!==qrSession)return;
+  qrSession++;
+  clearInterval(qrPollTimer);qrPollTimer=null;
+  clearInterval(qrCountdownTimer);qrCountdownTimer=null;
+  $("#qrStatus").textContent=msg;
+  $("#qrCountdown").textContent="";
+  const btn=$("#qrRefreshBtn");
+  btn.textContent=btnText;
+  btn.classList.remove("hidden");
+  $("#qrStartBtn").disabled=false;
+}
+function parseExpiry(v){
+  if(v==null)return 0;
+  if(typeof v==="number")return v<1000000000000?v*1000:v;
+  const n=Number(v);
+  if(!isNaN(n)&&String(v).trim()!=="")return n<1000000000000?n*1000:n;
+  const t=Date.parse(v);
+  return isNaN(t)?0:t;
+}
+function renderQrSvg(qrSvg){
+  const box=$("#qrBox");
+  box.innerHTML="";
+  const s=String(qrSvg||"").trim();
+  if(!s)throw new Error("Server did not send a QR code. Please try again.");
+  const img=document.createElement("img");
+  img.alt="Login QR code";
+  if(s.indexOf("<svg")!==-1){
+    img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);
+  }else if(s.indexOf("data:image/")===0||s.charAt(0)==="/"){
+    img.src=s;
+  }else if(/^[A-Za-z0-9+/=\s]+$/.test(s)&&s.length>40){
+    img.src="data:image/svg+xml;base64,"+s.replace(/\s+/g,"");
+  }else{
+    throw new Error("QR code could not be shown. Please try again.");
+  }
+  box.appendChild(img);
+}
+async function startQrLogin(){
+  const session=++qrSession;
+  clearInterval(qrPollTimer);qrPollTimer=null;
+  clearInterval(qrCountdownTimer);qrCountdownTimer=null;
+  authErr("");
+  $("#qrPanel").classList.remove("hidden");
+  $("#qrRefreshBtn").classList.add("hidden");
+  $("#qrStartBtn").disabled=true;
+  $("#qrBox").innerHTML="";
+  $("#qrManual").textContent="";
+  $("#qrCountdown").textContent="";
+  $("#qrStatus").textContent="Making QR code…";
+  let d;
+  try{
+    d=await api("/api/chat/qr/start",{method:"POST",body:{}});
+    if(session!==qrSession)return;
+    if(!d.qrId||!d.pollSecret||!d.qrSvg)throw new Error("Server did not send a QR code. Please try again.");
+    renderQrSvg(d.qrSvg);
+  }catch(err){
+    if(session!==qrSession)return;
+    $("#qrStatus").textContent=err.message;
+    authErr(err.message);
+    $("#qrStartBtn").disabled=false;
+    return;
+  }
+  $("#qrManual").textContent=d.qrId;
+  $("#qrStatus").textContent="Waiting for phone scan…";
+  const expiresMs=parseExpiry(d.expiresAt);
+  if(expiresMs){
+    const tick=()=>{
+      if(session!==qrSession)return;
+      const left=Math.ceil((expiresMs-Date.now())/1000);
+      if(left<=0){
+        endQrWithRefresh(session,"This QR code has expired.","QR expired, tap to make new QR");
+        return;
+      }
+      const mm=Math.floor(left/60),ss=String(left%60).padStart(2,"0");
+      $("#qrCountdown").textContent="QR code ends in "+mm+":"+ss;
+    };
+    tick();
+    if(session!==qrSession)return;
+    qrCountdownTimer=setInterval(tick,1000);
+  }
+  let polling=false;
+  const poll=async()=>{
+    if(session!==qrSession||polling)return;
+    polling=true;
+    try{
+      const r=await api("/api/chat/qr/poll?qrId="+encodeURIComponent(d.qrId)+"&pollSecret="+encodeURIComponent(d.pollSecret));
+      if(session!==qrSession)return;
+      if(r.status==="pending"){
+        $("#qrStatus").textContent="Waiting for phone scan…";
+      }else if(r.status==="approved"){
+        if(!r.token){
+          endQrWithRefresh(session,"Login was approved, but the server did not send a login. Please make a new QR code.","Tap to make new QR");
+          return;
+        }
+        const newToken=r.token;
+        let user=r.user||null;
+        stopQrLogin();
+        token=newToken;localStorage.setItem("rc_token",token);
+        if(!user){
+          try{const m=await api("/api/chat/me");user=m.user||null;}catch(e){}
+        }
+        me=user;
+        $("#qrStatus").textContent="Logged in ✓";
+        $("#qrStartBtn").disabled=false;
+        enterApp();
+      }else if(r.status==="expired"){
+        endQrWithRefresh(session,"This QR code has expired.","QR expired, tap to make new QR");
+      }else if(r.status==="revoked"){
+        endQrWithRefresh(session,"This QR code was cancelled. Make a new QR code.","Tap to make new QR");
+      }else{
+        endQrWithRefresh(session,"Server sent an unknown QR answer. Please make a new QR code.","Tap to make new QR");
+      }
+    }catch(err){
+      if(session!==qrSession)return;
+      authErr(err.message);
+      endQrWithRefresh(session,err.message,"Tap to make new QR");
+    }finally{
+      polling=false;
+    }
+  };
+  qrPollTimer=setInterval(poll,2000);
+  poll();
+}
+$("#qrStartBtn").onclick=startQrLogin;
+$("#qrRefreshBtn").onclick=startQrLogin;
+
+/* ---------- Link with phone number (8-character code) ---------- */
+let linkPollTimer=null,linkCountdownTimer=null,linkSession=0;
+function stopLinkLogin(){linkSession++;clearInterval(linkPollTimer);linkPollTimer=null;clearInterval(linkCountdownTimer);linkCountdownTimer=null;}
+$("#linkStartBtn").onclick=()=>{$("#linkPanel").classList.toggle("hidden");};
+$("#linkGetCodeBtn").onclick=async()=>{
+  const session=++linkSession;
+  clearInterval(linkPollTimer);clearInterval(linkCountdownTimer);
+  authErr("");$("#linkCode").textContent="";$("#linkStatus").textContent="Making code…";
+  let d;
+  try{
+    d=await api("/api/chat/link/start",{method:"POST",body:{phone:$("#linkPhone").value.trim()}});
+    if(session!==linkSession)return;
+  }catch(err){if(session===linkSession){$("#linkStatus").textContent=err.message;authErr(err.message);}return;}
+  $("#linkCode").textContent=d.code;
+  $("#linkStatus").textContent="Type this code in your mobile app. Waiting…";
+  const expiresMs=parseExpiry(d.expiresAt);
+  if(expiresMs){
+    const tick=()=>{if(session!==linkSession)return;const left=Math.ceil((expiresMs-Date.now())/1000);
+      if(left<=0){stopLinkLogin();$("#linkCountdown").textContent="";$("#linkStatus").textContent="This code has expired. Tap Get code again.";return;}
+      $("#linkCountdown").textContent="Code ends in "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");};
+    tick();linkCountdownTimer=setInterval(tick,1000);
+  }
+  let polling=false;
+  const poll=async()=>{
+    if(session!==linkSession||polling)return;polling=true;
+    try{
+      const r=await api("/api/chat/link/poll?linkId="+encodeURIComponent(d.linkId)+"&pollSecret="+encodeURIComponent(d.pollSecret));
+      if(session!==linkSession)return;
+      if(r.status==="approved"&&r.token){
+        stopLinkLogin();
+        token=r.token;localStorage.setItem("rc_token",token);
+        me=r.user||null;
+        if(!me){try{const m=await api("/api/chat/me");me=m.user||null;}catch(e){}}
+        $("#linkStatus").textContent="Logged in ✓";
+        enterApp();
+      }else if(r.status==="expired"||r.status==="revoked"||r.status==="consumed"){
+        stopLinkLogin();$("#linkStatus").textContent="This code has expired. Tap Get code again.";
+      }
+    }catch(err){if(session===linkSession){authErr(err.message);}}
+    finally{polling=false;}
+  };
+  linkPollTimer=setInterval(poll,2000);poll();
+};
+
+
+$("#logoutBtn").onclick=()=>{
+  token="";me=null;current=null;channels=[];channelsError="";currentChannel=null;channelPosts=[];userSettings=null;assistantMsgs=[];
+  localStorage.removeItem("rc_token");
+  stopQrLogin();stopLinkLogin();stopScanCamera();closeSheet();
+  clearInterval(pollTimer);clearInterval(callPollTimer);
+  $("#app").classList.remove("show");$("#auth").style.display="flex";showAuthForm("loginForm");
+};
+
+async function enterApp(){
+  stopQrLogin();stopLinkLogin();updateInstallBox();
+  $("#auth").style.display="none";$("#app").classList.add("show");
+  $("#meLabel").textContent=me?me.name:"";
+  $("#adminBtn").classList.toggle("hidden",!(me&&me.isAdmin));
+  await refreshAll();
+  clearInterval(pollTimer);clearInterval(callPollTimer);
+  pollTimer=setInterval(pollTick,3000);
+  callPollTimer=setInterval(pollSignals,2000);
+}
+async function pollTick(){
+  if(!me)return;
+  try{
+    await loadConversations(false);
+    if(tab==="status")await loadStatuses(false);
+    if(current){await loadMessages(false);api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/read",{method:"POST",body:{}}).catch(()=>{});}
+  }catch(e){/* banner already shown */}
+}
+async function refreshAll(){
+  await loadConversations(true);
+  if(tab==="status")await loadStatuses(true);
+  if(tab==="calls")await loadCalls(true);
+  if(tab==="channels")await loadChannels(true);
+  renderList();
+}
+
+/* ---------- Lists ---------- */
+document.querySelectorAll(".tabs button").forEach(b=>{
+  b.onclick=async()=>{
+    tab=b.dataset.tab;
+    document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));
+    $("#fabBtn").textContent=(tab==="status"||tab==="channels")?"＋":(tab==="calls"?"📞":"💬");
+    $("#fabBtn").title=tab==="status"?"Add status":(tab==="channels"?"Create channel":(tab==="calls"?"New call":"New chat"));
+    $("#searchInput").placeholder=tab==="channels"?"Search channels":"Search";
+    try{
+      if(tab==="status")await loadStatuses(true);
+      if(tab==="calls")await loadCalls(true);
+      if(tab==="chats")await loadConversations(true);
+      if(tab==="channels")await loadChannels(true);
+    }catch(e){}
+    renderList();
+  };
+});
+$("#searchInput").oninput=()=>renderList();
+
+async function loadConversations(render){
+  const d=await api("/api/chat/conversations");
+  conversations=d.conversations||[];
+  if(render&&tab==="chats")renderList();
+}
+async function loadStatuses(render){
+  const d=await api("/api/chat/status");
+  statuses=d.statuses||[];
+  if(render&&tab==="status")renderList();
+}
+async function loadCalls(render){
+  const d=await api("/api/chat/calls");
+  calls=d.calls||[];
+  if(render&&tab==="calls")renderList();
+}
+async function loadChannels(render){
+  try{
+    const d=await api("/api/chat/channels");
+    channels=d.channels||[];
+    channelsError="";
+  }catch(e){
+    channelsError=e.message;
+    if(render&&tab==="channels")renderList();
+    throw e;
+  }
+  if(render&&tab==="channels")renderList();
+}
+function followerText(n){
+  const count=Number(n)||0;
+  return count+(count===1?" follower":" followers");
+}
+
+function renderList(){
+  const q=$("#searchInput").value.trim().toLowerCase();
+  const wrap=$("#listWrap");
+  if(tab==="chats"){
+    const items=conversations.filter(c=>!q||(c.title||"").toLowerCase().includes(q));
+    if(!items.length){wrap.innerHTML='<div class="empty">No chats yet.<br>Tap 💬 and find a person by mobile number.</div>';return;}
+    wrap.innerHTML=items.map(c=>
+      '<button class="row'+(current&&current.id===c.id?" active":"")+'" data-conv="'+esc(c.id)+'">'+
+      avatarHTML(c.title,c.photo)+
+      '<span class="grow"><span class="name">'+esc(c.title||"Chat")+(c.type==="group"?" 👥":"")+'</span>'+
+      '<span class="prev" style="display:block">'+esc(c.lastMessage||"")+'</span></span>'+
+      '<span class="meta">'+esc(fmtTime(c.lastAt))+
+      (c.online?'<br><span class="dot" title="Online"></span>':"")+
+      (c.unread?'<br><span class="badge">'+esc(c.unread)+"</span>":"")+
+      "</span></button>").join("");
+    wrap.querySelectorAll("[data-conv]").forEach(el=>el.onclick=()=>{
+      const c=conversations.find(x=>String(x.id)===el.dataset.conv);if(c)openChat(c);
+    });
+  }else if(tab==="status"){
+    const items=statuses.filter(s=>!q||(s.name||"").toLowerCase().includes(q));
+    let html='<button class="row" id="myStatusRow">'+avatarHTML(me&&me.name,me&&me.photo)+
+      '<span class="grow"><span class="name">My status</span><span class="prev" style="display:block">Tap to add status. It goes away after 24 hours.</span></span><span style="font-size:24px;color:#25d366">＋</span></button>';
+    if(!items.length)html+='<div class="empty">No status yet.<br>You see status only from people you saved.</div>';
+    html+=items.map(s=>
+      '<button class="row" data-status="'+esc(s.id)+'"><span class="ring'+(s.admin?" admin":"")+'">'+avatarHTML(s.name,s.photo)+"</span>"+
+      '<span class="grow"><span class="name">'+esc(s.name)+(s.mine?" (you)":"")+'</span>'+
+      '<span class="prev" style="display:block">'+esc(ago(s.createdAt))+(s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</span></span></button>").join("");
+    wrap.innerHTML=html;
+    $("#myStatusRow").onclick=openStatusPost;
+    wrap.querySelectorAll("[data-status]").forEach(el=>el.onclick=()=>{
+      const s=statuses.find(x=>String(x.id)===el.dataset.status);if(s)viewStatus(s);
+    });
+  }else if(tab==="channels"){
+    const items=channels.filter(c=>!q||(c.name||"").toLowerCase().includes(q)||(c.description||"").toLowerCase().includes(q));
+    let html="";
+    if(channelsError)html+='<div class="listerr">'+esc(channelsError)+' <button class="smallbtn" id="channelsRetryBtn">Try again</button></div>';
+    if(!items.length&&!channelsError)html+='<div class="empty">No channels yet.<br>Tap ＋ to make your channel.</div>';
+    if(!items.length&&channelsError&&q)html+='<div class="empty">No channel found for this search.</div>';
+    html+=items.map(c=>
+      '<div class="row" data-channel="'+esc(c.id)+'" role="button" tabindex="0">'+
+      avatarHTML(c.name,c.photo)+
+      '<span class="grow"><span class="name">'+esc(c.name||"Channel")+(c.isAdmin?' <span title="Admin channel">⭐</span>':"")+(c.mine?'<span class="chanlabel">Your channel</span>':"")+'</span>'+
+      '<span class="prev" style="display:block">'+esc(c.lastPost||c.description||"No posts yet")+'</span>'+
+      '<span class="prev" style="display:block">'+esc(followerText(c.followerCount))+"</span></span>"+
+      '<span class="meta">'+esc(fmtTime(c.lastAt))+
+      (c.mine?"":'<br><button class="followbtn'+(c.following?" following":"")+'" data-follow="'+esc(c.id)+'" aria-pressed="'+(c.following?"true":"false")+'">'+(c.following?"Following":"Follow")+"</button>")+
+      "</span></div>").join("");
+    wrap.innerHTML=html;
+    const retry=$("#channelsRetryBtn");
+    if(retry)retry.onclick=async()=>{try{await loadChannels(true);}catch(e){}};
+    wrap.querySelectorAll("[data-channel]").forEach(el=>{
+      const open=()=>{
+        const c=channels.find(x=>String(x.id)===el.dataset.channel);if(c)openChannel(c);
+      };
+      el.onclick=open;
+      el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};
+    });
+    wrap.querySelectorAll("[data-follow]").forEach(btn=>btn.onclick=async e=>{
+      e.stopPropagation();
+      const c=channels.find(x=>String(x.id)===btn.dataset.follow);
+      if(!c)return;
+      btn.disabled=true;
+      try{await toggleFollow(c);renderList();}
+      catch(err){channelsError=err.message;renderList();}
+    });
+  }else{
+    const items=calls.filter(c=>!q||(c.otherName||"").toLowerCase().includes(q));
+    if(!items.length){wrap.innerHTML='<div class="empty">No calls yet.<br>Open a chat and tap 📞 to call.</div>';return;}
+    wrap.innerHTML=items.map(c=>{
+      const arrow=c.direction==="outgoing"?"↗":(c.direction==="missed"?"↙":"↙");
+      const dur=c.durationSec?Math.floor(c.durationSec/60)+":"+String(c.durationSec%60).padStart(2,"0"):"";
+      return '<div class="row">'+avatarHTML(c.otherName,null)+
+        '<span class="grow"><span class="name">'+esc(c.otherName||"Call")+'</span>'+
+        '<span class="prev" style="display:block">'+arrow+" "+esc(c.status||c.direction||"")+(dur?" · "+dur:"")+"</span></span>"+
+        '<span class="meta">'+esc(fmtTime(c.startedAt))+"</span></div>";
+    }).join("");
+  }
+}
+
+/* ---------- Chat ---------- */
+async function openChat(conv){
+  current=conv;
+  $("#welcome").style.display="none";
+  $("#chatPane").classList.add("show");
+  $("#main").classList.add("open");
+  $("#chatTitle").textContent=conv.title||"Chat";
+  $("#chatAvatar").innerHTML=avatarHTML(conv.title,conv.photo,"sm");
+  $("#chatSub").textContent=conv.type==="group"?"Group":(conv.online?"online":"");
+  $("#callBtn").style.visibility=conv.type==="group"?"hidden":"visible";
+  renderList();
+  try{
+    await loadMessages(true);
+    await api("/api/chat/conversations/"+encodeURIComponent(conv.id)+"/read",{method:"POST",body:{}});
+    conv.unread=0;renderList();
+  }catch(e){$("#messages").innerHTML='<div class="empty">'+esc(e.message)+"</div>";}
+}
+$("#backBtn").onclick=()=>{$("#main").classList.remove("open");};
+
+async function loadMessages(scroll){
+  if(!current)return;
+  const d=await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/messages");
+  messages=d.messages||[];
+  renderMessages(scroll);
+}
+function renderMessages(scroll){
+  const box=$("#messages");
+  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
+  if(!messages.length){box.innerHTML='<div class="empty">No messages yet. Say hello 👋</div>';return;}
+  box.innerHTML=messages.map(m=>{
+    const mine=me&&String(m.senderId)===String(me.id);
+    let ticks="";
+    if(mine)ticks=m.readByOther?' <span class="ticks">✓✓</span>':' <span class="ticks grey">✓</span>';
+    return '<div class="msg'+(mine?" me":"")+'">'+
+      (!mine&&current&&current.type==="group"?'<div class="sender">'+esc(m.senderName||"")+"</div>":"")+
+      (m.image?'<img alt="Photo" src="'+esc(m.image)+'">':"")+
+      esc(m.body||"")+
+      '<span class="time">'+esc(fmtClock(m.createdAt))+ticks+"</span></div>";
+  }).join("");
+  if(scroll||nearBottom)box.scrollTop=box.scrollHeight;
+}
+async function sendMessage(body,image){
+  if(!current)return;
+  await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/messages",{method:"POST",body:{body:body||"",image:image||null}});
+  await loadMessages(true);await loadConversations(true);
+}
+$("#composer").onsubmit=async e=>{
+  e.preventDefault();
+  const text=$("#msgInput").value.trim();if(!text)return;
+  $("#msgInput").value="";
+  try{await sendMessage(text,null);}
+  catch(err){alert(err.message);$("#msgInput").value=text;}
+};
+$("#msgInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey&&enterToSend){e.preventDefault();$("#composer").requestSubmit();}
+});
+$("#photoBtn").onclick=()=>$("#photoInput").click();
+$("#photoInput").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const img=await compressImage(f,800);await sendMessage("",img);}
+  catch(err){alert(err.message||"Photo could not be sent.");}
+};
+function compressImage(file,maxPx){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);
+    const img=new Image();
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      let w=img.naturalWidth,h=img.naturalHeight;
+      const scale=Math.min(1,maxPx/Math.max(w,h));
+      w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale));
+      const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+      cv.getContext("2d").drawImage(img,0,0,w,h);
+      resolve(cv.toDataURL("image/jpeg",0.82));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("This photo could not be opened."));};
+    img.src=url;
+  });
+}
+
+/* ---------- Modal helpers ---------- */
+function openSheet(html){stopScanCamera();$("#sheet").innerHTML=html;$("#overlay").classList.add("show");}
+function closeSheet(){stopScanCamera();$("#overlay").classList.remove("show");}
+$("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeSheet();});
+function sheetErr(m){const el=$("#sheetErr");if(el)el.textContent=m||"";}
+
+/* ---------- New chat / people / groups ---------- */
+$("#fabBtn").onclick=()=>{
+  if(tab==="status")return openStatusPost();
+  if(tab==="channels")return openCreateChannel();
+  openPeople();
+};
+async function openPeople(){
+  openSheet('<h3>New chat</h3><p class="hint">Find a person by mobile number or name. Save people to see their status.</p>'+
+    '<label>Mobile number or name</label><input type="text" id="peopleSearch" placeholder="03xx xxxxxxx">'+
+    '<div id="peopleList" style="margin-top:12px"></div><p class="err" id="sheetErr"></p>'+
+    '<button class="btn alt" id="newGroupBtn">Make a group</button>'+
+    '<button class="btn alt" onclick="document.querySelector(\'#overlay\').classList.remove(\'show\')">Close</button>');
+  $("#newGroupBtn").onclick=openGroupCreate;
+  const input=$("#peopleSearch");
+  let timer=null;
+  const run=async()=>{
+    const q=input.value.trim();
+    try{
+      const d=await api("/api/chat/users?search="+encodeURIComponent(q));
+      renderPeople(d.users||[]);
+    }catch(e){sheetErr(e.message);}
+  };
+  input.oninput=()=>{clearTimeout(timer);timer=setTimeout(run,350);};
+  input.focus();run();
+}
+function renderPeople(users){
+  const box=$("#peopleList");if(!box)return;
+  if(!users.length){box.innerHTML='<div class="empty">No person found.<br>Check the number and try again.</div>';return;}
+  box.innerHTML=users.map(u=>
+    '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm")+
+    '<span style="flex:1;min-width:0"><b>'+esc(u.name)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+(u.online?" · online":(u.lastSeen?" · last seen "+esc(ago(u.lastSeen)):""))+(u.about?"<br>"+esc(u.about):"")+"</small></span>"+
+    '<button class="smallbtn" data-save="'+esc(u.id)+'">'+(u.saved?"Saved ✓":"Save")+"</button>"+
+    '<button class="smallbtn" data-chat="'+esc(u.id)+'">Chat</button></div>').join("");
+  box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{
+    const u=users.find(x=>String(x.id)===b.dataset.save);
+    try{
+      if(u.saved){await api("/api/chat/contacts/"+encodeURIComponent(u.id),{method:"DELETE"});u.saved=false;}
+      else{await api("/api/chat/contacts",{method:"POST",body:{userId:u.id}});u.saved=true;}
+      renderPeople(users);
+    }catch(e){sheetErr(e.message);}
+  });
+  box.querySelectorAll("[data-chat]").forEach(b=>b.onclick=async()=>{
+    const u=users.find(x=>String(x.id)===b.dataset.chat);
+    try{
+      const d=await api("/api/chat/conversations",{method:"POST",body:{userId:u.id}});
+      closeSheet();await loadConversations(true);
+      let conv=conversations.find(c=>String(c.id)===String(d.id));
+      if(!conv)conv={id:d.id,type:"dm",title:u.name,photo:u.photo,otherId:u.id,online:u.online};
+      openChat(conv);
+    }catch(e){sheetErr(e.message);}
+  });
+}
+async function openGroupCreate(){
+  openSheet('<h3>Make a group</h3><p class="hint">Pick people, then give the group a name.</p>'+
+    '<label>Group name</label><input type="text" id="groupName" maxlength="60">'+
+    '<label>Group photo (optional)</label><input type="file" id="groupPhoto" accept="image/*">'+
+    '<label>People</label><div id="groupPeople">Loading…</div><p class="err" id="sheetErr"></p>'+
+    '<button class="btn" id="createGroupBtn">Make group</button>'+
+    '<button class="btn alt" id="backPeopleBtn">Back</button>');
+  $("#backPeopleBtn").onclick=openPeople;
+  let users=[];
+  try{
+    const d=await api("/api/chat/users?search=");
+    users=d.users||[];
+    $("#groupPeople").innerHTML=users.length?users.map(u=>
+      '<label class="checkrow" style="color:#111b21;font-size:15px;margin:0"><input type="checkbox" value="'+esc(u.id)+'">'+avatarHTML(u.name,u.photo,"sm")+" "+esc(u.name)+' <small style="color:#667781">'+esc(u.phone||"")+"</small></label>").join("")
+      :'<div class="empty">No people yet. Save people first.</div>';
+  }catch(e){sheetErr(e.message);}
+  $("#createGroupBtn").onclick=async()=>{
+    const name=$("#groupName").value.trim();
+    const checked=Array.from(document.querySelectorAll("#groupPeople input:checked")).map(x=>x.value);
+    const ids=users.filter(u=>checked.includes(String(u.id))).map(u=>u.id);
+    if(!name)return sheetErr("Write a group name.");
+    if(!ids.length)return sheetErr("Pick at least one person.");
+    try{
+      let photo=null;
+      const f=$("#groupPhoto").files[0];
+      if(f)photo=await compressImage(f,400);
+      const d=await api("/api/chat/groups",{method:"POST",body:{name:name,memberIds:ids,photo:photo}});
+      closeSheet();await loadConversations(true);
+      const conv=conversations.find(c=>String(c.id)===String(d.id))||{id:d.id,type:"group",title:name,photo:photo};
+      openChat(conv);
+    }catch(e){sheetErr(e.message);}
+  };
+}
+
+/* ---------- Status ---------- */
+function openStatusPost(){
+  openSheet('<h3>My status</h3><p class="hint">People you saved can see it for 24 hours.</p>'+
+    '<label>Write something</label><textarea id="statusText" rows="3" maxlength="300"></textarea>'+
+    '<label>Photo (optional)</label><input type="file" id="statusPhoto" accept="image/*">'+
+    '<p class="err" id="sheetErr"></p><button class="btn" id="postStatusBtn">Put status</button>'+
+    '<button class="btn alt" onclick="document.querySelector(\'#overlay\').classList.remove(\'show\')">Close</button>');
+  $("#postStatusBtn").onclick=async()=>{
+    const text=$("#statusText").value.trim();
+    const f=$("#statusPhoto").files[0];
+    if(!text&&!f)return sheetErr("Write something or pick a photo.");
+    try{
+      const image=f?await compressImage(f,800):null;
+      await api("/api/chat/status",{method:"POST",body:{text:text,image:image}});
+      closeSheet();tab="status";
+      document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab==="status"));
+      await loadStatuses(true);
+    }catch(e){sheetErr(e.message);}
+  };
+}
+async function viewStatus(s){
+  openSheet('<div style="display:flex;gap:11px;align-items:center">'+avatarHTML(s.name,s.photo)+
+    '<span><b>'+esc(s.name)+'</b><br><small style="color:#667781">'+esc(ago(s.createdAt))+
+    (s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</small></span></div>"+
+    (s.image?'<img class="statusImg" alt="Status photo" src="'+esc(s.image)+'">':"")+
+    (s.text?'<p style="font-size:18px;line-height:1.5;margin:14px 0">'+esc(s.text)+"</p>":"")+
+    '<button class="btn alt" onclick="document.querySelector(\'#overlay\').classList.remove(\'show\')">Close</button>');
+  if(!s.mine){try{await api("/api/chat/status/"+encodeURIComponent(s.id)+"/view",{method:"POST",body:{}});}catch(e){}}
+}
+
+/* ---------- Channels ---------- */
+async function toggleFollow(c){
+  if(c.following){
+    await api("/api/chat/channels/"+encodeURIComponent(c.id)+"/follow",{method:"DELETE"});
+    c.following=false;
+    c.followerCount=Math.max(0,(Number(c.followerCount)||0)-1);
+  }else{
+    await api("/api/chat/channels/"+encodeURIComponent(c.id)+"/follow",{method:"POST",body:{}});
+    c.following=true;
+    c.followerCount=(Number(c.followerCount)||0)+1;
+  }
+  channelsError="";
+}
+function openCreateChannel(){
+  openSheet('<h3>Create channel</h3><p class="hint">People can follow your channel and see your posts.</p>'+
+    '<label>Channel name</label><input type="text" id="chanName" maxlength="60" placeholder="Channel name">'+
+    '<label>Description</label><textarea id="chanDesc" rows="3" maxlength="300" placeholder="What is this channel about?"></textarea>'+
+    '<label>Photo (optional)</label><input type="file" id="chanPhoto" accept="image/*">'+
+    '<p class="err" id="sheetErr"></p>'+
+    '<button class="btn" id="createChannelBtn">Create channel</button>'+
+    '<button class="btn alt" id="closeCreateChannelBtn">Close</button>');
+  $("#closeCreateChannelBtn").onclick=closeSheet;
+  $("#chanName").focus();
+  $("#createChannelBtn").onclick=async()=>{
+    const name=$("#chanName").value.trim();
+    if(!name)return sheetErr("Write a channel name.");
+    const btn=$("#createChannelBtn");btn.disabled=true;sheetErr("");
+    let createdId=null;
+    try{
+      let photo=null;
+      const f=$("#chanPhoto").files[0];
+      if(f)photo=await compressImage(f,400);
+      const d=await api("/api/chat/channels",{method:"POST",body:{name:name,description:$("#chanDesc").value.trim(),photo:photo}});
+      createdId=d&&d.id;
+    }catch(e){btn.disabled=false;sheetErr(e.message);return;}
+    closeSheet();
+    try{await loadChannels(true);}catch(e){renderList();return;}
+    const made=createdId!=null?channels.find(c=>String(c.id)===String(createdId)):null;
+    if(made)openChannel(made);
+  };
+}
+function channelHeadHTML(c){
+  return '<div style="display:flex;gap:11px;align-items:center">'+avatarHTML(c.name,c.photo)+
+    '<span style="flex:1;min-width:0"><b>'+esc(c.name||"Channel")+(c.isAdmin?' <span title="Admin channel">⭐</span>':"")+(c.mine?'<span class="chanlabel">Your channel</span>':"")+"</b>"+
+    '<br><small style="color:#667781">'+esc(followerText(c.followerCount))+"</small></span>"+
+    (c.mine?"":'<button class="followbtn'+(c.following?" following":"")+'" id="chanFollowBtn" aria-pressed="'+(c.following?"true":"false")+'">'+(c.following?"Following":"Follow")+"</button>")+
+    "</div>"+
+    (c.description?'<p class="hint" style="margin-top:10px">'+esc(c.description)+"</p>":"");
+}
+function openChannel(c){
+  currentChannel=c;
+  openSheet('<div id="chanHead">'+channelHeadHTML(c)+"</div>"+
+    '<div id="chanPosts"><div class="empty">Loading posts…</div></div>'+
+    (c.mine?
+      '<hr style="margin:16px 0;border:0;border-top:1px solid #e9edef"><h3>New post</h3>'+
+      '<label>Write a post</label><textarea id="chanPostText" rows="3" maxlength="2000" placeholder="Write for your followers"></textarea>'+
+      '<label>Photo (optional)</label><input type="file" id="chanPostPhoto" accept="image/*">'+
+      '<button class="btn" id="chanPostBtn">Post</button>'
+      :"")+
+    '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
+    '<button class="btn alt" id="closeChannelBtn">Close</button>');
+  $("#closeChannelBtn").onclick=closeSheet;
+  openChannelRefreshFollow(c);
+  const postBtn=$("#chanPostBtn");
+  if(postBtn)postBtn.onclick=async()=>{
+    const text=$("#chanPostText").value.trim();
+    const f=$("#chanPostPhoto").files[0];
+    if(!text&&!f)return sheetErr("Write something or pick a photo.");
+    postBtn.disabled=true;sheetErr("");$("#sheetOk").textContent="";
+    try{
+      const image=f?await compressImage(f,800):null;
+      await api("/api/chat/channels/"+encodeURIComponent(c.id)+"/posts",{method:"POST",body:{body:text,image:image}});
+    }catch(e){postBtn.disabled=false;sheetErr(e.message);return;}
+    $("#chanPostText").value="";$("#chanPostPhoto").value="";
+    postBtn.disabled=false;
+    $("#sheetOk").textContent="Posted ✓";
+    await loadChannelPosts(c);
+    try{
+      await loadChannels(tab==="channels");
+      const fresh=channels.find(x=>String(x.id)===String(c.id));
+      if(fresh&&currentChannel===c){
+        currentChannel=fresh;
+        const head=$("#chanHead");
+        if(head)head.innerHTML=channelHeadHTML(fresh);
+      }
+    }catch(e){/* post is saved; list error shows on the Channels tab */}
+  };
+  loadChannelPosts(c);
+}
+function openChannelRefreshFollow(c){
+  const followBtn=$("#chanFollowBtn");
+  if(!followBtn)return;
+  followBtn.onclick=async()=>{
+    followBtn.disabled=true;sheetErr("");
+    try{
+      await toggleFollow(c);
+      const head=$("#chanHead");
+      if(head&&currentChannel===c){head.innerHTML=channelHeadHTML(c);openChannelRefreshFollow(c);}
+      if(tab==="channels")renderList();
+    }catch(e){followBtn.disabled=false;sheetErr(e.message);}
+  };
+}
+async function loadChannelPosts(c){
+  const box=$("#chanPosts");
+  if(!box)return;
+  try{
+    const d=await api("/api/chat/channels/"+encodeURIComponent(c.id)+"/posts");
+    if(currentChannel!==c||!document.contains(box))return;
+    channelPosts=d.posts||[];
+    renderChannelPosts(c);
+  }catch(e){
+    if(currentChannel!==c||!document.contains(box))return;
+    box.innerHTML='<div class="listerr" style="margin-top:12px;border-radius:9px">'+esc(e.message)+' <button class="smallbtn" id="chanPostsRetryBtn">Try again</button></div>';
+    const retry=$("#chanPostsRetryBtn");
+    if(retry)retry.onclick=()=>{box.innerHTML='<div class="empty">Loading posts…</div>';loadChannelPosts(c);};
+  }
+}
+function renderChannelPosts(c){
+  const box=$("#chanPosts");
+  if(!box)return;
+  if(!channelPosts.length){
+    box.innerHTML='<div class="empty">No posts yet.'+(c.mine?"<br>Write your first post below.":"")+"</div>";
+    return;
+  }
+  const posts=channelPosts.slice().sort((a,b)=>{
+    const ta=new Date(a.createdAt).getTime(),tb=new Date(b.createdAt).getTime();
+    if(isNaN(ta)||isNaN(tb))return 0;
+    return tb-ta;
+  });
+  box.innerHTML=posts.map(p=>
+    '<div class="postcard">'+
+    (p.image?'<img alt="Post photo" src="'+esc(p.image)+'">':"")+
+    (p.body?'<div class="postbody">'+esc(p.body)+"</div>":"")+
+    '<div class="posttime">'+esc(fmtTime(p.createdAt))+"</div></div>").join("");
+}
+
+/* ---------- RONAQ AI ---------- */
+const ASSIST_TOPICS=["Account","QR login","Status","Group","Channel","Call","Install"];
+function renderAssistantMsgs(){
+  const box=$("#assistMsgs");
+  if(!box)return;
+  if(!assistantMsgs.length){
+    box.innerHTML='<div class="empty" style="padding:16px">Tap a topic below, or write your question.</div>';
+    return;
+  }
+  box.innerHTML=assistantMsgs.map(m=>
+    '<div class="msg'+(m.from==="me"?" me":"")+'">'+
+    (m.from==="me"?"":'<div class="sender">RONAQ AI</div>')+
+    esc(m.body)+"</div>").join("")+
+    (assistantBusy?'<div class="msg"><div class="sender">RONAQ AI</div>Writing…</div>':"");
+  box.scrollTop=box.scrollHeight;
+}
+async function sendAssistant(text){
+  const message=String(text||"").trim();
+  if(!message||assistantBusy)return;
+  assistantMsgs.push({from:"me",body:message});
+  assistantBusy=true;
+  renderAssistantMsgs();
+  const errEl=$("#assistErr");if(errEl)errEl.textContent="";
+  document.querySelectorAll(".chip,#assistSendBtn").forEach(b=>b.disabled=true);
+  try{
+    const d=await api("/api/chat/assistant",{method:"POST",body:{message:message,history:assistantMsgs.slice(-10).map(m=>({from:m.from,text:m.body}))}});
+    if(!d||!d.reply)throw new Error("Assistant did not send an answer. Please try again.");
+    assistantMsgs.push({from:"assistant",body:String(d.reply)+(d.aiConnected===false?"\n\n(AI key not connected yet — simple help answer)":"")});
+  }catch(e){
+    const el=$("#assistErr");
+    if(el)el.textContent=e.message;
+  }
+  assistantBusy=false;
+  document.querySelectorAll(".chip,#assistSendBtn").forEach(b=>b.disabled=false);
+  renderAssistantMsgs();
+}
+function openAssistant(fromSettings){
+  openSheet('<h3>🤖 RONAQ AI</h3>'+
+    '<p class="hint">Ask anything. If the AI key is not connected yet, simple help answers will come.</p>'+
+    '<div id="assistMsgs"></div>'+
+    '<div class="chiprow">'+ASSIST_TOPICS.map(t=>'<button class="chip" data-topic="'+esc(t)+'">'+esc(t)+"</button>").join("")+"</div>"+
+    '<div class="assistbar"><textarea id="assistInput" rows="1" placeholder="Write your question"></textarea>'+
+    '<button class="round" id="assistSendBtn" title="Send">➤</button></div>'+
+    '<p class="err" id="assistErr"></p>'+
+    (fromSettings?'<button class="btn alt" id="assistBackBtn">Back to Settings</button>':"")+
+    '<button class="btn alt" id="closeAssistantBtn">Close</button>');
+  renderAssistantMsgs();
+  document.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>sendAssistant(b.dataset.topic+" help"));
+  const send=()=>{
+    const input=$("#assistInput");
+    const text=input.value.trim();
+    if(!text)return;
+    input.value="";
+    sendAssistant(text);
+  };
+  $("#assistSendBtn").onclick=send;
+  $("#assistInput").addEventListener("keydown",e=>{
+    if(e.key==="Enter"&&!e.shiftKey&&enterToSend){e.preventDefault();send();}
+  });
+  const back=$("#assistBackBtn");
+  if(back)back.onclick=()=>openSettings();
+  $("#closeAssistantBtn").onclick=closeSheet;
+  $("#assistInput").focus();
+}
+$("#assistantBtn").onclick=()=>openAssistant(false);
+
+/* ---------- Settings (profile, privacy, notifications, account, devices, help) ---------- */
+function privacyOptionsHTML(){
+  return '<option value="everyone">Everyone</option><option value="contacts">My contacts</option><option value="nobody">Nobody</option>';
+}
+async function loadUserSettings(){
+  const status=$("#settingsStatus"),errEl=$("#settingsErr"),retry=$("#settingsRetryBtn");
+  const controls=["#setLastSeen","#setPhoto","#setStatus","#setNotifications","#saveSettingsBtn"];
+  try{
+    const d=await api("/api/chat/settings");
+    userSettings=d.settings||{};
+    const lastSeen=$("#setLastSeen"),photo=$("#setPhoto"),statusSel=$("#setStatus"),notif=$("#setNotifications");
+    if(!lastSeen)return;
+    if(["everyone","contacts","nobody"].includes(userSettings.privacyLastSeen))lastSeen.value=userSettings.privacyLastSeen;
+    if(["everyone","contacts","nobody"].includes(userSettings.privacyPhoto))photo.value=userSettings.privacyPhoto;
+    if(["everyone","contacts","nobody"].includes(userSettings.privacyStatus))statusSel.value=userSettings.privacyStatus;
+    notif.checked=userSettings.notifications===true||userSettings.notifications===1||userSettings.notifications==="1"||userSettings.notifications==="on"||userSettings.notifications==="true";
+    controls.forEach(sel=>{const el=$(sel);if(el)el.disabled=false;});
+    if(status)status.textContent="";
+    if(errEl)errEl.textContent="";
+    if(retry)retry.classList.add("hidden");
+  }catch(e){
+    if(status&&document.contains(status))status.textContent="";
+    if(errEl&&document.contains(errEl))errEl.textContent="Settings could not be loaded. "+e.message;
+    if(retry&&document.contains(retry))retry.classList.remove("hidden");
+  }
+}
+function openSettings(){
+  if(!me)return;
+  openSheet('<h3>Settings</h3>'+
+    '<div class="settings-sec" style="margin-top:8px"><h3>Profile</h3><div class="center" style="margin:10px">'+avatarHTML(me.name,me.photo)+"</div>"+
+    '<label>Name</label><input type="text" id="pfName" value="'+esc(me.name||"")+'">'+
+    '<label>About</label><input type="text" id="pfAbout" value="'+esc(me.about||"")+'" placeholder="Hello! I am using RONAQ Chat">'+
+    '<label>New photo (optional)</label><input type="file" id="pfPhoto" accept="image/*">'+
+    '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
+    '<button class="btn" id="saveProfileBtn">Save profile</button></div>'+
+    '<div class="settings-sec"><h3>Privacy</h3>'+
+    '<p class="hint" id="settingsStatus">Loading settings…</p>'+
+    '<label>Last seen</label><select id="setLastSeen" disabled>'+privacyOptionsHTML()+'</select>'+
+    '<label>Profile photo</label><select id="setPhoto" disabled>'+privacyOptionsHTML()+'</select>'+
+    '<label>Status</label><select id="setStatus" disabled>'+privacyOptionsHTML()+'</select></div>'+
+    '<div class="settings-sec"><h3>Notifications</h3>'+
+    '<div class="setrow"><span class="grow"><span class="setname">Notifications</span>'+
+    '<span class="sethint" style="display:block">Show notifications for new messages.</span></span>'+
+    '<input type="checkbox" id="setNotifications" disabled aria-label="Notifications"></div>'+
+    '<p class="err" id="settingsErr"></p><p class="okmsg" id="settingsOk"></p>'+
+    '<button class="btn alt hidden" id="settingsRetryBtn">Load settings again</button>'+
+    '<button class="btn" id="saveSettingsBtn" disabled>Save privacy and notifications</button></div>'+
+    '<div class="settings-sec"><h3>Chats</h3>'+
+    '<p class="hint">New messages are checked every few seconds.</p>'+
+    '<div class="setrow"><span class="grow"><span class="setname">Enter to send</span>'+
+    '<span class="sethint" style="display:block">On: Enter sends the message. Off: Enter makes a new line. This is saved on this device only.</span></span>'+
+    '<input type="checkbox" id="setEnterToSend" aria-label="Enter to send"'+(enterToSend?" checked":"")+'></div></div>'+
+    '<div class="settings-sec"><h3>Account</h3>'+
+    '<label>Mobile number</label><input type="text" value="'+esc(me.phone||"")+'" disabled>'+
+    '<label>Email</label><input type="text" value="'+esc(me.email||"")+'" disabled>'+
+    '<h4 style="margin:16px 0 6px">Change password</h4>'+
+    '<label>Old password</label><input type="password" id="oldPass" autocomplete="current-password">'+
+    '<label>New password</label><input type="password" id="newPass" autocomplete="new-password">'+
+    '<p class="err" id="acctErr"></p><p class="okmsg" id="acctOk"></p>'+
+    '<button class="btn alt" id="changePassBtn">Change password</button></div>'+
+    '<div class="settings-sec"><h3>Linked devices</h3>'+
+    '<p class="hint">Scan the QR code on your computer to log in there. You can remove a device any time.</p>'+
+    '<p class="securitynote">Only scan QR on your own computer. Never share QR photo.</p>'+
+    '<button class="btn alt" id="scanQrProfileBtn">Scan QR code</button>'+
+    '<h4 style="margin:16px 0 6px">Link with phone number</h4>'+
+    '<p class="hint">If the computer shows an 8-letter code, type it here.</p>'+
+    '<input type="text" id="linkApproveCode" placeholder="ABCD-EFGH" autocomplete="one-time-code" style="text-transform:uppercase;letter-spacing:2px">'+
+    '<button class="btn alt" id="linkApproveBtn">Link computer</button>'+
+    '<div id="devicesList" style="margin-top:10px">Loading…</div>'+
+    '<p class="err" id="devicesErr"></p><p class="okmsg" id="devicesOk"></p></div>'+
+    '<div class="settings-sec"><h3>Help</h3>'+
+    '<p class="hint">Ask the RONAQ AI, or open the download page.</p>'+
+    '<button class="btn alt" id="helpAssistantBtn">🤖 RONAQ AI</button>'+
+    '<a class="btn alt" href="download.html" style="text-align:center;text-decoration:none">Download page</a></div>'+
+    '<button class="btn alt" id="closeSettingsBtn">Close</button>');
+  $("#saveProfileBtn").onclick=async()=>{
+    try{
+      let photo=me.photo||null;
+      const f=$("#pfPhoto").files[0];
+      if(f)photo=await compressImage(f,400);
+      const d=await api("/api/chat/profile",{method:"POST",body:{name:$("#pfName").value.trim(),about:$("#pfAbout").value.trim(),photo:photo}});
+      if(d.user)me=d.user;else{me.name=$("#pfName").value.trim();me.about=$("#pfAbout").value.trim();me.photo=photo;}
+      $("#meLabel").textContent=me.name;$("#sheetOk").textContent="Saved ✓";
+    }catch(e){sheetErr(e.message);}
+  };
+  $("#changePassBtn").onclick=async()=>{
+    $("#acctErr").textContent="";$("#acctOk").textContent="";
+    try{
+      await api("/api/chat/password",{method:"POST",body:{oldPassword:$("#oldPass").value,newPassword:$("#newPass").value}});
+      $("#acctOk").textContent="Password changed ✓";$("#oldPass").value="";$("#newPass").value="";
+    }catch(e){$("#acctErr").textContent=e.message;}
+  };
+  $("#settingsRetryBtn").onclick=()=>{
+    $("#settingsStatus").textContent="Loading settings…";
+    $("#settingsErr").textContent="";
+    $("#settingsRetryBtn").classList.add("hidden");
+    loadUserSettings();
+  };
+  $("#saveSettingsBtn").onclick=async()=>{
+    const btn=$("#saveSettingsBtn");
+    btn.disabled=true;$("#settingsErr").textContent="";$("#settingsOk").textContent="";
+    const body={
+      privacyLastSeen:$("#setLastSeen").value,
+      privacyPhoto:$("#setPhoto").value,
+      privacyStatus:$("#setStatus").value,
+      notifications:$("#setNotifications").checked
+    };
+    try{
+      const d=await api("/api/chat/settings",{method:"POST",body:body});
+      userSettings=(d&&d.settings)||body;
+      const okEl=$("#settingsOk");if(okEl)okEl.textContent="Settings saved ✓";
+    }catch(e){const errEl=$("#settingsErr");if(errEl)errEl.textContent="Settings were not saved. "+e.message;}
+    btn.disabled=false;
+  };
+  $("#setEnterToSend").onchange=e=>{
+    enterToSend=!!e.target.checked;
+    localStorage.setItem("rc_enter_to_send",enterToSend?"1":"0");
+  };
+  $("#helpAssistantBtn").onclick=()=>openAssistant(true);
+  $("#closeSettingsBtn").onclick=closeSheet;
+  $("#scanQrProfileBtn").onclick=openScanQr;
+  $("#linkApproveBtn").onclick=async()=>{
+    const code=$("#linkApproveCode").value.trim();
+    if(!code){$("#devicesErr").textContent="Type the 8-letter code from the computer.";return;}
+    try{
+      await api("/api/chat/link/approve",{method:"POST",body:{code:code,deviceName:thisDeviceName()}});
+      $("#devicesOk").textContent="Computer linked ✓";$("#devicesErr").textContent="";
+      $("#linkApproveCode").value="";
+      loadDevices();
+    }catch(err){$("#devicesErr").textContent=err.message;}
+  };
+  loadDevices();
+  loadUserSettings();
+}
+$("#profileBtn").onclick=openSettings;
+$("#settingsBtn").onclick=openSettings;
+
+/* ---------- QR scan + linked devices ---------- */
+let scanStream=null,scanTimer=null,scanBusy=false,scanSession=0;
+function stopScanCamera(){
+  scanSession++;
+  clearInterval(scanTimer);scanTimer=null;
+  scanBusy=false;
+  if(scanStream){
+    scanStream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});
+    scanStream=null;
+  }
+  const video=document.querySelector("#scanVideo");
+  if(video)video.srcObject=null;
+}
+function thisDeviceName(){
+  const ua=navigator.userAgent||"";
+  const platform=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"";
+  let kind="";
+  if(/iPhone/i.test(ua))kind="iPhone";
+  else if(/iPad/i.test(ua))kind="iPad";
+  else if(/Android/i.test(ua))kind="Android phone";
+  else if(/Windows/i.test(ua))kind="Windows computer";
+  else if(/Macintosh|Mac OS/i.test(ua))kind="Mac computer";
+  else if(/Linux/i.test(ua))kind="Linux computer";
+  else kind=platform||"Device";
+  let browser="";
+  if(/Edg\//i.test(ua))browser="Edge";
+  else if(/Firefox\//i.test(ua))browser="Firefox";
+  else if(/Chrome\//i.test(ua))browser="Chrome";
+  else if(/Safari\//i.test(ua))browser="Safari";
+  return browser?kind+" · "+browser:kind;
+}
+function scanStatus(m){const el=$("#scanStatus");if(el)el.textContent=m||"";}
+async function approveQrLogin(qrId,approveCode,restartOnCancel){
+  if(!confirm("Log in on computer?")){
+    if(restartOnCancel)openScanQr();
+    else scanStatus("Cancelled. Computer was not logged in.");
+    return;
+  }
+  scanStatus("Logging in on computer…");
+  const manualBtn=$("#manualApproveBtn");
+  if(manualBtn)manualBtn.disabled=true;
+  try{
+    await api("/api/chat/qr/approve",{method:"POST",body:{qrId:qrId,approveCode:approveCode,deviceName:thisDeviceName()}});
+    stopScanCamera();
+    openSheet('<h3>Computer logged in ✓</h3><p class="hint">Your computer is now logged in to RONAQ Chat.</p>'+
+      '<p class="securitynote">Only scan QR on your own computer. Never share QR photo.</p>'+
+      '<button class="btn" id="qrSuccessCloseBtn">Close</button>');
+    $("#qrSuccessCloseBtn").onclick=closeSheet;
+  }catch(e){
+    if(manualBtn&&document.contains(manualBtn))manualBtn.disabled=false;
+    scanStatus(e.message);
+    sheetErr(e.message);
+  }
+}
+async function openScanQr(){
+  if(!me)return;
+  openSheet('<h3>Scan QR code</h3><p class="hint">Point your phone camera at the QR code on your computer.</p>'+
+    '<p class="securitynote">Only scan QR on your own computer. Never share QR photo.</p>'+
+    '<video id="scanVideo" autoplay playsinline muted></video>'+
+    '<p class="qrstatus" id="scanStatus">Opening camera…</p>'+
+    '<button class="btn alt" id="scanAgainBtn">Scan again</button>'+
+    '<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>Write code by hand</h3>'+
+    '<p class="hint">If the camera does not work, write the manual code from the computer screen and the approve code from the QR code.</p>'+
+    '<label>Manual code (QR ID)</label><input type="text" id="manualQrId" autocomplete="off">'+
+    '<label>Approve code</label><input type="text" id="manualApproveCode" autocomplete="off">'+
+    '<p class="err" id="sheetErr"></p>'+
+    '<button class="btn" id="manualApproveBtn">Log in on computer</button>'+
+    '<button class="btn alt" id="closeScanBtn">Close</button>');
+  const session=scanSession;
+  $("#closeScanBtn").onclick=closeSheet;
+  $("#scanAgainBtn").onclick=openScanQr;
+  $("#manualApproveBtn").onclick=()=>{
+    const qrId=$("#manualQrId").value.trim();
+    const approveCode=$("#manualApproveCode").value.trim();
+    if(!qrId||!approveCode){sheetErr("Write both the manual code and the approve code.");return;}
+    sheetErr("");
+    approveQrLogin(qrId,approveCode,false);
+  };
+  const video=$("#scanVideo");
+  const hasCamera=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+  if(!hasCamera){
+    video.classList.add("hidden");
+    scanStatus("Camera is not available in this browser. Camera needs HTTPS. Write the code by hand below.");
+    return;
+  }
+  if(!("BarcodeDetector" in window)){
+    video.classList.add("hidden");
+    scanStatus("This browser cannot read QR codes with the camera. Write the code by hand below.");
+    return;
+  }
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+  }catch(e){
+    if(session!==scanSession)return;
+    video.classList.add("hidden");
+    scanStatus(e&&e.name==="NotAllowedError"
+      ?"Please allow camera to scan the QR code, or write the code by hand below."
+      :"Camera could not open. Write the code by hand below.");
+    return;
+  }
+  if(session!==scanSession||!document.contains(video)){
+    stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});
+    return;
+  }
+  scanStream=stream;
+  video.srcObject=stream;
+  try{await video.play();}catch(e){}
+  if(session!==scanSession)return;
+  let detector;
+  try{detector=new BarcodeDetector({formats:["qr_code"]});}
+  catch(e){
+    try{detector=new BarcodeDetector();}
+    catch(e2){
+      stopScanCamera();
+      video.classList.add("hidden");
+      scanStatus("This browser cannot read QR codes with the camera. Write the code by hand below.");
+      return;
+    }
+  }
+  scanStatus("Point camera at the QR code on your computer.");
+  scanTimer=setInterval(async()=>{
+    if(session!==scanSession||scanBusy||!document.contains(video)||video.readyState<2)return;
+    scanBusy=true;
+    try{
+      const codes=await detector.detect(video);
+      if(session!==scanSession)return;
+      if(codes&&codes.length&&codes[0].rawValue){
+        let parsed=null;
+        try{parsed=JSON.parse(codes[0].rawValue);}catch(e){}
+        if(!parsed||!parsed.qrId||!parsed.approveCode){
+          scanStatus("This is not a RONAQ Chat login QR code.");
+        }else{
+          const qrId=String(parsed.qrId),approveCode=String(parsed.approveCode);
+          stopScanCamera();
+          approveQrLogin(qrId,approveCode,true);
+        }
+      }
+    }catch(e){/* keep scanning; one bad frame is not an error */}
+    scanBusy=false;
+  },500);
+}
+$("#scanQrBtn").onclick=openScanQr;
+
+async function loadDevices(){
+  const box=$("#devicesList");
+  if(!box)return;
+  try{
+    const d=await api("/api/chat/devices");
+    if(!document.contains(box))return;
+    const devices=d.devices||[];
+    if(!devices.length){
+      box.innerHTML='<div class="empty">No linked devices yet.</div>';
+      return;
+    }
+    box.innerHTML=devices.map(dev=>
+      '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(dev.name||"Device")+"</b>"+
+      (dev.current?' <span class="devicecurrent">This device</span>':"")+
+      '<br><small style="color:#667781">'+
+      (dev.createdAt?"Added "+esc(fmtTime(dev.createdAt)):"")+
+      (dev.lastSeen?" · Last seen "+esc(ago(dev.lastSeen)):"")+
+      '</small></span>'+
+      '<button class="smallbtn danger" data-revoke="'+esc(dev.id)+'">Remove</button></div>').join("");
+    box.querySelectorAll("[data-revoke]").forEach(btn=>btn.onclick=async()=>{
+      const dev=devices.find(x=>String(x.id)===btn.dataset.revoke);
+      if(!dev)return;
+      const question=dev.current
+        ?"Remove this device? This is this device, so you will be logged out here."
+        :"Remove this device? It will be logged out.";
+      if(!confirm(question))return;
+      btn.disabled=true;
+      const errEl=$("#devicesErr"),okEl=$("#devicesOk");
+      if(errEl)errEl.textContent="";
+      try{
+        await api("/api/chat/devices/revoke",{method:"POST",body:{deviceId:dev.id}});
+        if(dev.current){closeSheet();$("#logoutBtn").click();return;}
+        if(okEl&&document.contains(okEl))okEl.textContent="Device removed ✓";
+        loadDevices();
+      }catch(e){
+        btn.disabled=false;
+        if(errEl&&document.contains(errEl))errEl.textContent=e.message;
+      }
+    });
+  }catch(e){
+    if(document.contains(box))box.innerHTML='<div class="empty">'+esc(e.message)+"</div>";
+  }
+}
+
+/* ---------- Admin ---------- */
+$("#adminBtn").onclick=async()=>{
+  if(!me||!me.isAdmin)return;
+  openSheet('<h3>Admin</h3><p class="hint">You can see people and chats list. You cannot read private messages here.</p>'+
+    '<label>Send status to everyone</label><textarea id="bcText" rows="3" maxlength="300"></textarea>'+
+    '<button class="btn" id="bcBtn">Send to everyone</button>'+
+    '<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>People</h3><div id="adminUsers">Loading…</div>'+
+    '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
+    '<button class="btn alt" onclick="document.querySelector(\'#overlay\').classList.remove(\'show\')">Close</button>');
+  $("#bcBtn").onclick=async()=>{
+    const text=$("#bcText").value.trim();if(!text)return sheetErr("Write something first.");
+    try{await api("/api/chat/admin/broadcast",{method:"POST",body:{text:text}});$("#bcText").value="";$("#sheetOk").textContent="Sent to everyone ✓";}
+    catch(e){sheetErr(e.message);}
+  };
+  try{
+    const d=await api("/api/chat/admin/users");
+    const users=d.users||[];
+    const box=$("#adminUsers");
+    box.innerHTML=users.length?users.map(u=>
+      '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm")+
+      '<span style="flex:1;min-width:0"><b>'+esc(u.name)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+" · "+esc(u.email||"")+(u.online?" · online":"")+(u.disabled?" · off":"")+"</small></span>"+
+      '<button class="smallbtn'+(u.disabled?"":" danger")+'" data-disable="'+esc(u.id)+'" data-state="'+(u.disabled?"1":"0")+'">'+(u.disabled?"Turn on":"Turn off")+"</button></div>").join("")
+      :'<div class="empty">No people yet.</div>';
+    box.querySelectorAll("[data-disable]").forEach(b=>b.onclick=async()=>{
+      try{
+        const target=users.find(u=>String(u.id)===b.dataset.disable);
+        await api("/api/chat/admin/disable",{method:"POST",body:{userId:target?target.id:b.dataset.disable,disabled:b.dataset.state!=="1"}});
+        $("#adminBtn").click();
+      }catch(e){sheetErr(e.message);}
+    });
+  }catch(e){sheetErr(e.message);}
+};
+
+/* ---------- Voice calls (WebRTC) ---------- */
+let pc=null,localStream=null,callPeer=null,callStart=null,callTimerInt=null,incomingOffer=null,muted=false,pendingIce=[];
+const RTC_CFG={iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
+function signal(toUserId,type,data){
+  return api("/api/chat/call/signal",{method:"POST",body:{toUserId:toUserId,type:type,data:data||null}});
+}
+function showCall(name,state,incoming){
+  $("#callName").textContent=name||"Call";
+  $("#callAvatar").innerHTML=avatarHTML(name,null);
+  $("#callState").textContent=state;
+  $("#acceptBtn").classList.toggle("hidden",!incoming);
+  $("#muteBtn").classList.toggle("hidden",!!incoming);
+  $("#callOverlay").classList.add("show");
+}
+function startTimer(){
+  callStart=Date.now();
+  clearInterval(callTimerInt);
+  callTimerInt=setInterval(()=>{
+    const s=Math.floor((Date.now()-callStart)/1000);
+    $("#callTimer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  },500);
+}
+async function setupPeer(peerId){
+  localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+  pc=new RTCPeerConnection(RTC_CFG);
+  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  pc.ontrack=e=>{$("#remoteAudio").srcObject=e.streams[0];};
+  pc.onicecandidate=e=>{if(e.candidate)signal(peerId,"ice",e.candidate.toJSON()).catch(()=>{});};
+  pc.onconnectionstatechange=()=>{
+    if(pc&&(pc.connectionState==="connected")){$("#callState").textContent="Connected";startTimer();}
+    if(pc&&["failed","disconnected","closed"].includes(pc.connectionState))endCall(false);
+  };
+}
+function cleanupCall(){
+  clearInterval(callTimerInt);$("#callTimer").textContent="";
+  if(pc){try{pc.close();}catch(e){}pc=null;}
+  if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
+  $("#remoteAudio").srcObject=null;
+  callPeer=null;incomingOffer=null;muted=false;pendingIce=[];$("#muteBtn").textContent="🎤";
+  $("#callOverlay").classList.remove("show");
+}
+async function endCall(notify){
+  const peer=callPeer;
+  cleanupCall();
+  if(notify&&peer){try{await signal(peer,"end",null);}catch(e){}}
+  if(tab==="calls")loadCalls(true).catch(()=>{});
+}
+$("#callBtn").onclick=async()=>{
+  if(!current||current.type==="group")return;
+  const peerId=current.otherId;
+  if(!peerId){alert("Call is not ready for this chat.");return;}
+  callPeer=peerId;
+  showCall(current.title,"Calling…",false);
+  try{
+    await setupPeer(peerId);
+    const offer=await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await signal(peerId,"offer",pc.localDescription.toJSON());
+  }catch(e){
+    cleanupCall();
+    alert(e.name==="NotAllowedError"?"Please allow microphone to call.":e.message);
+  }
+};
+$("#acceptBtn").onclick=async()=>{
+  if(!incomingOffer)return;
+  const offer=incomingOffer;incomingOffer=null;
+  callPeer=offer.fromUserId;
+  $("#acceptBtn").classList.add("hidden");$("#muteBtn").classList.remove("hidden");
+  $("#callState").textContent="Connecting…";
+  try{
+    await setupPeer(callPeer);
+    await pc.setRemoteDescription(new RTCSessionDescription(offer.data));
+    for(const c of pendingIce){try{await pc.addIceCandidate(new RTCIceCandidate(c));}catch(e){}}
+    pendingIce=[];
+    const answer=await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await signal(callPeer,"answer",pc.localDescription.toJSON());
+  }catch(e){cleanupCall();alert(e.name==="NotAllowedError"?"Please allow microphone to call.":e.message);}
+};
+$("#endBtn").onclick=async()=>{
+  if(incomingOffer&&!pc){
+    const from=incomingOffer.fromUserId;cleanupCall();
+    try{await signal(from,"reject",null);}catch(e){}
+    return;
+  }
+  endCall(true);
+};
+$("#muteBtn").onclick=()=>{
+  if(!localStream)return;
+  muted=!muted;
+  localStream.getAudioTracks().forEach(t=>t.enabled=!muted);
+  $("#muteBtn").textContent=muted?"🔇":"🎤";
+};
+async function pollSignals(){
+  if(!me)return;
+  let d;
+  try{d=await api("/api/chat/call/poll");}catch(e){return;}
+  for(const s of (d.signals||[])){
+    try{
+      if(s.type==="offer"&&!pc){
+        incomingOffer=s;callPeer=s.fromUserId;
+        showCall(s.fromName||"Incoming call","Incoming voice call",true);
+      }else if(s.type==="answer"&&pc){
+        await pc.setRemoteDescription(new RTCSessionDescription(s.data));
+        for(const c of pendingIce){try{await pc.addIceCandidate(new RTCIceCandidate(c));}catch(e){}}
+        pendingIce=[];
+      }else if(s.type==="ice"&&s.data){
+        if(pc&&pc.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(s.data));
+        else pendingIce.push(s.data);
+      }else if(s.type==="end"||s.type==="reject"){
+        if(callPeer&&String(s.fromUserId)===String(callPeer)){
+          $("#callState").textContent=s.type==="reject"?"Call not answered":"Call ended";
+          setTimeout(()=>cleanupCall(),900);
+        }
+      }
+    }catch(e){/* ignore one bad signal */}
+  }
+}
+
+/* ---------- Install (only before login, never when installed) ---------- */
+function isStandalone(){return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}
+function updateInstallBox(){
+  const box=$("#installBox");if(!box)return;
+  box.style.display=(!me&&!token&&!isStandalone())?"block":"none";
+}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;updateInstallBox();});
+window.addEventListener("appinstalled",()=>{deferredInstall=null;updateInstallBox();});
+$("#installAuthBtn").onclick=async()=>{
+  if(!deferredInstall){location.href="download.html";return;}
+  deferredInstall.prompt();
+  try{await deferredInstall.userChoice;}catch(e){}
+  deferredInstall=null;updateInstallBox();
+};
+updateInstallBox();
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+
+/* ---------- Start ---------- */
+(async()=>{
+  if(!token)return;
+  try{
+    const d=await api("/api/chat/me");
+    me=d.user;enterApp();
+  }catch(e){
+    if(/not connected/i.test(e.message)){showBanner(true);}
+    else{token="";localStorage.removeItem("rc_token");}
+  }
+})();
+</script>
+</body>
+</html>

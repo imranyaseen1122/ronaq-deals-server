@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RONAQ Chat Download — Install RONAQ Chat</title>
+<meta name="description" content="Download and install RONAQ Chat. Chat, status, groups and voice calls with people you save by mobile number. Free install from your browser.">
+<meta name="theme-color" content="#075e54">
+<meta property="og:title" content="RONAQ Chat Download">
+<meta property="og:description" content="Install RONAQ Chat free from your browser. Chat, status, groups and voice calls.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ronaq-deals.vercel.app/chat-app/download.html">
+<meta property="og:image" content="https://ronaq-deals.vercel.app/chat-app/icon.svg">
+<link rel="canonical" href="https://ronaq-deals.vercel.app/chat-app/download.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111b21;background:#f0f2f5}
+header{background:#075e54;color:#fff;padding:44px 20px 36px;text-align:center}
+header img{width:92px;height:92px;border-radius:22px}
+h1{margin:14px 0 6px;font-size:34px}header p{margin:0;color:#cfe8e2}
+main{max-width:680px;margin:0 auto;padding:24px 18px 48px}
+.card{background:#fff;border-radius:14px;padding:22px;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+h2{margin-top:0;color:#075e54}ol{line-height:1.9;padding-left:22px}
+.big{display:block;text-align:center;background:#25d366;color:#fff;font-weight:800;font-size:20px;padding:17px;border-radius:30px;text-decoration:none;margin:18px 0}
+.big:hover{background:#128c7e}
+.note{background:#fff3cd;border:1px solid #ffe69c;color:#664d03;border-radius:10px;padding:14px;line-height:1.55}
+.features{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.features div{background:#e7f6f3;border-radius:10px;padding:14px;font-weight:600;color:#075e54}
+footer{text-align:center;color:#667781;font-size:14px;padding:20px}
+@media(max-width:520px){.features{grid-template-columns:1fr}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.svg" alt="RONAQ Chat logo">
+  <h1>RONAQ Chat Download</h1>
+  <p>Chat, status, groups and voice calls</p>
+</header>
+<main>
+  <a class="big" href="./" id="openBtn">⬇ Install RONAQ Chat</a>
+  <p style="text-align:center;margin-top:14px"><a class="big" href="./" id="loginBtn" style="background:#fff;color:#128c7e;border:2px solid #128c7e">Log in</a></p>
+  <p style="text-align:center;margin-top:10px"><a href="./" id="signupBtn">New here? Create account</a></p>
+
+  <section class="card">
+    <h2>What you can do</h2>
+    <div class="features">
+      <div>💬 Chat by mobile number</div>
+      <div>👥 Make groups</div>
+      <div>⭐ Status for 24 hours</div>
+      <div>📷 Send photos</div>
+      <div>📞 Voice calls</div>
+      <div>👤 Your own profile</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Install on Android phone</h2>
+    <ol>
+      <li>Open this page in <b>Chrome</b> on your phone.</li>
+      <li>Tap the green <b>Open / Install</b> button above.</li>
+      <li>Tap <b>Install</b> if Chrome shows it. If not, tap the <b>⋮ menu</b> (top right).</li>
+      <li>Tap <b>Add to Home screen</b>, then tap <b>Install / Add</b>.</li>
+      <li>RONAQ Chat will now be on your home screen like an app.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Install on computer</h2>
+    <ol>
+      <li>Open this page in <b>Chrome</b> or <b>Edge</b>.</li>
+      <li>Tap the green <b>Open / Install</b> button above.</li>
+      <li>Click the <b>install icon</b> in the address bar (right side), or open the browser menu.</li>
+      <li>Click <b>Install RONAQ Chat</b>.</li>
+      <li>RONAQ Chat will open in its own window on your computer.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Make your account</h2>
+    <ol>
+      <li>Open RONAQ Chat and tap <b>Create account</b>.</li>
+      <li>Write your name, mobile number, email and password.</li>
+      <li>We send a code to your email. Write that code in the app.</li>
+      <li>Find people by their mobile number and save them.</li>
+    </ol>
+  </section>
+
+  <p class="note"><b>Please note:</b> RONAQ Chat is not on Google Play yet. Install it free from this page using the steps above. Do not pay anyone for this app.</p>
+
+  <a class="big" href="./">Open RONAQ Chat</a>
+</main>
+<footer>RONAQ Chat</footer>
+<script>
+"use strict";
+let deferred=null;
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;});
+document.getElementById("openBtn").addEventListener("click",function(e){
+  if(deferred){e.preventDefault();deferred.prompt();}
+});
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
+</script>
+</body>
+</html>

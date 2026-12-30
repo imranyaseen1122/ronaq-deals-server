@@ -653,6 +653,11 @@ app.get('/api/pos/sales', requirePosAdmin, async (req, res) => {
 // Public pages
 // ---------------------------------------------------------------------------
 
+// RONAQ Chat (separate app, own tables; store routes untouched)
+const ronaqChatHandler = require('./chat-api/chat');
+app.all('/api/chat', ronaqChatHandler);
+app.all('/api/chat/*', ronaqChatHandler);
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => {
