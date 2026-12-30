@@ -92,6 +92,11 @@ async function requireUser(req) {
 function requireAdmin(user) {
   if (!L.isAdminEmail(user.email)) throw L.httpError(403, 'Sirf admin ke liye hai.');
 }
+// Blue verified tick from aliased columns (email used for the check only,
+// never included in any response).
+function badgeOf(email, granted) {
+  return L.isAdminEmail(email) || !!granted;
+}
 
 /* Permanent admin number lock (owner rule): the mobile number registered
  * with the admin email becomes permanent once verified. It can never be
@@ -511,7 +516,7 @@ async function listUsers(me, query) {
     const digits = search.replace(/[^\d+]/g, '');
     rows = (await L.q(
       `SELECT u.id, u.name, u.phone, u.about, u.photo, u.last_seen,
-              u.privacy_last_seen, u.privacy_photo,
+              u.privacy_last_seen, u.privacy_photo, u.email, u.badge_verified,
               (c.contact_id IS NOT NULL) AS saved
        FROM chat_users u
        LEFT JOIN chat_contacts c ON c.owner_id=$1 AND c.contact_id=u.id
@@ -523,7 +528,8 @@ async function listUsers(me, query) {
     // No search: people I saved.
     rows = (await L.q(
       `SELECT u.id, u.name, u.phone, u.about, u.photo, u.last_seen,
-              u.privacy_last_seen, u.privacy_photo, true AS saved
+              u.privacy_last_seen, u.privacy_photo, u.email, u.badge_verified,
+              true AS saved
        FROM chat_contacts c JOIN chat_users u ON u.id=c.contact_id
        WHERE c.owner_id=$1 AND u.verified=true AND u.disabled=false
        ORDER BY u.name ASC LIMIT 200`, [me.id])).rows;
@@ -540,6 +546,7 @@ async function listUsers(me, query) {
           online: seeLast ? L.isOnline(r.last_seen) : false,
           lastSeen: seeLast ? L.iso(r.last_seen) : null,
           saved: !!r.saved,
+          verifiedBadge: badgeOf(r.email, r.badge_verified),
         };
       }),
     },
@@ -572,6 +579,7 @@ async function listConversations(me) {
             ou.phone AS other_phone, ou.last_seen AS other_last_seen,
             ou.privacy_last_seen AS other_privacy_last_seen,
             ou.privacy_photo AS other_privacy_photo,
+            ou.email AS other_email, ou.badge_verified AS other_badge,
             (oc.contact_id IS NOT NULL) AS other_saved
      FROM chat_members m
      JOIN chat_conversations c ON c.id=m.conversation_id
@@ -613,6 +621,7 @@ async function listConversations(me) {
       lastAt: L.iso(lm.created_at || r.updated_at),
       unread: unreadRow.n || 0,
       otherId: r.type === 'direct' ? (r.other_id || null) : null,
+      verifiedBadge: r.type === 'direct' ? badgeOf(r.other_email, r.other_badge) : false,
       otherPhone: r.type === 'direct' ? (r.other_phone || null) : null,
       online: (r.type === 'direct' && seeLast) ? L.isOnline(r.other_last_seen) : false,
       lastSeen: (r.type === 'direct' && seeLast) ? L.iso(r.other_last_seen) : null,
@@ -705,8 +714,10 @@ async function listMessages(me, convId, query) {
             msg.audio_duration, msg.reply_to, msg.forwarded,
             msg.deleted_everyone, msg.created_at, msg.client_id,
             u.name AS sender_name, u.photo AS sender_photo,
+            u.email AS sender_email, u.badge_verified AS sender_badge,
             q.body AS quote_body, q.image AS quote_image, q.audio AS quote_audio,
-            q.deleted_everyone AS quote_deleted, qu.name AS quote_sender
+            q.deleted_everyone AS quote_deleted, qu.name AS quote_sender,
+            qu.email AS quote_email, qu.badge_verified AS quote_badge
      FROM chat_messages msg JOIN chat_users u ON u.id=msg.sender_id
      LEFT JOIN chat_messages q ON q.id=msg.reply_to
      LEFT JOIN chat_users qu ON qu.id=q.sender_id
@@ -745,6 +756,7 @@ async function listMessages(me, convId, query) {
           senderId: r.sender_id,
           senderName: r.sender_name,
           senderPhoto: r.sender_photo || null,
+          senderVerifiedBadge: badgeOf(r.sender_email, r.sender_badge),
           body: deleted ? '' : (r.body || ''),
           image: deleted ? null : (r.image || null),
           audio: deleted ? null : (r.audio || null),
@@ -754,6 +766,7 @@ async function listMessages(me, convId, query) {
           replyTo: (!deleted && r.reply_to) ? {
             id: r.reply_to,
             senderName: r.quote_sender || '',
+            senderVerifiedBadge: badgeOf(r.quote_email, r.quote_badge),
             body: r.quote_deleted ? 'This message was deleted'
               : (r.quote_body || (r.quote_audio ? '🎤 Voice message'
                 : (r.quote_image ? '📷 Photo' : ''))),
@@ -808,7 +821,8 @@ async function sendMessage(me, convId, body) {
     if (existing) {
       return { status: 200, body: { ok: true, id: existing.id, duplicate: true,
         message: { id: existing.id, clientId, senderId: me.id, senderName: me.name,
-          senderPhoto: me.photo || null, body: text, image, audio,
+          senderPhoto: me.photo || null, senderVerifiedBadge: L.hasVerifiedBadge(me),
+          body: text, image, audio,
           audioDuration: audio ? audioDuration : null, forwarded, deleted: false,
           replyTo: null, reactions: [], createdAt: L.iso(existing.created_at),
           readByMe: true, readByOther: false } } };
@@ -841,6 +855,7 @@ async function sendMessage(me, convId, body) {
       ok: true, id,
       message: {
         id, clientId, senderId: me.id, senderName: me.name, senderPhoto: me.photo || null,
+        senderVerifiedBadge: L.hasVerifiedBadge(me),
         body: text, image, audio, audioDuration: audio ? audioDuration : null,
         forwarded, deleted: false, replyTo: null, reactions: [],
         createdAt: L.iso(row.created_at),
@@ -908,7 +923,7 @@ async function conversationInfo(me, convId) {
   if (!conv) throw L.httpError(404, 'Conversation nahi mili.');
   const members = (await L.q(
     `SELECT u.id, u.name, u.phone, u.photo, u.about, u.last_seen,
-            u.privacy_photo, u.privacy_last_seen,
+            u.privacy_photo, u.privacy_last_seen, u.email, u.badge_verified,
             (ct.contact_id IS NOT NULL) AS saved
      FROM chat_members m JOIN chat_users u ON u.id=m.user_id
      LEFT JOIN chat_contacts ct ON ct.owner_id=$2 AND ct.contact_id=u.id
@@ -928,6 +943,7 @@ async function conversationInfo(me, convId) {
     online: privacyAllows(m.privacy_last_seen, m.saved, 'everyone')
       ? L.isOnline(m.last_seen) : false,
     saved: !!m.saved,
+    verifiedBadge: badgeOf(m.email, m.badge_verified),
   });
   return {
     status: 200,
@@ -942,6 +958,7 @@ async function conversationInfo(me, convId) {
       memberCount: members.length,
       members: members.map(shape),
       other: other ? shape(other) : null,
+      verifiedBadge: other ? badgeOf(other.email, other.badge_verified) : false,
       createdAt: L.iso(conv.created_at),
     },
   };
@@ -1002,8 +1019,11 @@ async function reportConversation(me, convId, body) {
 
 async function listCommunities(me) {
   const rows = (await L.q(
-    `SELECT id, owner_id, name, description, photo, announcement, updated_at
-     FROM chat_communities ORDER BY updated_at DESC LIMIT 100`, [])).rows;
+    `SELECT c.id, c.owner_id, c.name, c.description, c.photo, c.announcement,
+            c.updated_at, ou.email AS owner_email,
+            ou.badge_verified AS owner_badge
+     FROM chat_communities c JOIN chat_users ou ON ou.id=c.owner_id
+     ORDER BY c.updated_at DESC LIMIT 100`, [])).rows;
   const out = [];
   for (const r of rows) {
     const mc = (await L.q(
@@ -1020,6 +1040,7 @@ async function listCommunities(me) {
       photo: r.photo || null, announcement: r.announcement || '',
       memberCount: mc.n || 0, groupCount: gc.n || 0,
       joined, mine: r.owner_id === me.id,
+      ownerVerifiedBadge: badgeOf(r.owner_email, r.owner_badge),
       updatedAt: L.iso(r.updated_at),
       _sort: (joined ? 1e15 : 0) + new Date(r.updated_at).getTime(),
     });
@@ -1030,7 +1051,10 @@ async function listCommunities(me) {
 }
 
 async function communityDetail(me, communityId) {
-  const c = (await L.q('SELECT * FROM chat_communities WHERE id=$1', [communityId])).rows[0];
+  const c = (await L.q(
+    `SELECT c.*, ou.email AS owner_email, ou.badge_verified AS owner_badge
+     FROM chat_communities c JOIN chat_users ou ON ou.id=c.owner_id
+     WHERE c.id=$1`, [communityId])).rows[0];
   if (!c) throw L.httpError(404, 'Community nahi mili.');
   const joined = !!(await L.q(
     'SELECT 1 FROM chat_community_members WHERE community_id=$1 AND user_id=$2',
@@ -1060,6 +1084,7 @@ async function communityDetail(me, communityId) {
       id: c.id, name: c.name, description: c.description || '',
       photo: c.photo || null, announcement: c.announcement || '',
       memberCount: mc.n || 0, joined, mine: c.owner_id === me.id,
+      ownerVerifiedBadge: badgeOf(c.owner_email, c.owner_badge),
       groups: groups.map((g) => ({
         id: g.id, title: g.title || 'Group', photo: g.photo || null,
         memberCount: g.member_count || 0, iAmMember: !!g.i_am_member,
@@ -1180,6 +1205,7 @@ async function listStatus(me) {
   const rows = (await L.q(
     `SELECT s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at,
             u.name, u.photo, u.phone, u.email AS poster_email, u.privacy_photo,
+            u.badge_verified AS poster_badge,
             (ct.contact_id IS NOT NULL) AS poster_saved,
             COUNT(v.status_id)::int AS viewer_count
      FROM chat_status s JOIN chat_users u ON u.id=s.user_id
@@ -1191,7 +1217,7 @@ async function listStatus(me) {
        OR COALESCE(u.privacy_status, 'contacts')='everyone'
        OR (COALESCE(u.privacy_status, 'contacts')='contacts'
            AND ct.contact_id IS NOT NULL AND ct2.contact_id IS NOT NULL))
-     GROUP BY s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at, u.name, u.photo, u.phone, u.email, u.privacy_photo, ct.contact_id, ct2.contact_id
+     GROUP BY s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at, u.name, u.photo, u.phone, u.email, u.privacy_photo, u.badge_verified, ct.contact_id, ct2.contact_id
      ORDER BY s.created_at DESC LIMIT 200`, [me.id, L.adminEmail()])).rows;
   // Viewers list only for my own statuses.
   const myIds = rows.filter((r) => r.user_id === me.id).map((r) => r.id);
@@ -1199,12 +1225,14 @@ async function listStatus(me) {
   if (myIds.length) {
     const ph = myIds.map((_, i) => '$' + (i + 1)).join(',');
     const views = (await L.q(
-      `SELECT v.status_id, v.viewed_at, u.id, u.name, u.phone, u.photo
+      `SELECT v.status_id, v.viewed_at, u.id, u.name, u.phone, u.photo,
+              u.email, u.badge_verified
        FROM chat_status_views v JOIN chat_users u ON u.id=v.viewer_id
        WHERE v.status_id IN (${ph}) ORDER BY v.viewed_at DESC`, myIds)).rows;
     for (const v of views) {
       (viewersByStatus[v.status_id] = viewersByStatus[v.status_id] || []).push({
         id: v.id, name: v.name, phone: v.phone, photo: v.photo || null,
+        verifiedBadge: badgeOf(v.email, v.badge_verified),
         viewedAt: L.iso(v.viewed_at),
       });
     }
@@ -1223,6 +1251,7 @@ async function listStatus(me) {
         viewerCount: r.viewer_count || 0,
         mine: r.user_id === me.id,
         admin: L.isAdminEmail(r.poster_email), // boolean only, never the email
+        verifiedBadge: badgeOf(r.poster_email, r.poster_badge),
       })),
     },
   };
@@ -1246,6 +1275,7 @@ async function postStatus(me, body) {
         id, userId: me.id, name: me.name, phone: me.phone, photo: me.photo || null,
         text, image, createdAt: L.iso(row.created_at), expiresAt: L.iso(row.expires_at),
         viewers: [], viewerCount: 0, mine: true, admin: L.isAdminEmail(me.email),
+        verifiedBadge: L.hasVerifiedBadge(me),
       },
     },
   };
@@ -1281,7 +1311,9 @@ async function listCalls(me) {
   const rows = (await L.q(
     `SELECT c.id, c.caller_id, c.callee_id, c.status, c.kind, c.started_at, c.ended_at,
             cu.name AS caller_name, cu.photo AS caller_photo,
-            eu.name AS callee_name, eu.photo AS callee_photo
+            cu.email AS caller_email, cu.badge_verified AS caller_badge,
+            eu.name AS callee_name, eu.photo AS callee_photo,
+            eu.email AS callee_email, eu.badge_verified AS callee_badge
      FROM chat_calls c
      JOIN chat_users cu ON cu.id=c.caller_id
      JOIN chat_users eu ON eu.id=c.callee_id
@@ -1297,6 +1329,9 @@ async function listCalls(me) {
           otherId: outgoing ? r.callee_id : r.caller_id,
           otherName: outgoing ? r.callee_name : r.caller_name,
           otherPhoto: (outgoing ? r.callee_photo : r.caller_photo) || null,
+          otherVerifiedBadge: outgoing
+            ? badgeOf(r.callee_email, r.callee_badge)
+            : badgeOf(r.caller_email, r.caller_badge),
           direction: outgoing ? 'outgoing' : 'incoming',
           kind: r.kind || 'voice',
           status: r.status,
@@ -1373,7 +1408,8 @@ async function signal(me, body) {
 async function pollSignals(me) {
   const rows = (await L.q(
     `SELECT s.id, s.from_user_id, s.type, s.data, s.created_at,
-            u.name AS from_name, u.photo AS from_photo
+            u.name AS from_name, u.photo AS from_photo,
+            u.email AS from_email, u.badge_verified AS from_badge
      FROM chat_signals s JOIN chat_users u ON u.id=s.from_user_id
      WHERE s.to_user_id=$1 AND s.expires_at > now()
      ORDER BY s.created_at ASC LIMIT 50`, [me.id])).rows;
@@ -1388,7 +1424,9 @@ async function pollSignals(me) {
     body: {
       signals: rows.map((r) => ({
         id: r.id, fromUserId: r.from_user_id, fromName: r.from_name,
-        fromPhoto: r.from_photo || null, type: r.type,
+        fromPhoto: r.from_photo || null,
+        fromVerifiedBadge: badgeOf(r.from_email, r.from_badge),
+        type: r.type,
         data: r.data || {}, createdAt: L.iso(r.created_at),
       })),
     },
@@ -1434,6 +1472,7 @@ async function listChannels(me) {
   const rows = (await L.q(
     `SELECT ch.id, ch.owner_id, ch.name, ch.description, ch.photo,
             ch.is_admin, ch.created_at,
+            owner.email AS owner_email, owner.badge_verified AS owner_badge,
             COALESCE(fc.follower_count,0)::int AS follower_count,
             (mf.user_id IS NOT NULL) AS following
      FROM chat_channels ch
@@ -1466,6 +1505,7 @@ async function listChannels(me) {
         ownerId: r.owner_id,
         mine: r.owner_id === me.id,
         isAdmin: !!r.is_admin,
+        verifiedBadge: !!r.is_admin || badgeOf(r.owner_email, r.owner_badge),
         // Admin channels reach everyone: following is forced true.
         following: !!r.is_admin || r.owner_id === me.id || !!r.following,
         followerCount: r.follower_count || 0,
@@ -1834,10 +1874,10 @@ async function adminUsers(me) {
   requireAdmin(me);
   const users = (await L.q(
     `SELECT u.id, u.name, u.phone, u.email, u.about, u.photo, u.verified,
-            u.disabled, u.last_seen, u.created_at,
+            u.disabled, u.last_seen, u.created_at, u.badge_verified,
             COUNT(m.conversation_id)::int AS conversation_count
      FROM chat_users u LEFT JOIN chat_members m ON m.user_id=u.id
-     GROUP BY u.id, u.name, u.phone, u.email, u.about, u.photo, u.verified, u.disabled, u.last_seen, u.created_at ORDER BY u.created_at DESC LIMIT 500`)).rows;
+     GROUP BY u.id, u.name, u.phone, u.email, u.about, u.photo, u.verified, u.disabled, u.last_seen, u.created_at, u.badge_verified ORDER BY u.created_at DESC LIMIT 500`)).rows;
   const conversations = (await L.q(
     `SELECT c.id, c.type, c.title, c.created_at,
             COALESCE(mc.member_count,0)::int AS member_count,
@@ -1858,6 +1898,8 @@ async function adminUsers(me) {
           about: r.about || '', photo: r.photo || null,
           online: L.isOnline(r.last_seen), lastSeen: L.iso(r.last_seen),
           verified: !!r.verified, disabled: !!r.disabled, isAdmin: admin,
+          verifiedBadge: admin || !!r.badge_verified,
+          badgeGranted: !!r.badge_verified,
           createdAt: L.iso(r.created_at), conversationCount: r.conversation_count || 0,
         };
       }),
@@ -1881,6 +1923,24 @@ async function adminDisable(me, body) {
     [!!body.disabled, userId])).rows[0];
   if (!row) throw L.httpError(404, 'User nahi mila.');
   return { status: 200, body: { ok: true } };
+}
+
+async function adminVerifiedBadge(me, body) {
+  requireAdmin(me);
+  const userId = String(body.userId || '');
+  if (!userId) throw L.httpError(400, 'Choose a user.');
+  const target = (await L.q(
+    'SELECT id, email FROM chat_users WHERE id=$1', [userId])).rows[0];
+  if (!target) throw L.httpError(404, 'User not found.');
+  if (L.isAdminEmail(target.email)) {
+    // The admin account always keeps its blue tick.
+    return { status: 200, body: { ok: true, verifiedBadge: true, badgeGranted: true } };
+  }
+  const granted = !!body.verified;
+  await L.q(
+    'UPDATE chat_users SET badge_verified=$1, updated_at=now() WHERE id=$2',
+    [granted, userId]);
+  return { status: 200, body: { ok: true, verifiedBadge: granted, badgeGranted: granted } };
 }
 
 async function adminBroadcast(me, body) {
@@ -2048,6 +2108,8 @@ module.exports = async function handler(req, res) {
         result = await adminUsers(me);
       } else if (a === 'admin' && b === 'disable' && segments.length === 2 && method === 'POST') {
         result = await adminDisable(me, await readBody(req));
+      } else if (a === 'admin' && b === 'verified' && segments.length === 2 && method === 'POST') {
+        result = await adminVerifiedBadge(me, await readBody(req));
       } else if (a === 'admin' && b === 'broadcast' && segments.length === 2 && method === 'POST') {
         result = await adminBroadcast(me, await readBody(req));
       } else {

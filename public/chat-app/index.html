@@ -79,6 +79,7 @@ header.bar .title{font-size:20px;font-weight:700;flex:1}
 .row .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .prev{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .row .meta{text-align:right;font-size:12px;color:var(--muted)}
+.vbadge{display:inline-flex;width:16px;height:16px;margin-left:4px;vertical-align:-3px;flex:0 0 auto}.vbadge svg{width:100%;height:100%;display:block}
 .badge{background:var(--bright);color:#fff;min-width:20px;height:20px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;font-weight:700;margin-top:4px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bright);display:inline-block}
 .empty{padding:34px 22px;text-align:center;color:var(--muted);line-height:1.5}
@@ -522,6 +523,10 @@ input.bad{border-color:#b3261e!important}
 "use strict";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Blue verified tick (admin account always; others when admin grants it) */
+const VBADGE='<span class="vbadge" title="Verified" aria-label="Verified"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1d9bf0" d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82 1.89 3.19L12 21.04l3.4 1.46 1.89-3.2 3.61-.81-.34-3.69z"/><path fill="#fff" d="m9 16.2-3.5-3.5 1.4-1.4L9 13.4l6.1-6.1 1.4 1.4z"/></svg></span>';
+function badgeHTML(on){return on?VBADGE:"";}
+function setMeLabel(){const el=$("#meLabel");if(el)el.innerHTML=esc(me?me.name:"")+badgeHTML(me&&me.verifiedBadge);}
 let token=localStorage.getItem("rc_token")||"";
 let me=null, tab="chats", conversations=[], statuses=[], calls=[], current=null, messages=[];
 let channels=[], channelsError="", currentChannel=null, channelPosts=[];
@@ -951,7 +956,7 @@ $("#logoutBtn").onclick=()=>{
 async function enterApp(){
   stopQrLogin();stopLinkLogin();updateInstallBox();
   $("#auth").style.display="none";$("#app").classList.add("show");
-  $("#meLabel").textContent=me?me.name:"";
+  setMeLabel();
   $("#adminBtn").classList.toggle("hidden",!(me&&me.isAdmin));
   if((!conversations||!conversations.length)&&offlineCache.conversations&&offlineCache.conversations.length){
     conversations=offlineCache.conversations;renderList();
@@ -1065,7 +1070,7 @@ function renderList(){
     wrap.innerHTML=aiRow+items.map(c=>
       '<button class="row'+(current&&current.id===c.id?" active":"")+'" data-conv="'+esc(c.id)+'">'+
       avatarHTML(c.title,c.photo)+
-      '<span class="grow"><span class="name">'+esc(c.title||"Chat")+(c.type==="group"?" 👥":"")+(c.muted?' <span class="mutedicon" title="Muted">🔇</span>':"")+'</span>'+
+      '<span class="grow"><span class="name">'+esc(c.title||"Chat")+badgeHTML(c.verifiedBadge)+(c.type==="group"?" 👥":"")+(c.muted?' <span class="mutedicon" title="Muted">🔇</span>':"")+'</span>'+
       '<span class="prev" style="display:block">'+esc(c.lastMessage||"")+'</span></span>'+
       '<span class="meta">'+esc(fmtTime(c.lastAt))+
       (c.online?'<br><span class="dot" title="Online"></span>':"")+
@@ -1078,11 +1083,11 @@ function renderList(){
   }else if(tab==="status"){
     const items=statuses.filter(s=>!q||(s.name||"").toLowerCase().includes(q));
     let html='<button class="row" id="myStatusRow">'+avatarHTML(me&&me.name,me&&me.photo)+
-      '<span class="grow"><span class="name">My status</span><span class="prev" style="display:block">Tap to add status. It goes away after 24 hours.</span></span><span style="font-size:24px;color:#25d366">＋</span></button>';
+      '<span class="grow"><span class="name">My status'+badgeHTML(me&&me.verifiedBadge)+'</span><span class="prev" style="display:block">Tap to add status. It goes away after 24 hours.</span></span><span style="font-size:24px;color:#25d366">＋</span></button>';
     if(!items.length)html+='<div class="empty">No status yet.<br>You see status only from people you saved.</div>';
     html+=items.map(s=>
       '<button class="row" data-status="'+esc(s.id)+'"><span class="ring'+(s.admin?" admin":"")+'">'+avatarHTML(s.name,s.photo)+"</span>"+
-      '<span class="grow"><span class="name">'+esc(s.name)+(s.mine?" (you)":"")+'</span>'+
+      '<span class="grow"><span class="name">'+esc(s.name)+badgeHTML(s.verifiedBadge)+(s.mine?" (you)":"")+'</span>'+
       '<span class="prev" style="display:block">'+esc(ago(s.createdAt))+(s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</span></span></button>").join("");
     wrap.innerHTML=html;
     $("#myStatusRow").onclick=openStatusPost;
@@ -1098,7 +1103,7 @@ function renderList(){
     html+=items.map(c=>
       '<div class="row" data-channel="'+esc(c.id)+'" role="button" tabindex="0">'+
       avatarHTML(c.name,c.photo)+
-      '<span class="grow"><span class="name">'+esc(c.name||"Channel")+(c.isAdmin?' <span title="Admin channel">⭐</span>':"")+(c.mine?'<span class="chanlabel">Your channel</span>':"")+'</span>'+
+      '<span class="grow"><span class="name">'+esc(c.name||"Channel")+badgeHTML(c.verifiedBadge||c.isAdmin)+(c.mine?'<span class="chanlabel">Your channel</span>':"")+'</span>'+
       '<span class="prev" style="display:block">'+esc(c.lastPost||c.description||"No posts yet")+'</span>'+
       '<span class="prev" style="display:block">'+esc(followerText(c.followerCount))+"</span></span>"+
       '<span class="meta">'+esc(fmtTime(c.lastAt))+
@@ -1130,7 +1135,7 @@ function renderList(){
     html+=items.map(c=>
       '<div class="row" data-community="'+esc(c.id)+'" role="button" tabindex="0">'+
       avatarHTML(c.name,c.photo)+
-      '<span class="grow"><span class="name">'+esc(c.name||"Community")+(c.mine?'<span class="chanlabel">Your community</span>':"")+'</span>'+
+      '<span class="grow"><span class="name">'+esc(c.name||"Community")+badgeHTML(c.ownerVerifiedBadge)+(c.mine?'<span class="chanlabel">Your community</span>':"")+'</span>'+
       '<span class="prev" style="display:block">'+esc(c.announcement||c.description||"No announcement yet")+'</span>'+
       '<span class="prev" style="display:block">'+esc(c.memberCount)+" members · "+esc(c.groupCount)+" groups"+(c.joined?" · Joined":"")+"</span></span>"+
       '<span class="meta">'+esc(fmtTime(c.updatedAt))+"</span></div>").join("");
@@ -1149,7 +1154,7 @@ function renderList(){
       const arrow=c.direction==="outgoing"?"↗":(c.direction==="missed"?"↙":"↙");
       const dur=c.durationSec?Math.floor(c.durationSec/60)+":"+String(c.durationSec%60).padStart(2,"0"):"";
       return '<div class="row">'+avatarHTML(c.otherName,null)+
-        '<span class="grow"><span class="name">'+esc(c.otherName||"Call")+'</span>'+
+        '<span class="grow"><span class="name">'+esc(c.otherName||"Call")+badgeHTML(c.otherVerifiedBadge)+'</span>'+
         '<span class="prev" style="display:block">'+arrow+" "+(c.kind==="video"?"📹 ":"")+esc(c.status||c.direction||"")+(dur?" · "+dur:"")+"</span></span>"+
         '<span class="meta">'+esc(fmtTime(c.startedAt))+"</span></div>";
     }).join("");
@@ -1162,7 +1167,7 @@ async function openChat(conv){
   $("#welcome").style.display="none";
   $("#chatPane").classList.add("show");
   $("#main").classList.add("open");
-  $("#chatTitle").textContent=conv.title||"Chat";
+  $("#chatTitle").innerHTML=esc(conv.title||"Chat")+badgeHTML(conv.verifiedBadge);
   $("#chatAvatar").innerHTML=avatarHTML(conv.title,conv.photo,"sm");
   $("#chatSub").textContent=conv.type==="group"?"Group":(conv.online?"online":"RONAQ Chat");
   $("#callBtn").style.visibility=conv.type==="group"?"hidden":"visible";
@@ -1197,7 +1202,7 @@ async function openChatMenu(){
   try{info=await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/info");}
   catch(e){alert(e.message);return;}
   const isGroup=info.type==="group";
-  openSheet('<h3>'+esc(info.title||"Chat")+'</h3>'+
+  openSheet('<h3>'+esc(info.title||"Chat")+badgeHTML(info.verifiedBadge)+'</h3>'+
     '<div class="menulist">'+
     '<button type="button" id="menuInfo">ℹ '+(isGroup?"Group info":"View contact")+'</button>'+
     '<button type="button" id="menuMute">'+(info.muted?"🔔 Unmute notifications":"🔕 Mute notifications")+'</button>'+
@@ -1255,13 +1260,13 @@ async function openChatMenu(){
 function openChatInfo(info){
   const isGroup=info.type==="group";
   const head='<div style="text-align:center">'+avatarHTML(info.title,info.photo)+
-    '<h3 style="margin:10px 0 2px">'+esc(info.title||"Chat")+'</h3>'+
+    '<h3 style="margin:10px 0 2px">'+esc(info.title||"Chat")+badgeHTML(info.verifiedBadge)+'</h3>'+
     '<p class="hint">'+(isGroup?esc(info.memberCount)+" members"
       :esc((info.other&&info.other.phone)||""))+"</p>"+
     (!isGroup&&info.other&&info.other.about?'<p>'+esc(info.other.about)+"</p>":"")+"</div>";
   const members=isGroup?'<label>Members</label><div class="menulist">'+
     (info.members||[]).map(m=>'<button type="button" disabled style="opacity:1">'+
-      avatarHTML(m.name,m.photo,"sm")+'<span style="flex:1">'+esc(m.name)+
+      avatarHTML(m.name,m.photo,"sm")+'<span style="flex:1">'+esc(m.name)+badgeHTML(m.verifiedBadge)+
       '<br><small style="color:#667781">'+esc(m.phone||"")+(m.online?" · online":"")+"</small></span></button>").join("")+"</div>":"";
   openSheet(head+members+'<button class="btn alt" id="infoClose">Close</button>');
   $("#infoClose").onclick=closeSheet;
@@ -1299,7 +1304,7 @@ async function openCommunity(c){
   catch(e){alert(e.message);return;}
   const groups=myGroups().filter(g=>!(d.groups||[]).some(x=>String(x.id)===String(g.id)));
   openSheet('<div style="text-align:center">'+avatarHTML(d.name,d.photo)+
-    '<h3 style="margin:10px 0 2px">'+esc(d.name)+'</h3>'+
+    '<h3 style="margin:10px 0 2px">'+esc(d.name)+badgeHTML(d.ownerVerifiedBadge)+'</h3>'+
     '<p class="hint">'+esc(d.memberCount)+" members"+(d.description?" · "+esc(d.description):"")+"</p></div>"+
     (d.announcement?'<label>Announcement</label><div class="annbox">'+esc(d.announcement)+"</div>"
       :'<p class="hint">No announcement yet.</p>')+
@@ -1411,8 +1416,8 @@ function renderMessages(scroll){
       inner='<span class="deleted">🚫 This message was deleted</span>';
     }else{
       if(m.forwarded)inner+='<span class="fwd">↪ Forwarded</span>';
-      if(m.replyTo)inner+='<div class="quote"><b>'+esc(m.replyTo.senderName||"")+'</b><span>'+esc(m.replyTo.body||"")+"</span></div>";
-      if(!mine&&current&&current.type==="group")inner+='<div class="sender">'+esc(m.senderName||"")+"</div>";
+      if(m.replyTo)inner+='<div class="quote"><b>'+esc(m.replyTo.senderName||"")+badgeHTML(m.replyTo.senderVerifiedBadge)+'</b><span>'+esc(m.replyTo.body||"")+"</span></div>";
+      if(!mine&&current&&current.type==="group")inner+='<div class="sender">'+esc(m.senderName||"")+badgeHTML(m.senderVerifiedBadge)+"</div>";
       if(m.image)inner+='<img alt="Photo" src="'+esc(m.image)+'">';
       if(m.audio)inner+=voiceHTML(m);
       inner+=linkCardHTML(m.body||"")+esc(m.body||"");
@@ -1679,7 +1684,7 @@ function renderPeople(users){
   if(!users.length){box.innerHTML='<div class="empty">No person found.<br>Check the number and try again.</div>';return;}
   box.innerHTML=users.map(u=>
     '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm")+
-    '<span style="flex:1;min-width:0"><b>'+esc(u.name)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+(u.online?" · online":(u.lastSeen?" · last seen "+esc(ago(u.lastSeen)):""))+(u.about?"<br>"+esc(u.about):"")+"</small></span>"+
+    '<span style="flex:1;min-width:0"><b>'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+(u.online?" · online":(u.lastSeen?" · last seen "+esc(ago(u.lastSeen)):""))+(u.about?"<br>"+esc(u.about):"")+"</small></span>"+
     '<button class="smallbtn" data-save="'+esc(u.id)+'">'+(u.saved?"Saved ✓":"Save")+"</button>"+
     '<button class="smallbtn" data-chat="'+esc(u.id)+'">Chat</button></div>').join("");
   box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{
@@ -1696,7 +1701,7 @@ function renderPeople(users){
       const d=await api("/api/chat/conversations",{method:"POST",body:{userId:u.id}});
       closeSheet();await loadConversations(true);
       let conv=conversations.find(c=>String(c.id)===String(d.id));
-      if(!conv)conv={id:d.id,type:"dm",title:u.name,photo:u.photo,otherId:u.id,online:u.online};
+      if(!conv)conv={id:d.id,type:"dm",title:u.name,photo:u.photo,otherId:u.id,online:u.online,verifiedBadge:u.verifiedBadge};
       openChat(conv);
     }catch(e){sheetErr(e.message);}
   });
@@ -1714,7 +1719,7 @@ async function openGroupCreate(){
     const d=await api("/api/chat/users?search=");
     users=d.users||[];
     $("#groupPeople").innerHTML=users.length?users.map(u=>
-      '<label class="checkrow" style="color:#111b21;font-size:15px;margin:0"><input type="checkbox" value="'+esc(u.id)+'">'+avatarHTML(u.name,u.photo,"sm")+" "+esc(u.name)+' <small style="color:#667781">'+esc(u.phone||"")+"</small></label>").join("")
+      '<label class="checkrow" style="color:#111b21;font-size:15px;margin:0"><input type="checkbox" value="'+esc(u.id)+'">'+avatarHTML(u.name,u.photo,"sm")+" "+esc(u.name)+badgeHTML(u.verifiedBadge)+' <small style="color:#667781">'+esc(u.phone||"")+"</small></label>").join("")
       :'<div class="empty">No people yet. Save people first.</div>';
   }catch(e){sheetErr(e.message);}
   $("#createGroupBtn").onclick=async()=>{
@@ -1757,7 +1762,7 @@ function openStatusPost(){
 }
 async function viewStatus(s){
   openSheet('<div style="display:flex;gap:11px;align-items:center">'+avatarHTML(s.name,s.photo)+
-    '<span><b>'+esc(s.name)+'</b><br><small style="color:#667781">'+esc(ago(s.createdAt))+
+    '<span><b>'+esc(s.name)+badgeHTML(s.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(ago(s.createdAt))+
     (s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</small></span></div>"+
     (s.image?'<img class="statusImg" alt="Status photo" src="'+esc(s.image)+'">':"")+
     (s.text?'<p style="font-size:18px;line-height:1.5;margin:14px 0">'+esc(s.text)+"</p>":"")+
@@ -1808,7 +1813,7 @@ function openCreateChannel(){
 }
 function channelHeadHTML(c){
   return '<div style="display:flex;gap:11px;align-items:center">'+avatarHTML(c.name,c.photo)+
-    '<span style="flex:1;min-width:0"><b>'+esc(c.name||"Channel")+(c.isAdmin?' <span title="Admin channel">⭐</span>':"")+(c.mine?'<span class="chanlabel">Your channel</span>':"")+"</b>"+
+    '<span style="flex:1;min-width:0"><b>'+esc(c.name||"Channel")+badgeHTML(c.verifiedBadge||c.isAdmin)+(c.mine?'<span class="chanlabel">Your channel</span>':"")+"</b>"+
     '<br><small style="color:#667781">'+esc(followerText(c.followerCount))+"</small></span>"+
     (c.mine?"":'<button class="followbtn'+(c.following?" following":"")+'" id="chanFollowBtn" aria-pressed="'+(c.following?"true":"false")+'">'+(c.following?"Following":"Follow")+"</button>")+
     "</div>"+
@@ -1996,7 +2001,7 @@ async function loadUserSettings(){
 function openSettings(){
   if(!me)return;
   openSheet('<h3>Settings</h3>'+
-    '<div class="settings-sec" style="margin-top:8px"><h3>Profile</h3><div class="center" style="margin:10px">'+avatarHTML(me.name,me.photo)+"</div>"+
+    '<div class="settings-sec" style="margin-top:8px"><h3>Profile</h3><div class="center" style="margin:10px">'+avatarHTML(me.name,me.photo)+'<div style="font-weight:600;margin-top:6px">'+esc(me.name||"")+badgeHTML(me.verifiedBadge)+"</div></div>"+
     '<label>Name</label><input type="text" id="pfName" value="'+esc(me.name||"")+'">'+
     '<label>About</label><input type="text" id="pfAbout" value="'+esc(me.about||"")+'" placeholder="Hello! I am using RONAQ Chat">'+
     '<label>New photo (optional)</label><input type="file" id="pfPhoto" accept="image/*">'+
@@ -2048,7 +2053,7 @@ function openSettings(){
       if(f)photo=await compressImage(f,400);
       const d=await api("/api/chat/profile",{method:"POST",body:{name:$("#pfName").value.trim(),about:$("#pfAbout").value.trim(),photo:photo}});
       if(d.user)me=d.user;else{me.name=$("#pfName").value.trim();me.about=$("#pfAbout").value.trim();me.photo=photo;}
-      $("#meLabel").textContent=me.name;$("#sheetOk").textContent="Saved ✓";
+      setMeLabel();$("#sheetOk").textContent="Saved ✓";
     }catch(e){sheetErr(e.message);}
   };
   $("#changePassBtn").onclick=async()=>{
@@ -2311,9 +2316,17 @@ $("#adminBtn").onclick=async()=>{
     const box=$("#adminUsers");
     box.innerHTML=users.length?users.map(u=>
       '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm")+
-      '<span style="flex:1;min-width:0"><b>'+esc(u.name)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+" · "+esc(u.email||"")+(u.online?" · online":"")+(u.disabled?" · off":"")+"</small></span>"+
+      '<span style="flex:1;min-width:0"><b>'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+" · "+esc(u.email||"")+(u.online?" · online":"")+(u.disabled?" · off":"")+"</small></span>"+
+      (u.isAdmin?"":'<button class="smallbtn" data-badge="'+esc(u.id)+'" data-state="'+(u.badgeGranted?"1":"0")+'">'+(u.badgeGranted?"Remove tick":"Give blue tick")+"</button>")+
       '<button class="smallbtn'+(u.disabled?"":" danger")+'" data-disable="'+esc(u.id)+'" data-state="'+(u.disabled?"1":"0")+'">'+(u.disabled?"Turn on":"Turn off")+"</button></div>").join("")
       :'<div class="empty">No people yet.</div>';
+    box.querySelectorAll("[data-badge]").forEach(b=>b.onclick=async()=>{
+      try{
+        const target=users.find(u=>String(u.id)===b.dataset.badge);
+        await api("/api/chat/admin/verified",{method:"POST",body:{userId:target?target.id:b.dataset.badge,verified:b.dataset.state!=="1"}});
+        $("#adminBtn").click();
+      }catch(e){sheetErr(e.message);}
+    });
     box.querySelectorAll("[data-disable]").forEach(b=>b.onclick=async()=>{
       try{
         const target=users.find(u=>String(u.id)===b.dataset.disable);
@@ -2330,9 +2343,9 @@ const RTC_CFG={iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
 function signal(toUserId,type,data){
   return api("/api/chat/call/signal",{method:"POST",body:{toUserId:toUserId,type:type,data:data||null}});
 }
-function showCall(name,state,incoming,kind){
+function showCall(name,state,incoming,kind,badge){
   callKind=kind==="video"?"video":"voice";
-  $("#callName").textContent=name||"Call";
+  $("#callName").innerHTML=esc(name||"Call")+badgeHTML(badge);
   $("#callAvatar").innerHTML=avatarHTML(name,null);
   $("#callState").textContent=state;
   $("#acceptBtn").classList.toggle("hidden",!incoming);
@@ -2387,7 +2400,7 @@ async function startCall(kind){
   const peerId=current.otherId;
   if(!peerId){alert("Call is not ready for this chat.");return;}
   callPeer=peerId;
-  showCall(current.title,kind==="video"?"Video calling…":"Calling…",false,kind);
+  showCall(current.title,kind==="video"?"Video calling…":"Calling…",false,kind,current.verifiedBadge);
   try{
     await setupPeer(peerId,kind);
     const offer=await pc.createOffer();
@@ -2448,7 +2461,7 @@ async function pollSignals(){
         incomingOffer=s;callPeer=s.fromUserId;
         const kind=(s.data&&s.data.kind)==="video"?"video":"voice";
         showCall(s.fromName||"Incoming call",
-          kind==="video"?"Incoming video call":"Incoming voice call",true,kind);
+          kind==="video"?"Incoming video call":"Incoming voice call",true,kind,s.fromVerifiedBadge);
       }else if(s.type==="answer"&&pc){
         await pc.setRemoteDescription(new RTCSessionDescription(s.data));
         for(const c of pendingIce){try{await pc.addIceCandidate(new RTCIceCandidate(c));}catch(e){}}
@@ -2498,7 +2511,7 @@ if("serviceWorker" in navigator){
     const d=await api("/api/chat/me");
     me=d.user;saveOfflineCache();
     if(!offlineCache.me||$("#app").classList.contains("show")===false)enterApp();
-    else{$("#meLabel").textContent=me.name;$("#adminBtn").classList.toggle("hidden",!me.isAdmin);refreshAll().catch(()=>{});flushOutbox();}
+    else{setMeLabel();$("#adminBtn").classList.toggle("hidden",!me.isAdmin);refreshAll().catch(()=>{});flushOutbox();}
   }catch(e){
     if(e&&e.isNetwork){
       showBanner(true,"No internet. Showing saved chats.");

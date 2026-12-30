@@ -203,6 +203,9 @@ const SCHEMA = [
   `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS privacy_photo TEXT DEFAULT 'everyone'`,
   `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS privacy_status TEXT DEFAULT 'contacts'`,
   `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS notifications BOOLEAN DEFAULT true`,
+  // Blue verified tick granted by the admin. The admin account itself
+  // always shows the tick (by email match, never exposed).
+  `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS badge_verified BOOLEAN NOT NULL DEFAULT false`,
   // Channels: one-way broadcast. Only the owner posts; followers read.
   // is_admin channels (created by the admin account) reach everyone.
   `CREATE TABLE IF NOT EXISTS chat_channels (
@@ -583,6 +586,12 @@ function clientIp(req) {
 
 /* ---------------- shaping ---------------- */
 
+function hasVerifiedBadge(row) {
+  // Blue tick: admin account always; others only when admin granted it.
+  // Accepts a user row (email + badge_verified). Email is never returned.
+  if (!row) return false;
+  return isAdminEmail(row.email) || !!row.badge_verified;
+}
 function publicUser(row) {
   // Own-account shape (includes own email, per contract). isAdmin is a
   // boolean only; the admin email itself is never added anywhere.
@@ -594,6 +603,7 @@ function publicUser(row) {
     about: row.about || '',
     photo: row.photo || null,
     isAdmin: isAdminEmail(row.email),
+    verifiedBadge: hasVerifiedBadge(row),
   };
 }
 function isOnline(lastSeen) {
@@ -609,5 +619,5 @@ module.exports = {
   newCode, codeHash, secretHash, secretMatches, sendEmail, sendCodeEmail, queueEmail,
   directEmailConfigured,
   cleanEmail, cleanPhone, cleanName, cleanPassword, cleanImage, cleanAudio, CAPS,
-  rateLimit, clientIp, publicUser, isOnline, iso,
+  rateLimit, clientIp, publicUser, hasVerifiedBadge, isOnline, iso,
 };
