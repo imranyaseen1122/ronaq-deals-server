@@ -127,6 +127,7 @@
   if (grid) {
     loadProducts();
     loadFlashSale();
+    loadRackAndCategories();
   }
 
   function loadProducts() {
@@ -330,6 +331,119 @@
     section.classList.remove('hidden');
   }
 
+
+  // ---- 3D rack + category cards (reference-inspired presentation) ----
+  // Real catalogue data only: rack picks are tagged/discounted in-stock
+  // products; category cards use the store's real categories and counts.
+  var CAT_ICONS = {
+    'Electronics': '🎧', 'Fashion': '👗', 'Home & Kitchen': '🏠',
+    'Beauty & Personal Care': '💄', 'Mobile Accessories': '📱',
+    'Sports & Fitness': '🏋️', 'Toys & Gifts': '🧸', 'Other Products': '🛍️'
+  };
+
+  function loadRackAndCategories() {
+    if (!document.getElementById('rackSec')) return;
+    fetch('/api/products')
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data.error) return;
+        var products = data.products || [];
+        products.forEach(function (p) { productsById[p.id] = p; });
+        renderRack(products);
+        renderCategoryCards(products, data.categories || []);
+      })
+      .catch(function () { /* rack stays hidden; shop grid still works */ });
+  }
+
+  function renderRack(products) {
+    var sec = document.getElementById('rackSec');
+    var row = document.getElementById('rackRow');
+    if (!sec || !row) return;
+    var picks = products
+      .filter(function (p) { return p.stock > 0 && p.image; })
+      .sort(function (a, b) {
+        var sa = (a.tag ? 2 : 0) + (savePercent(a) > 0 ? 1 : 0);
+        var sb = (b.tag ? 2 : 0) + (savePercent(b) > 0 ? 1 : 0);
+        return sb - sa;
+      })
+      .slice(0, 6);
+    if (!picks.length) return;
+    row.innerHTML = picks.map(function (p, i) {
+      return '<button type="button" class="rack-item" style="--sway:' + ((i % 3) * 0.7) + 's"' +
+        ' data-rack-view="' + p.id + '" aria-label="' + escapeHtml(p.name) + '">' +
+        '<span class="rack-hook" aria-hidden="true"></span>' +
+        '<span class="rack-card">' +
+          '<img class="rack-media" src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '" loading="lazy">' +
+          '<span class="rack-cat">' + escapeHtml(p.category) + '</span>' +
+          '<span class="rack-name">' + escapeHtml(p.name) + '</span>' +
+          '<span class="rack-price">' + priceHtml(p) + '</span>' +
+          '<span class="rack-stock">' + (p.stock <= 2 ? 'Only ' + p.stock + ' left!' : 'In stock: ' + p.stock) + '</span>' +
+          '<span class="rack-cta">View product →</span>' +
+        '</span></button>';
+    }).join('');
+    row.querySelectorAll('[data-rack-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        openProductModal(parseInt(btn.dataset.rackView, 10));
+      });
+    });
+    sec.classList.remove('hidden');
+  }
+
+  function renderCategoryCards(products, categories) {
+    var sec = document.getElementById('catSec');
+    var row = document.getElementById('catRow');
+    if (!sec || !row || !categories.length) return;
+    var counts = {};
+    products.forEach(function (p) { counts[p.category] = (counts[p.category] || 0) + 1; });
+    row.innerHTML = categories.map(function (cat) {
+      var first = null;
+      for (var i = 0; i < products.length; i++) {
+        if (products[i].category === cat && products[i].image) { first = products[i]; break; }
+      }
+      return '<button type="button" class="cat-card" data-cat-card="' + escapeHtml(cat) + '">' +
+        (first
+          ? '<img class="cat-media" src="' + escapeHtml(first.image) + '" alt="" loading="lazy">'
+          : '<span class="cat-icon">' + (CAT_ICONS[cat] || '🛍️') + '</span>') +
+        '<span class="cat-name">' + escapeHtml(cat) + '</span>' +
+        '<span class="cat-count">' + (counts[cat] || 0) + ' products</span>' +
+        '<span class="rack-cta">Shop now →</span>' +
+        '</button>';
+    }).join('');
+    row.querySelectorAll('[data-cat-card]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        activeCategory = btn.dataset.catCard;
+        loadProducts();
+        refreshChips();
+        var shop = document.getElementById('shop');
+        if (shop) shop.scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+    sec.classList.remove('hidden');
+  }
+
+  // Pointer tilt for 3D cards (mouse/pen only — touch scrolling untouched).
+  if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    document.addEventListener('pointermove', function (e) {
+      var el = e.target && e.target.closest
+        ? e.target.closest('.rack-card,.cat-card,.card,.svc-card,.offer') : null;
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var px = (e.clientX - r.left) / r.width - 0.5;
+      var py = (e.clientY - r.top) / r.height - 0.5;
+      el.style.setProperty('--ry', (px * 10).toFixed(2) + 'deg');
+      el.style.setProperty('--rx', (-py * 8).toFixed(2) + 'deg');
+    });
+    document.addEventListener('pointerout', function (e) {
+      var el = e.target && e.target.closest
+        ? e.target.closest('.rack-card,.cat-card,.card,.svc-card,.offer') : null;
+      if (el && !el.contains(e.relatedTarget)) {
+        el.style.setProperty('--rx', '0deg');
+        el.style.setProperty('--ry', '0deg');
+      }
+    });
+  }
+
   // ---- Quick order (same one-tap flow as the Digital store) ----
   // "📝 Order" on a product card opens this drawer; the order is saved by
   // POST /api/orders and appears in the admin Orders tab, just like a
@@ -449,14 +563,21 @@
       ? '<img src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '">'
       : '<div class="card-img-empty">📦<br>Photo coming soon</div>');
     modalContent.innerHTML =
-      imgHtml +
-      '<h3 style="margin-top:12px">' + escapeHtml(p.name) + '</h3>' +
-      '<div class="card-cat">' + escapeHtml(p.category) + '</div>' +
-      '<p style="font-size:20px;font-weight:800;color:var(--navy)">' + priceHtml(p) + '</p>' +
-      stockLabel(p) +
-      '<p>' + escapeHtml(p.description || '') + '</p>' +
-      '<button class="btn btn-gold" id="modalAdd"' + (p.stock <= 0 ? ' disabled' : '') + '>Add to Cart</button> ' +
-      waButtonHtml(p, '💬 Order on WhatsApp') +
+      '<div class="detail-grid">' +
+        '<div class="detail-media">' + imgHtml + '</div>' +
+        '<div class="detail-info">' +
+          '<div class="card-cat">' + escapeHtml(p.category) + '</div>' +
+          '<h3>' + escapeHtml(p.name) + '</h3>' +
+          '<p class="detail-price">' + priceHtml(p) + '</p>' +
+          stockLabel(p) +
+          '<p>' + escapeHtml(p.description || '') + '</p>' +
+          '<div class="detail-actions">' +
+            '<button class="btn btn-gold" id="modalAdd"' + (p.stock <= 0 ? ' disabled' : '') + '>Add to Cart</button>' +
+            '<button class="btn btn-red" id="modalOrder"' + (p.stock <= 0 ? ' disabled' : '') + '>📝 Order Now</button>' +
+            waButtonHtml(p, '💬 Order on WhatsApp') +
+          '</div>' +
+        '</div>' +
+      '</div>' +
       '<h3 style="margin-top:20px">Customer Reviews</h3>' +
       '<div id="reviewList">Loading reviews...</div>' +
       '<h3 style="margin-top:18px">Write a Review</h3>' +
@@ -473,6 +594,10 @@
 
     document.getElementById('modalAdd').addEventListener('click', function () {
       addToCart(p.id, 1);
+    });
+    document.getElementById('modalOrder').addEventListener('click', function () {
+      closeModal();
+      openOrder(p.id);
     });
 
     fetch('/api/products/' + p.id + '/reviews')

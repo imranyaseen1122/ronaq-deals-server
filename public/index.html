@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css?v=20261213b">
+<link rel="stylesheet" href="/css/style.css?v=20261230a">
 </head>
 <body>
 
@@ -47,6 +47,7 @@
 <div class="wrap">
   <div class="hero">
     <p class="hero-eyebrow">Shopping, lit differently.</p>
+    <div class="hero-brand">Ronaq <span>Deals</span></div>
     <h1>Ronaq Deals — Luxury Picks at <span class="gold">Honest Prices</span></h1>
     <p>Electronics, fashion, home essentials and more — delivered to your doorstep anywhere in Pakistan. Every product shows its price — the price you see is the price you pay.</p>
     <p>🚚 <strong>FREE delivery on orders above Rs 5,000</strong> &nbsp;•&nbsp; 💵 Cash on Delivery &nbsp;•&nbsp; 📱 JazzCash &amp; Easypaisa</p>
@@ -68,6 +69,23 @@
     <div class="offer"><div class="offer-icon">↩️</div><strong>7-Day Easy Return</strong><span>For damaged or wrong items</span></div>
     <div class="offer"><div class="offer-icon">💬</div><strong>WhatsApp Support</strong><span>+92 337 2856143</span></div>
   </div>
+
+
+  <section class="rack-sec hidden" id="rackSec" aria-label="Featured products">
+    <div class="rack-head">
+      <div class="rack-kicker">The Rack</div>
+      <h2>Pick one off the rack</h2>
+      <p>Featured products, hanging side by side. Tap any one to see it up close.</p>
+    </div>
+    <div class="rack-rail" aria-hidden="true"></div>
+    <div class="rack-row" id="rackRow"></div>
+  </section>
+
+  <section class="cat-sec hidden" id="catSec" aria-label="Shop by category">
+    <h2>Shop by category</h2>
+    <p>Every category in the store — tap one to see its products.</p>
+    <div class="cat-row" id="catRow"></div>
+  </section>
 
   <section class="section hidden" id="flashSale" aria-label="Flash sale">
     <h2 style="font-size:22px;color:#f1f5f9">🔥 Flash Sale — On Sale Now</h2>
@@ -202,7 +220,7 @@
   </div>
 </div>
 
-<script src="/js/store.js"></script>
+<script src="/js/store.js?v=20261230a"></script>
 <script>window.RONAQ_ASSISTANT = { kind: 'deals' };</script>
 <script src="/js/assistant.js" defer></script>
 <script src="/js/store-settings.js"></script>
