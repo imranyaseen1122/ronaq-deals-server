@@ -1915,9 +1915,8 @@ module.exports = async function handler(req, res) {
           ok: true, service: 'ronaq-chat',
           databaseConfigured: !!process.env.DATABASE_URL,
           emailConfigured: true,
-          emailMode: ((process.env.BREVO_API_KEY && process.env.CHAT_FROM_EMAIL) ||
-            (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS))
-            ? 'provider' : 'queue-gmail',
+          emailMode: L.directEmailConfigured() ? 'direct' : 'queue-gmail',
+          directEmail: L.directEmailConfigured(),
         },
       };
     } else if (a === 'signup' && segments.length === 1) {

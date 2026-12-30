@@ -389,19 +389,47 @@ function secretMatches(secret, storedHash) {
 }
 
 /* ---------------- email ----------------
- * Order: Brevo HTTP API -> SMTP via nodemailer (only if installed) -> queue.
- * Never sends from a hardcoded/personal address; sender is env-configured.
- * Returns { sent:true } or { queued:true }. Throws only on provider error
- * after also queueing a copy, so the code is never silently lost.
+ * Direct server-side sending in the same request (target: code in the
+ * inbox within seconds), falling back to the queue + automatic hook.
+ * Order: Resend HTTP API -> Brevo HTTP API -> SMTP (Gmail app password
+ * via GMAIL_SMTP_USER/GMAIL_SMTP_PASS, or generic SMTP_*) -> queue.
+ * Secrets come only from hosting env vars, never hardcoded.
+ * Returns { sent:true } or { queued:true }.
  */
+function directEmailConfigured() {
+  return !!(
+    (process.env.RESEND_API_KEY && process.env.CHAT_FROM_EMAIL) ||
+    (process.env.BREVO_API_KEY && process.env.CHAT_FROM_EMAIL) ||
+    (process.env.GMAIL_SMTP_USER && process.env.GMAIL_SMTP_PASS) ||
+    (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS));
+}
 async function sendEmail(to, subject, text) {
   const from = String(process.env.CHAT_FROM_EMAIL || '').trim();
   const brevoKey = String(process.env.BREVO_API_KEY || '').trim();
+  const resendKey = String(process.env.RESEND_API_KEY || '').trim();
+
+  if (resendKey && from && typeof fetch === 'function') {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        signal: AbortSignal.timeout(4000),
+        headers: { Authorization: 'Bearer ' + resendKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: 'RONAQ Chat <' + from + '>', to: [to], subject, text }),
+      });
+      if (r.ok) return { sent: true };
+      const detail = await r.text().catch(() => '');
+      throw new Error('Resend HTTP ' + r.status + ' ' + detail.slice(0, 200));
+    } catch (err) {
+      await queueEmail(to, subject, text, err.message);
+      return { queued: true, providerError: true };
+    }
+  }
 
   if (brevoKey && from && typeof fetch === 'function') {
     try {
       const r = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
+        signal: AbortSignal.timeout(4000),
         headers: { 'api-key': brevoKey, 'Content-Type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({
           sender: { email: from, name: 'RONAQ Chat' },
@@ -419,20 +447,24 @@ async function sendEmail(to, subject, text) {
     }
   }
 
-  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+  const smtpHost = process.env.SMTP_HOST || (process.env.GMAIL_SMTP_USER ? 'smtp.gmail.com' : '');
+  const smtpUser = process.env.SMTP_USER || process.env.GMAIL_SMTP_USER || '';
+  const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_SMTP_PASS || '';
+  if (smtpHost && smtpUser && smtpPass) {
     let nodemailer = null;
     try { nodemailer = require('nodemailer'); } catch (_) { nodemailer = null; }
     if (nodemailer) {
       try {
+        const port = Number(process.env.SMTP_PORT || (smtpHost === 'smtp.gmail.com' ? 465 : 587));
         const transport = nodemailer.createTransport({
-          host: process.env.SMTP_HOST,
-          port: Number(process.env.SMTP_PORT || 587),
-          secure: String(process.env.SMTP_SECURE || '').toLowerCase() === 'true'
-            || Number(process.env.SMTP_PORT || 587) === 465,
-          auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+          host: smtpHost,
+          port,
+          secure: String(process.env.SMTP_SECURE || '').toLowerCase() === 'true' || port === 465,
+          auth: { user: smtpUser, pass: smtpPass },
+          connectionTimeout: 4000, greetingTimeout: 4000, socketTimeout: 6000,
         });
         await transport.sendMail({
-          from: from || process.env.SMTP_USER,
+          from: from || smtpUser,
           to, subject, text,
         });
         return { sent: true };
@@ -575,6 +607,7 @@ module.exports = {
   getPool, ensureSchema, q, fixedDatabaseUrl,
   hashPassword, checkPassword, signToken, verifyToken,
   newCode, codeHash, secretHash, secretMatches, sendEmail, sendCodeEmail, queueEmail,
+  directEmailConfigured,
   cleanEmail, cleanPhone, cleanName, cleanPassword, cleanImage, cleanAudio, CAPS,
   rateLimit, clientIp, publicUser, isOnline, iso,
 };
