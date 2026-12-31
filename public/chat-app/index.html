@@ -151,14 +151,17 @@ header.bar .title{font-size:20px;font-weight:700;flex:1}
 #assistMsgs .msg{max-width:88%}
 .assistbar{display:flex;gap:8px;align-items:flex-end}
 .assistbar textarea{flex:1;border-radius:20px;padding:11px 15px;resize:none;max-height:110px}
-@media(max-width:760px){
+@media(max-width:900px){
   #side{width:100%;min-width:0}
-  #main{display:none;position:fixed;inset:0;z-index:20}
-  #main.open{display:flex}
+  #main{display:none;position:fixed;inset:0;z-index:30}
+  #main.open{display:flex;animation:rcSlideIn .18s ease-out}
   #backBtn{display:block}
   #messages{padding:14px 10px}
   .msg{max-width:86%}
 }
+@keyframes rcSlideIn{from{transform:translateX(46px);opacity:.55}to{transform:none;opacity:1}}
+/* Whole chat row is one tap target: avatar video/photo/text never swallow the tap */
+button.row[data-conv]>*,button.row#aiPinnedRow>*{pointer-events:none}
 
 /* ===== Redesign 2026-12-30: mockup style ===== */
 :root{--green:#075e54;--green2:#00a884;--bright:#25d366;--deep:#0b3d36}
@@ -1099,13 +1102,23 @@ function followerText(n){
   return count+(count===1?" follower":" followers");
 }
 
+/* One delegated tap handler for chat rows + RONAQ AI row.
+   Re-rendering the list (polling, unread counts) can never lose the tap. */
+document.addEventListener("click",e=>{
+  const ai=e.target.closest&&e.target.closest("#aiPinnedRow");
+  if(ai){openAssistant(false);return;}
+  const el=e.target.closest&&e.target.closest("[data-conv]");
+  if(!el)return;
+  const c=conversations.find(x=>String(x.id)===String(el.dataset.conv));
+  if(c)openChat(c);
+});
 function renderList(){
   const q=$("#searchInput").value.trim().toLowerCase();
   const wrap=$("#listWrap");
   if(tab==="chats"){
     const items=conversations.filter(c=>!q||(c.title||"").toLowerCase().includes(q));
     const aiRow=(!q||"ronaq ai".includes(q))?'<button class="row airow" id="aiPinnedRow"><span class="avatar aiava">'+'<svg viewBox="0 0 24 24"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zm7 11l.9 3.1L23 17l-3.1.9L19 21l-.9-3.1L15 17l3.1-.9zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7z"/></svg>'+'</span><span class="grow"><span class="name">RONAQ AI</span><span class="prev" style="display:block">Ask anything — study, writing, ideas</span></span><span class="meta"><span class="badge">AI</span></span></button>':"";
-    if(!items.length){wrap.innerHTML=aiRow+'<div class="empty">No chats yet.<br>Tap the green button and find a person by mobile number.</div>';const a=$("#aiPinnedRow");if(a)a.onclick=()=>openAssistant(false);return;}
+    if(!items.length){wrap.innerHTML=aiRow+'<div class="empty">No chats yet.<br>Tap the green button and find a person by mobile number.</div>';return;}
     wrap.innerHTML=aiRow+items.map(c=>
       '<button class="row'+(current&&current.id===c.id?" active":"")+'" data-conv="'+esc(c.id)+'">'+
       avatarHTML(c.title,c.photo,"",c.photoVideo)+
@@ -1115,10 +1128,7 @@ function renderList(){
       (c.online?'<br><span class="dot" title="Online"></span>':"")+
       (c.unread?'<br><span class="badge">'+esc(c.unread)+"</span>":"")+
       "</span></button>").join("");
-    const aiEl=$("#aiPinnedRow");if(aiEl)aiEl.onclick=()=>openAssistant(false);
-    wrap.querySelectorAll("[data-conv]").forEach(el=>el.onclick=()=>{
-      const c=conversations.find(x=>String(x.id)===el.dataset.conv);if(c)openChat(c);
-    });
+    /* taps handled by delegation on #listWrap (see below) */
   }else if(tab==="status"){
     const items=statuses.filter(s=>!q||(s.name||"").toLowerCase().includes(q));
     let html='<button class="row" id="myStatusRow">'+avatarHTML(me&&me.name,me&&me.photo,"",me&&me.photoVideo)+
@@ -1201,17 +1211,30 @@ function renderList(){
 }
 
 /* ---------- Chat ---------- */
+let chatHistoryPushed=false;
+function closeChatPage(){
+  $("#main").classList.remove("open");
+  document.body.classList.remove("chatopen");
+}
+window.addEventListener("popstate",()=>{
+  if($("#main").classList.contains("open")){chatHistoryPushed=false;closeChatPage();}
+});
 async function openChat(conv){
   current=conv;
+  /* Open the conversation page FIRST (like WhatsApp), load messages after. */
   $("#welcome").style.display="none";
   $("#chatPane").classList.add("show");
   $("#main").classList.add("open");
+  document.body.classList.add("chatopen");
+  if(window.innerWidth<=900&&!chatHistoryPushed){
+    try{history.pushState({rcChat:conv.id},"");chatHistoryPushed=true;}catch(e){}
+  }
   $("#chatTitle").innerHTML=esc(conv.title||"Chat")+badgeHTML(conv.verifiedBadge);
   $("#chatAvatar").innerHTML=avatarHTML(conv.title,conv.photo,"sm",conv.photoVideo);
   $("#chatSub").textContent=conv.type==="group"?"Group":(conv.online?"online":"RONAQ Chat");
   $("#callBtn").style.visibility=conv.type==="group"?"hidden":"visible";
   $("#videoBtn").style.visibility=conv.type==="group"?"hidden":"visible";
-  renderList();
+  try{renderList();}catch(e){}
   const cached=(offlineCache.messagesByConv||{})[conv.id];
   if(cached&&cached.length){messages=mergePending(conv.id,cached);renderMessages(true);}
   try{
@@ -1233,7 +1256,10 @@ function linkCardHTML(body){const m=String(body||"").match(/https?:\/\/[^\s]+/i)
 const MIC_SVG='<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>';
 const SEND_SVG='<svg viewBox="0 0 24 24"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg>';
 function syncSendBtn(){const has=$("#msgInput").value.trim().length>0;const b=$("#sendBtn");b.innerHTML=has?SEND_SVG:MIC_SVG;b.title=has?"Send":"Voice message";b.setAttribute("aria-label",has?"Send":"Voice message");}
-$("#backBtn").onclick=()=>{$("#main").classList.remove("open");};
+$("#backBtn").onclick=()=>{
+  if(chatHistoryPushed){chatHistoryPushed=false;try{history.back();return;}catch(e){}}
+  closeChatPage();
+};
 $("#videoBtn").onclick=()=>startCall("video");
 $("#chatMenuBtn").onclick=()=>{if(current)openChatMenu();};
 async function openChatMenu(){
@@ -1972,7 +1998,8 @@ async function sendAssistant(text){
   try{
     const d=await api("/api/chat/assistant",{method:"POST",body:{message:message,history:assistantMsgs.slice(-10).map(m=>({from:m.from,text:m.body}))}});
     if(!d||!d.reply)throw new Error("Assistant did not send an answer. Please try again.");
-    assistantMsgs.push({from:"assistant",body:String(d.reply)+(d.aiConnected===false?"\n\n(AI key not connected yet — simple help answer)":"")});
+    const notes={ur:"\n\n(ابھی مکمل AI نہیں جڑا — یہ سادہ مدد والا جواب ہے)",roman:"\n\n(Abhi mukammal AI nahi jurra — ye saada madad wala jawab hai)",ar:"\n\n(الذكاء الكامل غير متصل بعد — هذه إجابة مساعدة بسيطة)",hi:"\n\n(अभी पूरा AI नहीं जुड़ा है — यह सरल मदद वाला जवाब है)",fa:"\n\n(هوش کامل هنوز وصل نیست — این پاسخ ساده کمکی است)",ps:"\n\n(بشپړ AI لا نه دی نښلول شوی — دا ساده مرسته ده)",bn:"\n\n(পূর্ণ AI এখনো যুক্ত হয়নি — এটি সাধারণ সাহায্যের উত্তর)",pa:"\n\n(ਅਜੇ ਪੂਰਾ AI ਨਹੀਂ ਜੁੜਿਆ — ਇਹ ਸਧਾਰਨ ਮਦਦ ਵਾਲਾ ਜਵਾਬ ਹੈ)",es:"\n\n(La IA completa aún no está conectada: respuesta de ayuda simple)",fr:"\n\n(L'IA complète n'est pas encore connectée : réponse d'aide simple)",de:"\n\n(Die vollständige KI ist noch nicht verbunden — einfache Hilfeantwort)",pt:"\n\n(A IA completa ainda não está conectada: resposta de ajuda simples)",tr:"\n\n(Tam yapay zekâ henüz bağlı değil — basit yardım cevabı)",en:"\n\n(AI key not connected yet — simple help answer)"};
+    assistantMsgs.push({from:"assistant",body:String(d.reply)+(d.aiConnected===false?(notes[d.lang]||notes.en):"")});
   }catch(e){
     const el=$("#assistErr");
     if(el)el.textContent=e.message;

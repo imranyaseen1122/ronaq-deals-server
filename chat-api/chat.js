@@ -1685,20 +1685,124 @@ async function updateSettings(me, body) {
  * Anything unmatched gets the topic list. Response is labelled
  * ruleBased:true so the frontend can say so honestly.
  */
-const ASSISTANT_TOPICS =
-  'I can help with these things:\n' +
-  '1. Creating an account\n' +
-  '2. QR login\n' +
-  '3. Link with phone number (code)\n' +
-  '4. Status\n' +
-  '5. Groups\n' +
-  '6. Channels\n' +
-  '7. Calls\n' +
-  '8. Installing the app\n' +
-  '9. Settings / privacy\n' +
-  '10. Linked devices\n' +
-  '11. Admin status\n' +
-  'Ask your question in simple words, for example: "How do I use QR login?"';
+/* Multilingual fallback: answers in the language the person wrote in
+   (Urdu script, Roman Urdu, English, Arabic, Hindi, Persian, Pashto,
+   Bengali, Punjabi, Spanish, French, German, Portuguese, Turkish).
+   Full open-ended AI answers still need GEMINI_API_KEY in server env. */
+function detectLang(message) {
+  const t = String(message || '');
+  if (/[\u0600-\u06FF]/.test(t)) {
+    if (/[ٹڈڑےھں]/.test(t) || /(کیا|ہے|میں|نہیں|کرو|بتاؤ|چاہیے|میرا|تم|آپ|کیسے|کہاں|کب|کیوں)/.test(t)) return 'ur';
+    if (/[ڳڻڍ]/.test(t) || /(زه|تاسو|څنګه|مننه|هو|نه يم)/.test(t)) return 'ps';
+    if (/[پچگژ]/.test(t) && /(می|است|شما|چطور|سلام|لطفا|ممنون)/.test(t)) return 'fa';
+    if (/(كيف|ما|هل|شكرا|مرحبا|أريد|يمكن)/.test(t)) return 'ar';
+    return 'ur';
+  }
+  if (/[\u0900-\u097F]/.test(t)) return 'hi';
+  if (/[\u0980-\u09FF]/.test(t)) return 'bn';
+  if (/[\u0A00-\u0A7F]/.test(t)) return 'pa';
+  const low = ' ' + t.toLowerCase() + ' ';
+  const romanWords = [' kya ', ' hai ', ' nahi ', ' karo ', ' batao ', ' chahiye ', ' mera ', ' meri ', ' tum ', ' aap ', ' kaise ', ' kahan ', ' kab ', ' kyun ', ' mujhe ', ' wala ', ' wali ', ' hoga ', ' karein ', ' shukriya ', ' salam ', ' theek ', ' acha ', ' bhai ', ' yar ', ' yaar ', ' mein ', ' se ', ' ko ', ' ka ', ' ki ', ' ke ', ' aur ', ' bhi ', ' ho ', ' gaya ', ' jaye ', ' bhejo ', ' dekho ', ' suno ', ' abhi ', ' phir ', ' lekin ', ' agar ', ' toh ', ' matlab ', ' samajh ', ' jawab ', ' sawal ', ' parho ', ' likho ', ' banao ', ' madad '];
+  let romanHits = 0;
+  for (const w of romanWords) if (low.includes(w)) romanHits++;
+  if (romanHits >= 2) return 'roman';
+  if (/\b(hola|gracias|como|qué|quiero|puedes|ayuda|por favor)\b/.test(low)) return 'es';
+  if (/\b(bonjour|merci|comment|je veux|aide|s'il vous plaît)\b/.test(low)) return 'fr';
+  if (/\b(hallo|danke|wie geht|ich möchte|hilfe|bitte)\b/.test(low)) return 'de';
+  if (/\b(olá|obrigado|como vai|quero|ajuda|por favor)\b/.test(low)) return 'pt';
+  if (/\b(merhaba|teşekkür|nasıl|istiyorum|yardım|lütfen)\b/.test(low)) return 'tr';
+  if (romanHits === 1) return 'roman';
+  return 'en';
+}
+
+const ASSISTANT_TEXT = {
+  en: {
+    topics: 'I can help with these things:\n1. Creating an account\n2. QR login\n3. Link with phone number (code)\n4. Status\n5. Groups\n6. Channels\n7. Calls\n8. Installing the app\n9. Settings / privacy\n10. Linked devices\nAsk in simple words, for example: "How do I use QR login?"',
+    hello: 'Hello! ', thanks: 'You are welcome! Ask if you have another question.\n',
+    sorry: 'Sorry, I do not have a full answer for that yet. ',
+    owner: 'Hello Imran! I recognize you — you are the owner of RONAQ Chat. How can I help you today?',
+  },
+  ur: {
+    topics: 'میں ان چیزوں میں مدد کر سکتا ہوں:\n1. اکاؤنٹ بنانا\n2. QR لاگ اِن\n3. نمبر سے لنک (کوڈ)\n4. اسٹیٹس\n5. گروپ\n6. چینل\n7. کال\n8. ایپ انسٹال کرنا\n9. سیٹنگ / پرائیویسی\n10. لنک ڈیوائس\nسادہ لفظوں میں پوچھو، جیسے: "QR لاگ اِن کیسے کروں؟"',
+    hello: 'السلام علیکم! ', thanks: 'کوئی بات نہیں! اور کوئی سوال ہو تو پوچھو۔\n',
+    sorry: 'معذرت، اس کا مکمل جواب ابھی میرے پاس نہیں ہے۔ ',
+    owner: 'السلام علیکم عمران! میں نے تمہیں پہچان لیا — تم RONAQ Chat کے مالک ہو۔ آج کیا مدد کروں؟',
+  },
+  roman: {
+    topics: 'Main in cheezon mein madad kar sakta hoon:\n1. Account banana\n2. QR login\n3. Number se link (code)\n4. Status\n5. Group\n6. Channel\n7. Call\n8. App install karna\n9. Settings / privacy\n10. Linked devices\nSaada lafzon mein poochho, jaise: "QR login kaise karoon?"',
+    hello: 'Assalam-o-Alaikum! ', thanks: 'Koi baat nahi! Aur koi sawal ho to poochho.\n',
+    sorry: 'Maazrat, is ka mukammal jawab abhi mere paas nahi hai. ',
+    owner: 'Assalam-o-Alaikum Imran! Maine tumhein pehchan liya — tum RONAQ Chat ke owner ho. Aaj kya madad karoon?',
+  },
+  ar: {
+    topics: 'يمكنني المساعدة في: إنشاء حساب، تسجيل الدخول بـ QR، الربط برقم الهاتف، الحالة، المجموعات، القنوات، المكالمات، تثبيت التطبيق، الإعدادات والخصوصية، الأجهزة المرتبطة. اسأل بكلمات بسيطة.',
+    hello: 'مرحبا! ', thanks: 'على الرحب والسعة! اسأل إذا كان لديك سؤال آخر.\n',
+    sorry: 'عذرا، ليس لدي إجابة كاملة عن ذلك بعد. ',
+    owner: 'مرحبا عمران! تعرفت عليك — أنت صاحب RONAQ Chat. كيف أساعدك اليوم؟',
+  },
+  hi: {
+    topics: 'मैं इन चीजों में मदद कर सकता हूँ: खाता बनाना, QR लॉगिन, नंबर से लिंक, स्टेटस, ग्रुप, चैनल, कॉल, ऐप इंस्टॉल, सेटिंग/प्राइवेसी, लिंक डिवाइस। आसान शब्दों में पूछो।',
+    hello: 'नमस्ते! ', thanks: 'कोई बात नहीं! और कोई सवाल हो तो पूछो।\n',
+    sorry: 'माफ़ करना, इसका पूरा जवाब अभी मेरे पास नहीं है। ',
+    owner: 'नमस्ते इमरान! मैंने तुम्हें पहचान लिया — तुम RONAQ Chat के मालिक हो। आज क्या मदद करूँ?',
+  },
+  fa: {
+    topics: 'می‌توانم در این موارد کمک کنم: ساخت حساب، ورود با QR، اتصال با شماره تلفن، وضعیت، گروه‌ها، کانال‌ها، تماس‌ها، نصب برنامه، تنظیمات و حریم خصوصی، دستگاه‌های متصل. ساده بپرسید.',
+    hello: 'سلام! ', thanks: 'خواهش می‌کنم! اگر سؤال دیگری دارید بپرسید.\n',
+    sorry: 'ببخشید، هنوز پاسخ کامل آن را ندارم. ',
+    owner: 'سلام عمران! تو را شناختم — تو صاحب RONAQ Chat هستی. امروز چطور کمک کنم؟',
+  },
+  ps: {
+    topics: 'زه په دې شیانو کې مرسته کولی شم: حساب جوړول، QR ننوتل، په شمېره نښلول، حالت، ډلې، چینلونه، زنګونه، اپ نصبول، تنظیمات او محرمیت، نښلول شوي وسایل. په ساده ټکو وپوښتئ.',
+    hello: 'سلام! ', thanks: 'مننه! که بله پوښتنه لرئ وپوښتئ.\n',
+    sorry: 'بخښنه غواړم، د دې بشپړ ځواب لا نه لرم. ',
+    owner: 'سلام عمران! ما وپېژندلې — ته د RONAQ Chat خاوند یې. نن څنګه مرسته وکړم؟',
+  },
+  bn: {
+    topics: 'আমি এসব বিষয়ে সাহায্য করতে পারি: অ্যাকাউন্ট তৈরি, QR লগইন, নম্বর দিয়ে লিংক, স্ট্যাটাস, গ্রুপ, চ্যানেল, কল, অ্যাপ ইনস্টল, সেটিংস/গোপনীয়তা, লিংক ডিভাইস। সহজ ভাষায় জিজ্ঞেস করো।',
+    hello: 'হ্যালো! ', thanks: 'স্বাগতম! আর কোনো প্রশ্ন থাকলে জিজ্ঞেস করো।\n',
+    sorry: 'দুঃখিত, এর পূর্ণ উত্তর এখনো আমার কাছে নেই। ',
+    owner: 'হ্যালো ইমরান! তোমাকে চিনেছি — তুমি RONAQ Chat-এর মালিক। আজ কী সাহায্য করব?',
+  },
+  pa: {
+    topics: 'ਮੈਂ ਇਹਨਾਂ ਚੀਜ਼ਾਂ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ: ਖਾਤਾ ਬਣਾਉਣਾ, QR ਲਾਗਇਨ, ਨੰਬਰ ਨਾਲ ਲਿੰਕ, ਸਟੇਟਸ, ਗਰੁੱਪ, ਚੈਨਲ, ਕਾਲ, ਐਪ ਇੰਸਟਾਲ, ਸੈਟਿੰਗ/ਪਰਾਈਵੇਸੀ, ਲਿੰਕ ਡਿਵਾਈਸ। ਸੌਖੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਪੁੱਛੋ।',
+    hello: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ', thanks: 'ਕੋਈ ਗੱਲ ਨਹੀਂ! ਹੋਰ ਕੋਈ ਸਵਾਲ ਹੋਵੇ ਤਾਂ ਪੁੱਛੋ।\n',
+    sorry: 'ਮਾਫ਼ ਕਰਨਾ, ਇਸ ਦਾ ਪੂਰਾ ਜਵਾਬ ਅਜੇ ਮੇਰੇ ਕੋਲ ਨਹੀਂ ਹੈ। ',
+    owner: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਇਮਰਾਨ! ਮੈਂ ਤੈਨੂੰ ਪਛਾਣ ਲਿਆ — ਤੂੰ RONAQ Chat ਦਾ ਮਾਲਕ ਹੈਂ। ਅੱਜ ਕੀ ਮਦਦ ਕਰਾਂ?',
+  },
+  es: {
+    topics: 'Puedo ayudar con: crear una cuenta, inicio con QR, enlazar con número de teléfono, estados, grupos, canales, llamadas, instalar la app, ajustes/privacidad y dispositivos enlazados. Pregunta con palabras simples.',
+    hello: '¡Hola! ', thanks: '¡De nada! Pregunta si tienes otra duda.\n',
+    sorry: 'Perdón, aún no tengo una respuesta completa para eso. ',
+    owner: '¡Hola Imran! Te reconozco: eres el dueño de RONAQ Chat. ¿En qué te ayudo hoy?',
+  },
+  fr: {
+    topics: "Je peux aider pour : créer un compte, connexion QR, lier avec le numéro de téléphone, statuts, groupes, chaînes, appels, installer l'app, réglages/confidentialité et appareils liés. Pose ta question simplement.",
+    hello: 'Bonjour ! ', thanks: "De rien ! Pose une autre question si tu veux.\n",
+    sorry: "Pardon, je n'ai pas encore de réponse complète à cela. ",
+    owner: "Bonjour Imran ! Je te reconnais : tu es le propriétaire de RONAQ Chat. Comment puis-je t'aider aujourd'hui ?",
+  },
+  de: {
+    topics: 'Ich kann helfen bei: Konto erstellen, QR-Anmeldung, mit Telefonnummer verbinden, Status, Gruppen, Kanäle, Anrufe, App installieren, Einstellungen/Datenschutz und verbundene Geräte. Frag in einfachen Worten.',
+    hello: 'Hallo! ', thanks: 'Gern geschehen! Frag, wenn du noch etwas wissen willst.\n',
+    sorry: 'Entschuldigung, dazu habe ich noch keine vollständige Antwort. ',
+    owner: 'Hallo Imran! Ich erkenne dich — du bist der Besitzer von RONAQ Chat. Wie kann ich dir heute helfen?',
+  },
+  pt: {
+    topics: 'Posso ajudar com: criar conta, login por QR, conectar com número de telefone, status, grupos, canais, chamadas, instalar o app, configurações/privacidade e dispositivos conectados. Pergunte com palavras simples.',
+    hello: 'Olá! ', thanks: 'De nada! Pergunte se tiver outra dúvida.\n',
+    sorry: 'Desculpe, ainda não tenho uma resposta completa para isso. ',
+    owner: 'Olá Imran! Eu te reconheço — você é o dono do RONAQ Chat. Como posso ajudar hoje?',
+  },
+  tr: {
+    topics: 'Şunlarda yardım edebilirim: hesap oluşturma, QR ile giriş, telefon numarasıyla bağlama, durum, gruplar, kanallar, aramalar, uygulamayı kurma, ayarlar/gizlilik ve bağlı cihazlar. Basit kelimelerle sor.',
+    hello: 'Merhaba! ', thanks: 'Rica ederim! Başka sorun olursa sor.\n',
+    sorry: 'Üzgünüm, buna henüz tam cevabım yok. ',
+    owner: 'Merhaba Imran! Seni tanıdım — RONAQ Chat sahibisin. Bugün nasıl yardım edeyim?',
+  },
+};
+function assistantText(lang) { return ASSISTANT_TEXT[lang] || ASSISTANT_TEXT.en; }
+const ASSISTANT_TOPICS = ASSISTANT_TEXT.en.topics;
 
 const ASSISTANT_RULES = [
   {
@@ -1707,23 +1811,29 @@ const ASSISTANT_RULES = [
     reply: 'The admin status and admin channel are visible to all users, whether ' +
       'or not you have saved the admin number. An admin status stays for 24 hours. ' +
       'You do not need to follow the admin channel; everyone gets it automatically.',
+    ur: 'ایڈمن اسٹیٹس اور ایڈمن چینل سب کو نظر آتے ہیں، چاہے ایڈمن کا نمبر سیف ہو یا نہ ہو۔ ایڈمن اسٹیٹس 24 گھنٹے رہتا ہے۔ ایڈمن چینل کو فالو کرنے کی ضرورت نہیں، وہ سب کو خود ملتا ہے۔',
+    roman: 'Admin status aur admin channel sab ko nazar aate hain, chahe admin ka number save ho ya na ho. Admin status 24 ghantay rehta hai. Admin channel ko follow karne ki zaroorat nahi, wo sab ko khud milta hai.',
   },
   {
     keys: ['admin'],
     reply: 'The admin status and admin channel are visible to everyone. If you have ' +
       'a complaint about an account, contact the admin. Never give your password ' +
       'or code to anyone; the admin will never ask for it.',
+    ur: 'ایڈمن اسٹیٹس اور ایڈمن چینل سب کو نظر آتے ہیں۔ کسی اکاؤنٹ کی شکایت ہو تو ایڈمن سے رابطہ کرو۔ اپنا پاس ورڈ یا کوڈ کسی کو نہ دو، ایڈمن کبھی نہیں مانگے گا۔',
+    roman: 'Admin status aur admin channel sab ko nazar aate hain. Kisi account ki shikayat ho to admin se rabta karo. Apna password ya code kisi ko na do, admin kabhi nahi mangay ga.',
   },
   {
     keys: ['link with phone', 'phone number code', 'phone number se link',
       'number se link', '8 character', '8 digit', '8 wala code', 'xxxx',
-      'computer par code', 'code computer'],
+      'computer par code', 'code computer', 'نمبر سے لنک', 'فون نمبر کوڈ'],
     reply: 'Link with phone number works like this:\n' +
       '1. On the computer login page, choose "Link with phone number".\n' +
       '2. Enter your mobile number; an 8-character code will appear (for example ABCD-EFGH).\n' +
       '3. In the mobile app, open Profile > Linked devices > Link with phone number.\n' +
       '4. Enter the same code in the mobile app and the computer will log in.\n' +
       'The code works for 3 minutes and can be used only once. Do not share it with anyone.',
+    ur: 'نمبر سے لنک ایسے ہوتا ہے:\n1. کمپیوٹر کے لاگ اِن صفحے پر "Link with phone number" چنو۔\n2. اپنا موبائل نمبر لکھو، 8 حرفوں والا کوڈ آئے گا۔\n3. موبائل ایپ میں Profile > Linked devices > Link with phone number کھولو۔\n4. وہی کوڈ موبائل ایپ میں لکھو، کمپیوٹر لاگ اِن ہو جائے گا۔\nکوڈ 3 منٹ چلتا ہے اور ایک بار استعمال ہوتا ہے۔ کسی کو نہ بتاؤ۔',
+    roman: 'Number se link aise hota hai:\n1. Computer ke login page par "Link with phone number" chuno.\n2. Apna mobile number likho, 8 harfon wala code aaye ga.\n3. Mobile app mein Profile > Linked devices > Link with phone number kholo.\n4. Wohi code mobile app mein likho, computer login ho jaye ga.\nCode 3 minute chalta hai aur aik baar istemal hota hai. Kisi ko na batao.',
   },
   {
     keys: ['qr', 'scan', 'کیو آر'],
@@ -1733,32 +1843,41 @@ const ASSISTANT_RULES = [
       '3. The computer will log in automatically.\n' +
       'The QR code works for 2 minutes and can be used only once. ' +
       'Never scan a QR code sent by someone else, and never send a photo of your QR code to anyone.',
+    ur: 'QR لاگ اِن ایسے ہوتا ہے:\n1. کمپیوٹر پر لاگ اِن صفحہ کھولو، QR کوڈ آئے گا۔\n2. موبائل ایپ میں لاگ اِن کر کے Linked devices میں جا کر QR اسکین کرو۔\n3. کمپیوٹر خود لاگ اِن ہو جائے گا۔\nQR کوڈ 2 منٹ چلتا ہے اور ایک بار استعمال ہوتا ہے۔ کسی کا بھیجا QR کبھی اسکین نہ کرو اور اپنے QR کی تصویر کسی کو نہ بھیجو۔',
+    roman: 'QR login aise hota hai:\n1. Computer par login page kholo, QR code aaye ga.\n2. Mobile app mein login kar ke Linked devices mein ja kar QR scan karo.\n3. Computer khud login ho jaye ga.\nQR code 2 minute chalta hai aur aik baar istemal hota hai. Kisi ka bheja QR kabhi scan na karo aur apne QR ki tasveer kisi ko na bhejo.',
   },
   {
     keys: ['linked device', 'linked devices', 'device band', 'device logout',
       'device remove', 'dusra device', 'doosra device', 'computer logout',
-      'لنکڈ ڈیوائس'],
+      'لنکڈ ڈیوائس', 'لنک ڈیوائس'],
     reply: 'To see linked devices, open Profile > Linked devices in the mobile app. ' +
       'You will see the devices logged in by QR code or phone-number code. ' +
       'If a device is not yours, revoke it there and its login will end at once. ' +
       'To add a new device, use QR scan or Link with phone number.',
+    ur: 'لنک ڈیوائس دیکھنے کے لیے موبائل ایپ میں Profile > Linked devices کھولو۔ وہاں QR یا نمبر کوڈ سے لاگ اِن ڈیوائس نظر آئیں گی۔ جو ڈیوائس تمہاری نہ ہو اسے وہیں ختم کر دو، اس کا لاگ اِن فوراً بند ہو جائے گا۔ نئی ڈیوائس کے لیے QR اسکین یا نمبر سے لنک استعمال کرو۔',
+    roman: 'Linked devices dekhne ke liye mobile app mein Profile > Linked devices kholo. Wahan QR ya number code se login devices nazar aayen gi. Jo device tumhari na ho use wahin khatam kar do, us ka login foran band ho jaye ga. Nayi device ke liye QR scan ya number se link istemal karo.',
   },
   {
     keys: ['account banana', 'account banan', 'naya account', 'account kaise',
-      'signup', 'sign up', 'register', 'اکاؤنٹ'],
+      'signup', 'sign up', 'register', 'create account', 'create an account', 'make an account', 'make account', 'open an account', 'creating an account', 'new account', 'account create', 'اکاؤنٹ', 'نیا اکاؤنٹ'],
     reply: 'Accounts are created only in the mobile app, not on a computer.\n' +
       '1. Install the app on your phone and open it.\n' +
       '2. Enter your name, mobile number, email and password.\n' +
       '3. A 6-digit code will be sent to your email; enter it and your account is ready.\n' +
       'After that, you can log in on a computer with QR scan or Link with phone number.',
+    ur: 'اکاؤنٹ صرف موبائل ایپ میں بنتا ہے، کمپیوٹر پر نہیں۔\n1. فون میں ایپ انسٹال کر کے کھولو۔\n2. نام، موبائل نمبر، ای میل اور پاس ورڈ لکھو۔\n3. ای میل پر 6 ہندسوں کا کوڈ آئے گا، وہ لکھو تو اکاؤنٹ بن جائے گا۔\nاس کے بعد کمپیوٹر پر QR اسکین یا نمبر سے لنک کر کے لاگ اِن کر سکتے ہو۔',
+    roman: 'Account sirf mobile app mein banta hai, computer par nahi.\n1. Phone mein app install kar ke kholo.\n2. Naam, mobile number, email aur password likho.\n3. Email par 6 hindson ka code aaye ga, wo likho to account ban jaye ga.\nIs ke baad computer par QR scan ya number se link kar ke login kar sakte ho.',
   },
   {
     keys: ['install', 'download', 'play store', 'app kahan', 'app kaise mile',
       'انسٹال', 'ڈاؤن لوڈ'],
-    reply: 'To install the app, tap the "Install" button on the login page, or open ' +
-      'the install link and download the app file. Android may ask you to allow ' +
-      'installing from your browser once. The app is not on the Play Store yet. ' +
-      'After installing, open it from your phone home screen.',
+    reply: 'To install the app, open the install link and download the app file. ' +
+      'Android may ask you to allow installing from your browser once. ' +
+      'The app is not on the Play Store yet. ' +
+      'After installing, open it from your phone home screen. Install once — ' +
+      'changes come into the app by themselves.',
+    ur: 'ایپ انسٹال کرنے کے لیے انسٹال لنک کھول کر ایپ فائل ڈاؤن لوڈ کرو۔ اینڈرائیڈ ایک بار براؤزر سے انسٹال کی اجازت مانگ سکتا ہے۔ ایپ ابھی پلے اسٹور پر نہیں ہے۔ انسٹال کے بعد فون کی ہوم اسکرین سے کھولو۔ ایک بار انسٹال کرو، تبدیلیاں خود ایپ میں آ جائیں گی۔',
+    roman: 'App install karne ke liye install link khol kar app file download karo. Android aik baar browser se install ki ijazat mang sakta hai. App abhi Play Store par nahi hai. Install ke baad phone ki home screen se kholo. Aik baar install karo, tabdeeliyan khud app mein aa jayen gi.',
   },
   {
     keys: ['channel', 'چینل', 'follow'],
@@ -1767,25 +1886,33 @@ const ASSISTANT_RULES = [
       'To create a channel, go to Channels and create a new one with a name and ' +
       'description. Follow someone else\'s channel to see their posts. ' +
       'Everyone gets the admin channel automatically; no need to follow it.',
+    ur: 'چینل ایک طرفہ ہوتا ہے: صرف چینل والا لکھتا ہے، فالو کرنے والے صرف پڑھتے ہیں، جواب نہیں دیتے۔ چینل بنانے کے لیے Channels میں جا کر نام اور تفصیل کے ساتھ نیا چینل بناؤ۔ کسی اور کا چینل فالو کرو تو اس کی پوسٹ نظر آئے گی۔ ایڈمن چینل سب کو خود ملتا ہے، فالو کی ضرورت نہیں۔',
+    roman: 'Channel aik tarafah hota hai: sirf channel wala likhta hai, follow karne wale sirf parhte hain, jawab nahi dete. Channel banane ke liye Channels mein ja kar naam aur tafseel ke saath naya channel banao. Kisi aur ka channel follow karo to us ki post nazar aaye gi. Admin channel sab ko khud milta hai, follow ki zaroorat nahi.',
   },
   {
     keys: ['group', 'گروپ'],
     reply: 'To create a group, choose New chat / New group, enter a group name ' +
       'and pick members. Members are people whose number you have saved or found ' +
       'by search. Everyone in the group can send messages and photos.',
+    ur: 'گروپ بنانے کے لیے New chat / New group چنو، گروپ کا نام لکھو اور بندے چنو۔ بندے وہی ہوں گے جن کا نمبر تم نے سیف کیا ہو یا تلاش سے ملے ہوں۔ گروپ میں سب پیغام اور تصویر بھیج سکتے ہیں۔',
+    roman: 'Group banane ke liye New chat / New group chuno, group ka naam likho aur banday chuno. Banday wohi hon ge jin ka number tum ne save kiya ho ya talash se mile hon. Group mein sab paigham aur tasveer bhej sakte hain.',
   },
   {
-    keys: ['status', 'story', 'اسٹیٹس'],
+    keys: ['status', 'اسٹیٹس', 'whatsapp story', 'my story'],
     reply: 'A status stays for 24 hours, with text or a photo. ' +
       'You can see a person\'s status only when you have saved each other\'s number. ' +
       'Only you can see who viewed your status. The admin status is visible to everyone.',
+    ur: 'اسٹیٹس 24 گھنٹے رہتا ہے، لکھا ہوا یا تصویر۔ کسی کا اسٹیٹس تبھی نظر آتا ہے جب دونوں نے ایک دوسرے کا نمبر سیف کیا ہو۔ تمہارا اسٹیٹس کس نے دیکھا، یہ صرف تم دیکھ سکتے ہو۔ ایڈمن اسٹیٹس سب کو نظر آتا ہے۔',
+    roman: 'Status 24 ghantay rehta hai, likha hua ya tasveer. Kisi ka status tabhi nazar aata hai jab dono ne aik dusre ka number save kiya ho. Tumhara status kis ne dekha, ye sirf tum dekh sakte ho. Admin status sab ko nazar aata hai.',
   },
   {
-    keys: ['call', 'voice', 'کال'],
+    keys: ['call', 'voice', 'کال', 'ویڈیو کال'],
     reply: 'To call someone, open their chat and tap the call button. ' +
       'Voice and video calls are available. Both sides need internet and the other ' +
       'person must be logged in to the app. Calls may not connect on some mobile ' +
       'networks; try Wi-Fi in that case. Your call list is in the Calls tab.',
+    ur: 'کسی کو کال کرنے کے لیے اس کی چیٹ کھول کر کال والا بٹن دباؤ۔ آواز اور ویڈیو دونوں کال ہوتی ہیں۔ دونوں طرف انٹرنیٹ چاہیے اور دوسرا بندہ ایپ میں لاگ اِن ہو۔ کچھ موبائل نیٹ ورک پر کال نہیں ملتی، تب وائی فائی آزماؤ۔ کالوں کی فہرست Calls میں ہے۔',
+    roman: 'Kisi ko call karne ke liye us ki chat khol kar call wala button dabao. Aawaz aur video dono call hoti hain. Dono taraf internet chahiye aur dusra banda app mein login ho. Kuch mobile network par call nahi milti, tab Wi-Fi aazmao. Callon ki fehrist Calls mein hai.',
   },
   {
     keys: ['setting', 'privacy', 'last seen', 'online chhup', 'photo chhup',
@@ -1797,33 +1924,40 @@ const ASSISTANT_RULES = [
       '- Notifications: on or off\n' +
       'Contacts means only people who have saved your number. ' +
       'Nobody means no one can see it.',
+    ur: 'سیٹنگ میں یہ بدل سکتے ہو:\n- آخری بار دیکھا / آن لائن: سب، رابطے یا کوئی نہیں\n- پروفائل تصویر: سب، رابطے یا کوئی نہیں\n- اسٹیٹس: سب، رابطے یا کوئی نہیں\n- اطلاع: آن یا آف\nرابطے کا مطلب صرف وہ لوگ جنہوں نے تمہارا نمبر سیف کیا ہو۔ کوئی نہیں کا مطلب کوئی بھی نہیں دیکھ سکتا۔',
+    roman: 'Settings mein ye badal sakte ho:\n- Last seen / online: sab, rabte ya koi nahi\n- Profile tasveer: sab, rabte ya koi nahi\n- Status: sab, rabte ya koi nahi\n- Notification: on ya off\nRabte ka matlab sirf wo log jinhon ne tumhara number save kiya ho. Koi nahi ka matlab koi bhi nahi dekh sakta.',
   },
   {
     keys: ['password bhool', 'password bhul', 'login nahi', 'login kaise',
-      'sign in', 'لاگ ان'],
+      'sign in', 'لاگ ان', 'لاگ اِن'],
     reply: 'There are three ways to log in:\n' +
       '1. Email and password (in the mobile app).\n' +
       '2. QR scan: scan the computer QR code with the mobile app.\n' +
       '3. Link with phone number: enter the 8-character code shown on the computer in the mobile app.\n' +
       'Accounts are created first in the mobile app; new accounts cannot be created on a computer.',
+    ur: 'لاگ اِن کے تین طریقے ہیں:\n1. ای میل اور پاس ورڈ (موبائل ایپ میں)۔\n2. QR اسکین: کمپیوٹر کا QR موبائل ایپ سے اسکین کرو۔\n3. نمبر سے لنک: کمپیوٹر پر آیا 8 حرفوں والا کوڈ موبائل ایپ میں لکھو۔\nاکاؤنٹ پہلے موبائل ایپ میں بنتا ہے، کمپیوٹر پر نیا اکاؤنٹ نہیں بنتا۔',
+    roman: 'Login ke teen tareeqay hain:\n1. Email aur password (mobile app mein).\n2. QR scan: computer ka QR mobile app se scan karo.\n3. Number se link: computer par aaya 8 harfon wala code mobile app mein likho.\nAccount pehle mobile app mein banta hai, computer par naya account nahi banta.',
   },
   {
     keys: ['code nahi aaya', 'code nahi aya', 'email code', 'verification code',
-      '6 digit', '6-digit'],
-    reply: 'When you create an account, a 6-digit code is sent to your email and ' +
-      'stays valid for 30 minutes. Check your spam/junk folder too. If the code ' +
-      'does not arrive, tap "Resend code" and a new code will be sent. ' +
-      'Never share your code with anyone.',
+      '6 digit', '6-digit', 'کوڈ نہیں آیا', 'کوڈ نہیں اتا'],
+    reply: 'When you create an account, a 6-digit code is sent to your own email ' +
+      'automatically and stays valid for 30 minutes. Check your spam/junk folder ' +
+      'too. If the code does not arrive, tap "Send code again" and a new code will ' +
+      'be sent. Never share your code with anyone.',
+    ur: 'اکاؤنٹ بناتے وقت 6 ہندسوں کا کوڈ تمہاری اپنی ای میل پر خود کار جاتا ہے اور 30 منٹ چلتا ہے۔ سپام والا خانہ بھی دیکھو۔ کوڈ نہ آئے تو "Send code again" دباؤ، نیا کوڈ جائے گا۔ اپنا کوڈ کسی کو نہ بتاؤ۔',
+    roman: 'Account banate waqt 6 hindson ka code tumhari apni email par khud kar jata hai aur 30 minute chalta hai. Spam wala khana bhi dekho. Code na aaye to "Send code again" dabao, naya code jaye ga. Apna code kisi ko na batao.',
   },
   {
-    keys: ['salam', 'assalam', 'hello', 'السلام'],
-    reply: 'Hello! ' + ASSISTANT_TOPICS,
+    keys: ['salam', 'assalam', 'hello', 'السلام', 'سلام', 'ہیلو', 'hi', 'hey'],
+    hello: true,
   },
   {
-    keys: ['shukriya', 'thank', 'شکریہ'],
-    reply: 'You are welcome! Ask if you have another question.\n' + ASSISTANT_TOPICS,
+    keys: ['shukriya', 'thank', 'شکریہ', 'مہربانی', 'gracias', 'merci', 'danke', 'obrigado', 'teşekkür'],
+    thanks: true,
   },
 ];
+
 
 
 // Owner recognition phrase: stored only as a SHA-256 hash, compared
@@ -1861,7 +1995,7 @@ async function assistant(me, body) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiKey },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: 'You are RONAQ AI, the friendly AI assistant inside the RONAQ Chat app. Answer fully and helpfully in the same language the user writes (Urdu, Roman Urdu, or English). Keep answers clear and not too long unless asked. You cannot see the user private chats, account password, or codes; never ask for passwords or verification codes.' + ownerNote }] },
+            systemInstruction: { parts: [{ text: 'You are RONAQ AI, the friendly AI assistant inside the RONAQ Chat app. Answer fully and helpfully in exactly the same language and script the user writes in — Urdu script, Roman Urdu, English, Arabic, Hindi, Punjabi, Pashto, Persian, Bengali, Spanish, French, German, Portuguese, Turkish, or any other language. If the user asks in one language for an answer in another, use the requested language. Keep answers clear and not too long unless asked. You cannot see the user private chats, account password, or codes; never ask for passwords or verification codes.' + ownerNote }] },
             contents,
             generationConfig: { maxOutputTokens: 1024 },
           }),
@@ -1872,27 +2006,28 @@ async function assistant(me, body) {
         ? data.candidates[0].content.parts.map((x) => x.text || '').join('').trim()
         : '';
       if (resp.ok && reply) {
-        return { status: 200, body: { reply, ai: true, aiConnected: true, ruleBased: false } };
+        return { status: 200, body: { reply, lang: detectLang(message), ai: true, aiConnected: true, ruleBased: false } };
       }
       // Fall through to rule-based help if AI call fails (quota etc.)
     } catch (_) { /* fall through */ }
   }
   const text = message.toLowerCase();
+  const lang = detectLang(message);
+  const T = assistantText(lang);
   let reply = null;
-  if (isOwner) {
-    reply = 'Hello Imran! I recognize you — you are the owner of RONAQ Chat. How can I help you today?';
-  }
+  if (isOwner) reply = T.owner;
   if (text && !reply) {
     for (const rule of ASSISTANT_RULES) {
-      if (rule.keys.some((k) => text.includes(k))) { reply = rule.reply; break; }
+      if (rule.keys.some((k) => text.includes(k))) {
+        if (rule.hello) reply = T.hello + T.topics;
+        else if (rule.thanks) reply = T.thanks + T.topics;
+        else reply = (lang === 'ur' && rule.ur) || (lang === 'roman' && rule.roman) || rule.reply;
+        break;
+      }
     }
   }
-  if (!reply) {
-    reply = message
-      ? 'Sorry, I do not have an answer for that question. ' + ASSISTANT_TOPICS
-      : ASSISTANT_TOPICS;
-  }
-  return { status: 200, body: { reply, ruleBased: true, ai: false, aiConnected: Boolean(process.env.GEMINI_API_KEY) } };
+  if (!reply) reply = message ? T.sorry + T.topics : T.topics;
+  return { status: 200, body: { reply, lang, ruleBased: true, ai: false, aiConnected: Boolean(process.env.GEMINI_API_KEY) } };
 }
 
 /* ---------------- admin ----------------
@@ -2006,6 +2141,7 @@ module.exports = async function handler(req, res) {
           emailConfigured: true,
           emailMode: L.directEmailConfigured() ? 'direct' : 'queue-gmail',
           directEmail: L.directEmailConfigured(),
+          aiConnected: Boolean(process.env.GEMINI_API_KEY),
         },
       };
     } else if (a === 'signup' && segments.length === 1) {
