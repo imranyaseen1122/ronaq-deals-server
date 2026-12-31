@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>RONAQ Chat</title>
 <meta name="description" content="RONAQ Chat — chat, status, groups and voice calls with people you save by mobile number.">
 <meta name="theme-color" content="#075e54">
@@ -197,7 +197,8 @@ label{font-weight:600;color:#3b4a54}
 #app{box-shadow:0 0 44px rgba(0,0,0,.18)}
 #side{position:relative;background:#fff}
 header.bar{background:linear-gradient(135deg,#075e54,#0a7a68);padding:14px 16px}
-header.bar .title{font-size:22px;letter-spacing:-.3px}
+header.bar .title{font-size:21px;letter-spacing:-.3px;white-space:nowrap}
+header.bar .iconbtn{width:34px;height:34px;flex:0 0 auto}
 header.bar img.logoimg{width:40px;height:40px;border-radius:11px;background:#fff;padding:2px}
 .iconbtn svg{width:22px;height:22px;fill:#fff}
 .searchbox{background:#fff;padding:10px 14px 6px}
@@ -386,6 +387,46 @@ input.bad{border-color:#b3261e!important}
 .newgroupava{width:50px;height:50px;border-radius:50%;background:#00a884;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
 .newgroupava svg{width:26px;height:26px;fill:#fff}
 .contactslabel{padding:14px 16px 6px;color:#008069;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.4px}
+
+/* ===== WhatsApp-style layout 2026-12-31 (own RONAQ branding) ===== */
+.sheetbar{display:none}
+@media(max-width:900px){
+  .overlay{padding:0;align-items:stretch;background:#fff;backdrop-filter:none}
+  .sheet{width:100%;height:100dvh;max-height:none;border-radius:0;padding:0 18px 26px;animation:rcSlideIn .18s ease-out}
+  .sheetbar{display:flex;align-items:center;gap:6px;position:sticky;top:0;background:#fff;z-index:5;margin:0 -18px;padding:8px 10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .sheetback{color:#111b21;padding:8px;display:flex}
+  .sheetback svg{width:24px;height:24px;fill:#111b21}
+  #callOverlay{align-items:stretch}
+  .callbox{display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #main{height:100dvh}
+}
+.seclabel{padding:16px 16px 6px;color:#008069;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.4px;display:flex;align-items:center;gap:8px}
+.seclabel .grow{flex:1}
+.minirow{display:flex;gap:10px;padding:8px 16px}
+.minirow button{flex:1}
+.callactions{display:flex;justify-content:space-around;padding:16px 8px 6px;text-align:center}
+.callactions button{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13.5px;color:#111b21;font-weight:500}
+.callactions .ca{width:54px;height:54px;border-radius:50%;background:#e7f6f0;display:flex;align-items:center;justify-content:center}
+.callactions .ca svg{width:26px;height:26px;fill:#008069}
+.callicons{display:flex;gap:2px;align-items:center}
+.callicons button{padding:9px;border-radius:50%;display:flex}
+.callicons svg{width:23px;height:23px;fill:#008069}
+.callicons .fav{font-size:20px;color:#c9d1d5;line-height:1}
+.callicons .fav.on{color:#f5b301}
+.statusplus{position:relative;display:inline-flex}
+.statusplus i{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;background:#25d366;color:#fff;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;font-size:15px}
+.avatar.bigava{width:96px;height:96px;font-size:38px}
+.setmenu{display:flex;flex-direction:column;margin-top:6px}
+.setmenu button{display:flex;align-items:center;gap:16px;text-align:left;padding:15px 6px;font-size:16.5px;color:#111b21;border-bottom:1px solid #f0f2f5;width:100%}
+.setmenu .sic{width:38px;height:38px;border-radius:50%;background:#e7f6f0;display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
+.setmenu .grow{flex:1;min-width:0}
+.setmenu small{display:block;color:#667781;font-size:13px;margin-top:2px}
+.profilehead{display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 0 8px;width:100%}
+.profilehead .pname{font-size:23px;font-weight:600;margin-top:12px}
+.profilehead .pabout{color:#667781;font-size:14.5px;margin-top:3px}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.keypad button{padding:15px;font-size:23px;border-radius:14px;background:#f0f2f5;font-weight:600}
+#dialInput{text-align:center;font-size:24px;letter-spacing:1px}
 </style>
 </head>
 <body>
@@ -497,14 +538,14 @@ input.bad{border-color:#b3261e!important}
       <div class="title">RONAQ Chat</div>
       <button class="iconbtn" id="scanQrBtn" title="Scan QR code" aria-label="Scan QR code"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm11-2h2v2h-2zm3 0h2v5h-2zm-6 3h3v2h-3zm3 3h2v2h-2zm3 0h2v2h-2z"/></svg></button>
       <button class="iconbtn" id="profileBtn" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z"/></svg></button>
+      <button class="iconbtn" id="chatsMenuBtn" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
       <button class="iconbtn" id="logoutBtn" title="Log out"><svg viewBox="0 0 24 24"><path d="M13 3h-2v8h2zm4.2 2.3-1.4 1.4A7 7 0 1 1 8.2 6.7L6.8 5.3A9 9 0 1 0 17.2 5.3z"/></svg></button>
     </header>
     <nav class="tabs" role="tablist">
       <button data-tab="chats" class="active"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>Chats</button>
-      <button data-tab="status"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 4a6 6 0 1 1-6 6 6 6 0 0 1 6-6zm0 3a3 3 0 1 0 3 3 3 3 0 0 0-3-3z"/></svg>Status</button>
-      <button data-tab="calls"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>Calls</button>
+      <button data-tab="updates"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 4a6 6 0 1 1-6 6 6 6 0 0 1 6-6zm0 3a3 3 0 1 0 3 3 3 3 0 0 0-3-3z"/></svg>Updates</button>
       <button data-tab="communities"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 0a4 4 0 1 0-1.5-7.8A6 6 0 0 1 8 11zm8 2c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4zm-10.6.4C3.9 13.9 0 15.2 0 17.5V20h6v-3c0-1.5.5-2.7 1.4-3.6z" transform="translate(0,1)"/></svg>Communities</button>
-      <button data-tab="channels"><svg viewBox="0 0 24 24"><path d="M3 10v4l4 1 2 6h2l-1.8-5.4L21 18V4L7 9zm18-4.2v10.4L8.6 11.4z"/></svg>Channels</button>
+      <button data-tab="calls"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>Calls</button>
     </nav>
     <div class="searchbox"><input id="searchInput" type="text" placeholder="Search"></div>
     <div id="listWrap"></div>
@@ -609,6 +650,7 @@ let me=null, tab="chats", conversations=[], statuses=[], calls=[], current=null,
 let channels=[], channelsError="", currentChannel=null, channelPosts=[];
 let communities=[], communitiesError="", replyToMsg=null;
 let userSettings=null, assistantMsgs=[], assistantBusy=false;
+let chatPageOpen=false, callsContacts=[];
 let enterToSend=localStorage.getItem("rc_enter_to_send")!=="0";
 let pendingEmail="", pollTimer=null, callPollTimer=null, deferredInstall=null;
 
@@ -1084,16 +1126,15 @@ async function pollTick(){
   flushOutbox();
   try{
     await loadConversations(false);
-    if(tab==="status")await loadStatuses(false);
+    if(tab==="updates")await loadStatuses(false);
     if(current){await loadMessages(false);api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/read",{method:"POST",body:{}}).catch(()=>{});}
   }catch(e){/* banner already shown */}
 }
 async function refreshAll(){
   try{await loadConversations(true);}catch(e){}
   try{
-    if(tab==="status")await loadStatuses(true);
-    if(tab==="calls")await loadCalls(true);
-    if(tab==="channels")await loadChannels(true);
+    if(tab==="updates"){await loadStatuses(true);await loadChannels(true);}
+    if(tab==="calls"){await loadCalls(true);await loadCallsContacts();}
     if(tab==="communities")await loadCommunities(true);
   }catch(e){}
   renderList();
@@ -1108,14 +1149,13 @@ document.querySelectorAll(".tabs button").forEach(b=>{
       else popNavProgrammatic("tab");
     }
     document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));
-    $("#fabBtn").innerHTML=(tab==="status"||tab==="channels"||tab==="communities")?'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>':(tab==="calls"?'<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>');
-    $("#fabBtn").title=tab==="status"?"Add status":(tab==="channels"?"Create channel":(tab==="communities"?"Create community":(tab==="calls"?"New call":"New chat")));
-    $("#searchInput").placeholder=tab==="channels"?"Search channels":(tab==="communities"?"Search communities":"Search");
+    $("#fabBtn").innerHTML=(tab==="updates"||tab==="communities")?'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>':(tab==="calls"?'<svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14H7v-3h3zm0-5H7V9h3zm0-5H7V5h3zm7 10h-3v-3h3zm0-5h-3V9h3zm0-5h-3V5h3z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>');
+    $("#fabBtn").title=tab==="updates"?"Add status":(tab==="communities"?"Create community":(tab==="calls"?"Keypad":"New chat"));
+    $("#searchInput").placeholder=tab==="updates"?"Search updates":(tab==="communities"?"Search communities":(tab==="calls"?"Search calls":"Search"));
     try{
-      if(tab==="status")await loadStatuses(true);
-      if(tab==="calls")await loadCalls(true);
+      if(tab==="updates"){await loadStatuses(true);await loadChannels(true);}
+      if(tab==="calls"){await loadCalls(true);await loadCallsContacts();}
       if(tab==="chats")await loadConversations(true);
-      if(tab==="channels")await loadChannels(true);
       if(tab==="communities")await loadCommunities(true);
     }catch(e){}
     renderList();
@@ -1139,7 +1179,7 @@ async function loadConversations(render){
 async function loadStatuses(render){
   const d=await api("/api/chat/status");
   statuses=d.statuses||[];
-  if(render&&tab==="status")renderList();
+  if(render&&tab==="updates")renderList();
 }
 async function loadCalls(render){
   const d=await api("/api/chat/calls");
@@ -1153,10 +1193,10 @@ async function loadChannels(render){
     channelsError="";
   }catch(e){
     channelsError=e.message;
-    if(render&&tab==="channels")renderList();
+    if(render&&tab==="updates")renderList();
     throw e;
   }
-  if(render&&tab==="channels")renderList();
+  if(render&&tab==="updates")renderList();
 }
 async function loadCommunities(render){
   try{
@@ -1201,42 +1241,46 @@ function renderList(){
       (c.unread?'<br><span class="badge">'+esc(c.unread)+"</span>":"")+
       "</span></button>").join("");
     /* taps handled by delegation on #listWrap (see below) */
-  }else if(tab==="status"){
-    const items=statuses.filter(s=>!q||(s.name||"").toLowerCase().includes(q));
-    let html='<button class="row" id="myStatusRow">'+avatarHTML(me&&me.name,me&&me.photo,"",me&&me.photoVideo)+
-      '<span class="grow"><span class="name">My status'+badgeHTML(me&&me.verifiedBadge)+'</span><span class="prev" style="display:block">Tap to add status. It goes away after 24 hours.</span></span><span style="font-size:24px;color:#25d366">＋</span></button>';
-    if(!items.length)html+='<div class="empty">No status yet.<br>You see status only from people you saved.</div>';
-    html+=items.map(s=>
-      '<button class="row" data-status="'+esc(s.id)+'"><span class="ring'+(s.admin?" admin":"")+'">'+avatarHTML(s.name,s.photo,"",s.photoVideo)+"</span>"+
-      '<span class="grow"><span class="name">'+esc(s.name)+badgeHTML(s.verifiedBadge)+(s.mine?" (you)":"")+'</span>'+
-      '<span class="prev" style="display:block">'+esc(ago(s.createdAt))+(s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</span></span></button>").join("");
-    wrap.innerHTML=html;
-    $("#myStatusRow").onclick=openStatusPost;
-    wrap.querySelectorAll("[data-status]").forEach(el=>el.onclick=()=>{
-      const s=statuses.find(x=>String(x.id)===el.dataset.status);if(s)viewStatus(s);
-    });
-  }else if(tab==="channels"){
-    const items=channels.filter(c=>!q||(c.name||"").toLowerCase().includes(q)||(c.description||"").toLowerCase().includes(q));
-    let html="";
+  }else if(tab==="updates"){
+    const sItems=statuses.filter(x=>!q||(x.name||"").toLowerCase().includes(q));
+    const cItems=channels.filter(c=>!q||(c.name||"").toLowerCase().includes(q)||(c.description||"").toLowerCase().includes(q));
+    let html='<div class="seclabel">Status</div>';
+    html+='<button class="row" id="myStatusRow"><span class="statusplus">'+avatarHTML(me&&me.name,me&&me.photo,"",me&&me.photoVideo)+'<i>+</i></span>'+
+      '<span class="grow"><span class="name">My status'+badgeHTML(me&&me.verifiedBadge)+'</span><span class="prev" style="display:block">Add status</span></span></button>';
+    if(sItems.length){
+      html+='<div class="seclabel">Recent updates</div>';
+      html+=sItems.map(x=>
+        '<button class="row" data-status="'+esc(x.id)+'"><span class="ring'+(x.admin?" admin":"")+'">'+avatarHTML(x.name,x.photo,"",x.photoVideo)+"</span>"+
+        '<span class="grow"><span class="name">'+esc(x.name)+badgeHTML(x.verifiedBadge)+(x.mine?" (you)":"")+'</span>'+
+        '<span class="prev" style="display:block">'+esc(ago(x.createdAt))+(x.mine&&x.viewers!=null?" · "+esc(x.viewers)+" views":"")+"</span></span></button>").join("");
+    }
+    html+='<div class="seclabel"><span class="grow">Channels</span><button class="smallbtn" id="exploreChanBtn">Explore</button><button class="smallbtn" id="createChanBtn">Create</button></div>';
     if(channelsError)html+='<div class="listerr">'+esc(channelsError)+' <button class="smallbtn" id="channelsRetryBtn">Try again</button></div>';
-    if(!items.length&&!channelsError)html+='<div class="empty">No channels yet.<br>Tap ＋ to make your channel.</div>';
-    if(!items.length&&channelsError&&q)html+='<div class="empty">No channel found for this search.</div>';
-    html+=items.map(c=>
+    const followed=cItems.filter(c=>c.following||c.mine);
+    const explore=cItems.filter(c=>!(c.following||c.mine));
+    const chanRow=c=>
       '<div class="row" data-channel="'+esc(c.id)+'" role="button" tabindex="0">'+
       avatarHTML(c.name,c.photo,"",c.photoVideo)+
       '<span class="grow"><span class="name">'+esc(c.name||"Channel")+badgeHTML(c.verifiedBadge||c.isAdmin)+(c.mine?'<span class="chanlabel">Your channel</span>':"")+'</span>'+
       '<span class="prev" style="display:block">'+esc(c.lastPost||c.description||"No posts yet")+'</span>'+
-      '<span class="prev" style="display:block">'+esc(followerText(c.followerCount))+"</span></span>"+
-      '<span class="meta">'+esc(fmtTime(c.lastAt))+
-      (c.mine?"":'<br><button class="followbtn'+(c.following?" following":"")+'" data-follow="'+esc(c.id)+'" aria-pressed="'+(c.following?"true":"false")+'">'+(c.following?"Following":"Follow")+"</button>")+
-      "</span></div>").join("");
+      '<span class="prev" style="display:block">'+esc(followerText(c.followerCount))+(c.lastAt?" · "+esc(fmtTime(c.lastAt)):"")+"</span></span>"+
+      '<span class="meta">'+
+      (c.mine?"":'<button class="followbtn'+(c.following?" following":"")+'" data-follow="'+esc(c.id)+'" aria-pressed="'+(c.following?"true":"false")+'">'+(c.following?"Following":"Follow")+"</button>")+
+      "</span></div>";
+    if(followed.length)html+=followed.map(chanRow).join("");
+    else if(!channelsError)html+='<div class="empty" style="padding:18px">No followed channels yet.<br>Explore channels below or create your own.</div>';
+    if(explore.length){html+='<div class="seclabel" id="exploreLabel">Explore channels</div>'+explore.map(chanRow).join("");}
     wrap.innerHTML=html;
+    $("#myStatusRow").onclick=openStatusPost;
+    wrap.querySelectorAll("[data-status]").forEach(el=>el.onclick=()=>{
+      const x=statuses.find(y=>String(y.id)===el.dataset.status);if(x)viewStatus(x);
+    });
+    $("#createChanBtn").onclick=openCreateChannel;
+    $("#exploreChanBtn").onclick=()=>{const el=$("#exploreLabel");if(el)el.scrollIntoView({behavior:"smooth"});else alert("No more channels to explore right now.");};
     const retry=$("#channelsRetryBtn");
     if(retry)retry.onclick=async()=>{try{await loadChannels(true);}catch(e){}};
     wrap.querySelectorAll("[data-channel]").forEach(el=>{
-      const open=()=>{
-        const c=channels.find(x=>String(x.id)===el.dataset.channel);if(c)openChannel(c);
-      };
+      const open=()=>{const c=channels.find(x=>String(x.id)===el.dataset.channel);if(c)openChannel(c);};
       el.onclick=open;
       el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};
     });
@@ -1270,31 +1314,65 @@ function renderList(){
     });
   }else{
     const items=calls.filter(c=>!q||(c.otherName||"").toLowerCase().includes(q));
-    if(!items.length){wrap.innerHTML='<div class="empty">No calls yet.<br>Open a chat and tap the call button to call.</div>';return;}
-    wrap.innerHTML=items.map(c=>{
-      const arrow=c.direction==="outgoing"?"↗":(c.direction==="missed"?"↙":"↙");
-      const dur=c.durationSec?Math.floor(c.durationSec/60)+":"+String(c.durationSec%60).padStart(2,"0"):"";
-      return '<div class="row">'+avatarHTML(c.otherName,null)+
-        '<span class="grow"><span class="name">'+esc(c.otherName||"Call")+badgeHTML(c.otherVerifiedBadge)+'</span>'+
-        '<span class="prev" style="display:block">'+arrow+" "+(c.kind==="video"?"📹 ":"")+esc(c.status||c.direction||"")+(dur?" · "+dur:"")+"</span></span>"+
-        '<span class="meta">'+esc(fmtTime(c.startedAt))+"</span></div>";
-    }).join("");
+    const favs=getFavorites();
+    let html='<div class="callactions">'+
+      '<button id="caCall"><span class="ca"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg></span>Call</button>'+
+      '<button id="caSchedule"><span class="ca"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14zM5 8V6h14v2z"/></svg></span>Schedule</button>'+
+      '<button id="caKeypad"><span class="ca"><svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14H7v-3h3zm0-5H7V9h3zm0-5H7V5h3zm7 10h-3v-3h3zm0-5h-3V9h3zm0-5h-3V5h3z"/></svg></span>Keypad</button>'+
+      '<button id="caFav"><span class="ca"><svg viewBox="0 0 24 24"><path d="M12 17.3 18.2 21l-1.6-7 5.4-4.7-7.2-.6L12 2 9.2 8.7 2 9.3 7.4 14 5.8 21z"/></svg></span>Favorites</button></div>';
+    if(items.length){
+      html+='<div class="seclabel">Recent</div>';
+      html+=items.map(c=>{
+        const arrow=c.direction==="outgoing"?"↗":"↙";
+        const dur=c.durationSec?Math.floor(c.durationSec/60)+":"+String(c.durationSec%60).padStart(2,"0"):"";
+        return '<div class="row">'+avatarHTML(c.otherName,null)+
+          '<span class="grow"><span class="name">'+esc(c.otherName||"Call")+badgeHTML(c.otherVerifiedBadge)+'</span>'+
+          '<span class="prev" style="display:block">'+arrow+" "+(c.kind==="video"?"📹 ":"")+esc(c.status||c.direction||"")+(dur?" · "+dur:"")+"</span></span>"+
+          '<span class="meta">'+esc(fmtTime(c.startedAt))+"</span></div>";
+      }).join("");
+    }
+    const people=callsContacts.filter(u=>!q||(u.name||"").toLowerCase().includes(q)||(u.phone||"").includes(q));
+    html+='<div class="seclabel">Start a call</div>';
+    if(!people.length)html+='<div class="empty" style="padding:18px">No contacts yet.<br>Tap the green button in Chats and save a person by mobile number.</div>';
+    html+=people.map(u=>
+      '<div class="row" data-callperson="'+esc(u.id)+'" role="button" tabindex="0">'+avatarHTML(u.name,u.photo,"",u.photoVideo)+
+      '<span class="grow"><span class="name">'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</span>'+
+      '<span class="prev" style="display:block">'+esc(u.phone||"")+(u.online?" · online":"")+'</span></span>'+
+      '<span class="callicons"><button class="fav'+(favs.includes(String(u.id))?" on":"")+'" data-fav="'+esc(u.id)+'" title="Favorite" aria-label="Favorite">★</button>'+
+      '<button data-voicecall="'+esc(u.id)+'" title="Voice call" aria-label="Voice call"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg></button>'+
+      '<button data-videocall="'+esc(u.id)+'" title="Video call" aria-label="Video call"><svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></svg></button></span></div>').join("");
+    wrap.innerHTML=html;
+    $("#caCall").onclick=openCallPicker;
+    $("#caSchedule").onclick=openSchedule;
+    $("#caKeypad").onclick=openKeypad;
+    $("#caFav").onclick=openFavorites;
+    wrap.querySelectorAll("[data-fav]").forEach(b=>b.onclick=e=>{e.stopPropagation();toggleFavorite(b.dataset.fav);renderList();});
+    wrap.querySelectorAll("[data-voicecall]").forEach(b=>b.onclick=e=>{e.stopPropagation();const u=callsContacts.find(x=>String(x.id)===b.dataset.voicecall);if(u)callUser(u,"voice");});
+    wrap.querySelectorAll("[data-videocall]").forEach(b=>b.onclick=e=>{e.stopPropagation();const u=callsContacts.find(x=>String(x.id)===b.dataset.videocall);if(u)callUser(u,"video");});
+    wrap.querySelectorAll("[data-callperson]").forEach(el=>el.onclick=()=>{
+      const u=callsContacts.find(x=>String(x.id)===el.dataset.callperson);if(u)openChatWithUser(u);
+    });
   }
 }
 
 /* ---------- Chat ---------- */
 function closeChatPage(){
+  chatPageOpen=false;
   $("#main").classList.remove("open");
   document.body.classList.remove("chatopen");
 }
-async function openChat(conv){
+async function openChat(conv,opts){
   current=conv;
+  chatPageOpen=true;
+  $("#aiPane").classList.remove("show");
+  $("#contactsPane").classList.remove("show");
   /* Open the conversation page FIRST (like WhatsApp), load messages after. */
   $("#welcome").style.display="none";
   $("#chatPane").classList.add("show");
   $("#main").classList.add("open");
   document.body.classList.add("chatopen");
-  pushNav({kind:"chat",name:"chat:"+conv.id});
+  if(opts&&opts.replace&&navTop()&&navTop().kind===opts.replace)replaceNav({kind:"chat",name:"chat:"+conv.id});
+  else pushNav({kind:"chat",name:"chat:"+conv.id});
   $("#chatTitle").innerHTML=esc(conv.title||"Chat")+badgeHTML(conv.verifiedBadge);
   $("#chatAvatar").innerHTML=avatarHTML(conv.title,conv.photo,"sm",conv.photoVideo);
   $("#chatSub").textContent=conv.type==="group"?"Group":(conv.online?"online":"RONAQ Chat");
@@ -1455,9 +1533,7 @@ async function openCommunity(c){
   $("#commDetailClose").onclick=closeSheet;
   document.querySelectorAll("[data-commopen]").forEach(b=>b.onclick=()=>{
     const conv=conversations.find(x=>String(x.id)===b.dataset.commopen);
-    if(conv){closeSheet();tab="chats";
-      document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab==="chats"));
-      openChat(conv);}
+    if(conv){closeSheetRaw();openChat(conv,{replace:"sheet"});}
     else alert("You are not a member of this group yet. Ask the group maker to add you.");
   });
   document.querySelectorAll("[data-commadd]").forEach(b=>b.onclick=async()=>{
@@ -1588,6 +1664,7 @@ function openMessageActions(m){
     '<div class="menulist">'+
     (m.deleted?"":'<button type="button" id="actReply">↩ Reply</button>')+
     (m.deleted?"":'<button type="button" id="actForward">↪ Forward</button>')+
+    (m.deleted?"":'<button type="button" id="actStar">'+(isStarred(current.id,m.id)?"★ Unstar":"☆ Star")+'</button>')+
     (myReact?'<button type="button" id="actUnreact">Remove my reaction</button>':"")+
     '<button type="button" class="danger" id="actDelMe">Delete for me</button>'+
     (mine&&!m.deleted?'<button type="button" class="danger" id="actDelAll">Delete for everyone</button>':"")+
@@ -1619,6 +1696,8 @@ function openMessageActions(m){
   };
   const fw=$("#actForward");
   if(fw)fw.onclick=()=>openForward(m);
+  const st=$("#actStar");
+  if(st)st.onclick=()=>{toggleStar(m);closeSheet();};
   $("#actDelMe").onclick=async()=>{
     try{
       await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/messages/"+encodeURIComponent(m.id)+"/delete",
@@ -1795,6 +1874,11 @@ function pushNav(entry){
     else history.pushState({rcNav:navStack.length},"");
   }catch(e){}
 }
+function replaceNav(entry){
+  if(!navStack.length){pushNav(entry);return;}
+  navStack[navStack.length-1]=entry;
+  try{history.replaceState({rcNav:navStack.length},"");}catch(e){}
+}
 function navLayerVisible(entry){
   if(!entry)return false;
   if(entry.kind==="sheet")return $("#overlay").classList.contains("show");
@@ -1815,7 +1899,16 @@ function applyNavClose(entry){
       navReopening=false;
     }else closeSheetRaw();
   }
-  else if(entry.kind==="chat")closeChatPage();
+  else if(entry.kind==="chat"){
+    closeChatPage();
+    const prev=navTop();
+    if(prev&&prev.kind==="contacts"){
+      navStack.pop();closeContactsPane();
+      navSuppress++;try{history.back();}catch(e){navSuppress--;}
+    }else if(prev&&prev.kind==="sheet"&&prev.reopen){
+      navReopening=true;try{prev.reopen();}catch(e){}navReopening=false;
+    }
+  }
   else if(entry.kind==="tab"){
     navApplying=true;
     const b=document.querySelector('[data-tab="chats"]'); if(b)b.click();
@@ -1864,7 +1957,11 @@ function popNavProgrammatic(kind){
 /* ---------- Modal helpers ---------- */
 function closeSheetRaw(){stopScanCamera();$("#overlay").classList.remove("show");}
 function openSheet(html){
-  stopScanCamera();$("#sheet").innerHTML=html;$("#overlay").classList.add("show");
+  stopScanCamera();
+  $("#sheet").innerHTML='<div class="sheetbar"><button type="button" class="sheetback" id="sheetBackBtn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button></div>'+html;
+  $("#overlay").classList.add("show");
+  $("#sheet").scrollTop=0;
+  const sb=$("#sheetBackBtn");if(sb)sb.onclick=()=>goBackInApp();
   const scr=nextSheetScreen; nextSheetScreen=null;
   if(!navReopening)pushNav({kind:"sheet",name:(scr&&scr.name)||"sheet",reopen:scr&&scr.reopen});
 }
@@ -1884,17 +1981,17 @@ function sheetErr(m){const el=$("#sheetErr");if(el)el.textContent=m||"";}
 
 /* ---------- New chat / people / groups ---------- */
 $("#fabBtn").onclick=()=>{
-  if(tab==="status")return openStatusPost();
-  if(tab==="channels")return openCreateChannel();
+  if(tab==="updates")return openStatusPost();
+  if(tab==="calls")return openKeypad();
   if(tab==="communities")return openCreateCommunity();
   openPeople();
 };
-function closeContactsPane(){
+function closeContactsPane(keepMain){
   $("#contactsPane").classList.remove("show");
-  if(!current||!$("#chatPane").classList.contains("show"))$("#main").classList.remove("open");
-  document.body.classList.remove("chatopen");
+  if(!keepMain&&!chatPageOpen){$("#main").classList.remove("open");document.body.classList.remove("chatopen");}
 }
 async function openPeople(){
+  $("#aiPane").classList.remove("show");
   $("#welcome").style.display="none";
   $("#main").classList.add("open");
   document.body.classList.add("chatopen");
@@ -1945,11 +2042,11 @@ function renderPeople(users,q){
       const u=users.find(x=>String(x.id)===row.dataset.person);
       try{
         const d=await api("/api/chat/conversations",{method:"POST",body:{userId:u.id}});
-        popNavProgrammatic("contacts");closeContactsPane();
+        closeContactsPane(true);
         await loadConversations(true);
         let conv=conversations.find(c=>String(c.id)===String(d.id));
         if(!conv)conv={id:d.id,type:"dm",title:u.name,photo:u.photo,photoVideo:u.photoVideo,otherId:u.id,online:u.online,verifiedBadge:u.verifiedBadge};
-        openChat(conv);
+        openChat(conv,{replace:"contacts"});
       }catch(err){sheetErr(err.message);}
     };
     row.onclick=open;
@@ -1984,9 +2081,9 @@ async function openGroupCreate(){
       const f=$("#groupPhoto").files[0];
       if(f)photo=await compressImage(f,400);
       const d=await api("/api/chat/groups",{method:"POST",body:{name:name,memberIds:ids,photo:photo}});
-      closeSheet();await loadConversations(true);
+      closeSheetRaw();closeContactsPane(true);await loadConversations(true);
       const conv=conversations.find(c=>String(c.id)===String(d.id))||{id:d.id,type:"group",title:name,photo:photo};
-      openChat(conv);
+      openChat(conv,{replace:"sheet"});
     }catch(e){sheetErr(e.message);}
   };
 }
@@ -2006,9 +2103,9 @@ function openStatusPost(){
     try{
       const image=f?await compressImage(f,800):null;
       await api("/api/chat/status",{method:"POST",body:{text:text,image:image}});
-      closeSheet();tab="status";
-      document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab==="status"));
-      await loadStatuses(true);
+      closeSheet();
+      if(tab!=="updates"){tab="updates";document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab==="updates"));}
+      await loadStatuses(true);await loadChannels(true);renderList();
     }catch(e){sheetErr(e.message);}
   };
 }
@@ -2101,7 +2198,7 @@ function openChannel(c){
     $("#sheetOk").textContent="Posted ✓";
     await loadChannelPosts(c);
     try{
-      await loadChannels(tab==="channels");
+      await loadChannels(tab==="updates");
       const fresh=channels.find(x=>String(x.id)===String(c.id));
       if(fresh&&currentChannel===c){
         currentChannel=fresh;
@@ -2121,7 +2218,7 @@ function openChannelRefreshFollow(c){
       await toggleFollow(c);
       const head=$("#chanHead");
       if(head&&currentChannel===c){head.innerHTML=channelHeadHTML(c);openChannelRefreshFollow(c);}
-      if(tab==="channels")renderList();
+      if(tab==="updates")renderList();
     }catch(e){followBtn.disabled=false;sheetErr(e.message);}
   };
 }
@@ -2196,10 +2293,10 @@ async function sendAssistant(text){
 }
 function closeAssistantPane(){
   $("#aiPane").classList.remove("show");
-  if(!current||!$("#chatPane").classList.contains("show"))$("#main").classList.remove("open");
-  document.body.classList.remove("chatopen");
+  if(!chatPageOpen){$("#main").classList.remove("open");document.body.classList.remove("chatopen");}
 }
 function openAssistant(fromSettings){
+  $("#contactsPane").classList.remove("show");
   if($("#overlay").classList.contains("show"))closeSheetRaw(); /* settings stays in back stack */
   $("#welcome").style.display="none";
   $("#main").classList.add("open");
@@ -2264,8 +2361,12 @@ function readMovingPicture(file){
     if(file.size>2000000)return reject(new Error("Video is too large. Use a short video under 2 MB."));
     const url=URL.createObjectURL(file);const v=document.createElement("video");
     v.muted=true;v.playsInline=true;v.preload="metadata";
+    let done=false;
+    const finish=val=>{if(done)return;done=true;resolve(val);};
+    const readRaw=poster=>{const r=new FileReader();r.onload=()=>{URL.revokeObjectURL(url);finish({poster:poster,video:r.result});};r.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("This video could not be opened."));};r.readAsDataURL(file);};
+    setTimeout(()=>{if(!done)readRaw(null);},7000); /* some phones never fire seeked */
     v.onloadedmetadata=()=>{
-      if(v.duration>10.5){URL.revokeObjectURL(url);return reject(new Error("Video is too long. Use a video up to 10 seconds."));}
+      if(isFinite(v.duration)&&v.duration>10.5){URL.revokeObjectURL(url);return reject(new Error("Video is too long. Use a video up to 10 seconds."));}
       v.currentTime=Math.min(0.1,(v.duration||0)/2);
     };
     v.onseeked=()=>{
@@ -2273,9 +2374,7 @@ function readMovingPicture(file){
       try{const cv=document.createElement("canvas");const sc=Math.min(1,400/Math.max(v.videoWidth,v.videoHeight));
         cv.width=Math.max(1,Math.round(v.videoWidth*sc));cv.height=Math.max(1,Math.round(v.videoHeight*sc));
         cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);poster=cv.toDataURL("image/jpeg",0.82);}catch(e){}
-      const r=new FileReader();r.onload=()=>{URL.revokeObjectURL(url);resolve({poster:poster,video:r.result});};
-      r.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("This video could not be opened."));};
-      r.readAsDataURL(file);
+      readRaw(poster);
     };
     v.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("This video could not be opened."));};
     v.src=url;
@@ -2284,77 +2383,103 @@ function readMovingPicture(file){
 function openSettings(){
   if(!me)return;
   nextSheetScreen={name:"settings",reopen:()=>openSettings()};
+  const row=(id,icon,label,sub)=>'<button type="button" id="'+id+'"><span class="sic">'+icon+'</span><span class="grow">'+label+(sub?'<small>'+sub+"</small>":"")+"</span><span>›</span></button>";
   openSheet('<h3>Settings</h3>'+
-    '<div class="settings-sec" style="margin-top:8px"><h3>Profile</h3><div class="center" style="margin:10px">'+avatarHTML(me.name,me.photo,"",me.photoVideo)+'<div style="font-weight:600;margin-top:6px">'+esc(me.name||"")+badgeHTML(me.verifiedBadge)+"</div></div>"+
+    '<button type="button" class="profilehead" id="settingsProfileHead">'+
+    avatarHTML(me.name,me.photo,"bigava",me.photoVideo)+
+    '<span class="pname">'+esc(me.name||"")+badgeHTML(me.verifiedBadge)+"</span>"+
+    '<span class="pabout">'+esc(me.about||"Hello! I am using RONAQ Chat")+(me.phone?"<br>"+esc(me.phone):"")+"</span>"+
+    '<span class="pabout" style="color:#008069;font-weight:600">Tap to edit profile</span></button>'+
+    '<div class="setmenu">'+
+    row("setRowLinked","💻","Linked devices","QR code and linked computers")+
+    row("setRowAccount","🔒","Account","Number, email and password")+
+    row("setRowPrivacy","🛡","Privacy","Last seen, photo and status")+
+    row("setRowNotif","🔔","Notifications","Message notifications")+
+    row("setRowChats","💬","Chats","Enter to send and more")+
+    row("setRowHelp","❓","Help","Ask RONAQ AI")+
+    row("setRowSwitch","⇄","Switch account","Log out and use another account")+
+    '</div>'+
+    '<p class="hint" style="text-align:center;margin-top:16px">RONAQ Chat</p>'+
+    '<button class="btn alt" id="closeSettingsBtn">Close</button>');
+  $("#settingsProfileHead").onclick=openProfile;
+  $("#setRowLinked").onclick=openLinkedDevices;
+  $("#setRowAccount").onclick=openAccountSettings;
+  $("#setRowPrivacy").onclick=openPrivacySettings;
+  $("#setRowNotif").onclick=openPrivacySettings;
+  $("#setRowChats").onclick=openChatsSettings;
+  $("#setRowHelp").onclick=()=>openAssistant(true);
+  $("#setRowSwitch").onclick=openSwitchAccount;
+  $("#closeSettingsBtn").onclick=closeSheet;
+}
+function openProfile(){
+  if(!me)return;
+  nextSheetScreen={name:"profile",reopen:()=>openProfile()};
+  openSheet('<h3>Profile</h3>'+
+    '<div class="profilehead" id="pfPreview">'+avatarHTML(me.name,me.photo,"bigava",me.photoVideo)+
+    '<span class="pname">'+esc(me.name||"")+badgeHTML(me.verifiedBadge)+"</span>"+
+    '<span class="pabout">'+esc(me.phone||"")+"</span></div>"+
     '<label>Name</label><input type="text" id="pfName" value="'+esc(me.name||"")+'">'+
     '<label>About</label><input type="text" id="pfAbout" value="'+esc(me.about||"")+'" placeholder="Hello! I am using RONAQ Chat">'+
-    '<label>New photo (optional)</label><input type="file" id="pfPhoto" accept="image/*">'+
-    '<label>Moving profile picture (optional)</label><input type="file" id="pfVideo" accept="video/mp4,video/webm,image/gif">'+
-    '<p class="hint">Short video up to 10 seconds and 2 MB. It plays silently in your profile picture.</p>'+
+    '<label>New photo</label><input type="file" id="pfPhoto" accept="image/*">'+
+    '<p class="hint">Pick a photo and it applies by itself.</p>'+
+    '<label>Moving profile picture</label><input type="file" id="pfVideo" accept="video/mp4,video/webm,image/gif,.mp4,.webm,.gif">'+
+    '<p class="hint">Short video up to 10 seconds and 2 MB, or a GIF under 500 KB. Pick it and it applies by itself — it plays silently in your profile picture.</p>'+
     (me.photoVideo?'<button class="btn alt" id="removeVideoBtn" type="button">Remove moving picture</button>':"")+
     '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
-    '<button class="btn" id="saveProfileBtn">Save profile</button></div>'+
-    '<div class="settings-sec"><h3>Privacy</h3>'+
+    '<button class="btn" id="saveProfileBtn">Save profile</button>'+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  const refreshPreview=()=>{
+    const box=$("#pfPreview");if(!box)return;
+    box.innerHTML=avatarHTML(me.name,me.photo,"bigava",me.photoVideo)+
+      '<span class="pname">'+esc(me.name||"")+badgeHTML(me.verifiedBadge)+"</span>"+
+      '<span class="pabout">'+esc(me.phone||"")+"</span>";
+    setMeLabel();
+  };
+  const applyProfile=async body=>{
+    sheetErr("");$("#sheetOk").textContent="Saving…";
+    try{
+      const d=await api("/api/chat/profile",{method:"POST",body:body});
+      if(d.user)me=d.user;else Object.assign(me,body);
+      refreshPreview();
+      $("#sheetOk").textContent="Saved ✓";
+      return true;
+    }catch(e){$("#sheetOk").textContent="";sheetErr(e.message);return false;}
+  };
+  $("#pfPhoto").onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    try{const photo=await compressImage(f,400);await applyProfile({photo:photo,photoVideo:null});}
+    catch(err){sheetErr(err.message);}
+  };
+  $("#pfVideo").onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    sheetErr("");$("#sheetOk").textContent="Saving moving picture…";
+    try{
+      const mv=await readMovingPicture(f);
+      await applyProfile({photo:mv.poster||me.photo||null,photoVideo:mv.video});
+    }catch(err){$("#sheetOk").textContent="";sheetErr(err.message);}
+  };
+  const rmv=$("#removeVideoBtn");
+  if(rmv)rmv.onclick=async()=>{if(await applyProfile({photoVideo:null}))openProfile();};
+  $("#saveProfileBtn").onclick=async()=>{
+    await applyProfile({name:$("#pfName").value.trim(),about:$("#pfAbout").value.trim()});
+    refreshPreview();
+  };
+}
+function openPrivacySettings(){
+  nextSheetScreen={name:"privacySettings",reopen:()=>openPrivacySettings()};
+  openSheet('<h3>Privacy</h3>'+
     '<p class="hint" id="settingsStatus">Loading settings…</p>'+
     '<label>Last seen</label><select id="setLastSeen" disabled>'+privacyOptionsHTML()+'</select>'+
     '<label>Profile photo</label><select id="setPhoto" disabled>'+privacyOptionsHTML()+'</select>'+
-    '<label>Status</label><select id="setStatus" disabled>'+privacyOptionsHTML()+'</select></div>'+
+    '<label>Status</label><select id="setStatus" disabled>'+privacyOptionsHTML()+'</select>'+
     '<div class="settings-sec"><h3>Notifications</h3>'+
     '<div class="setrow"><span class="grow"><span class="setname">Notifications</span>'+
     '<span class="sethint" style="display:block">Show notifications for new messages.</span></span>'+
-    '<input type="checkbox" id="setNotifications" disabled aria-label="Notifications"></div>'+
+    '<input type="checkbox" id="setNotifications" disabled aria-label="Notifications"></div></div>'+
     '<p class="err" id="settingsErr"></p><p class="okmsg" id="settingsOk"></p>'+
     '<button class="btn alt hidden" id="settingsRetryBtn">Load settings again</button>'+
-    '<button class="btn" id="saveSettingsBtn" disabled>Save privacy and notifications</button></div>'+
-    '<div class="settings-sec"><h3>Chats</h3>'+
-    '<p class="hint">New messages are checked every few seconds.</p>'+
-    '<div class="setrow"><span class="grow"><span class="setname">Enter to send</span>'+
-    '<span class="sethint" style="display:block">On: Enter sends the message. Off: Enter makes a new line. This is saved on this device only.</span></span>'+
-    '<input type="checkbox" id="setEnterToSend" aria-label="Enter to send"'+(enterToSend?" checked":"")+'></div></div>'+
-    '<div class="settings-sec"><h3>Account</h3>'+
-    '<label>Mobile number</label><input type="text" value="'+esc(me.phone||"")+'" disabled>'+
-    '<label>Email</label><input type="text" value="'+esc(me.email||"")+'" disabled>'+
-    '<h4 style="margin:16px 0 6px">Change password</h4>'+
-    '<label>Old password</label><input type="password" id="oldPass" autocomplete="current-password">'+
-    '<label>New password</label><input type="password" id="newPass" autocomplete="new-password">'+
-    '<p class="err" id="acctErr"></p><p class="okmsg" id="acctOk"></p>'+
-    '<button class="btn alt" id="changePassBtn">Change password</button></div>'+
-    '<div class="settings-sec"><h3>Linked devices</h3>'+
-    '<p class="hint">Scan the QR code on your computer to log in there. You can remove a device any time.</p>'+
-    '<p class="securitynote">Only scan QR on your own computer. Never share QR photo.</p>'+
-    '<button class="btn alt" id="scanQrProfileBtn">Scan QR code</button>'+
-    '<h4 style="margin:16px 0 6px">Link with phone number</h4>'+
-    '<p class="hint">If the computer shows an 8-letter code, type it here.</p>'+
-    '<input type="text" id="linkApproveCode" placeholder="ABCD-EFGH" autocomplete="one-time-code" style="text-transform:uppercase;letter-spacing:2px">'+
-    '<button class="btn alt" id="linkApproveBtn">Link computer</button>'+
-    '<div id="devicesList" style="margin-top:10px">Loading…</div>'+
-    '<p class="err" id="devicesErr"></p><p class="okmsg" id="devicesOk"></p></div>'+
-    '<div class="settings-sec"><h3>Help</h3>'+
-    '<p class="hint">Ask the RONAQ AI.</p>'+
-    '<button class="btn alt" id="helpAssistantBtn">RONAQ AI</button>'+'</div>'+
-    '<button class="btn alt" id="closeSettingsBtn">Close</button>');
-  const rmv=$("#removeVideoBtn");
-  if(rmv)rmv.onclick=async()=>{try{const d=await api("/api/chat/profile",{method:"POST",body:{photoVideo:null}});
-    if(d.user)me=d.user;else me.photoVideo=null;openSettings();}catch(e){sheetErr(e.message);}};
-  $("#saveProfileBtn").onclick=async()=>{
-    try{
-      let photo=me.photo||null,photoVideo=me.photoVideo||null;
-      const f=$("#pfPhoto").files[0];
-      if(f){photo=await compressImage(f,400);photoVideo=null;}
-      const vf=$("#pfVideo").files[0];
-      if(vf){const mv=await readMovingPicture(vf);photo=mv.poster||photo;photoVideo=mv.video;}
-      const d=await api("/api/chat/profile",{method:"POST",body:{name:$("#pfName").value.trim(),about:$("#pfAbout").value.trim(),photo:photo,photoVideo:photoVideo}});
-      if(d.user)me=d.user;else{me.name=$("#pfName").value.trim();me.about=$("#pfAbout").value.trim();me.photo=photo;me.photoVideo=photoVideo;}
-      setMeLabel();$("#sheetOk").textContent="Saved ✓";
-    }catch(e){sheetErr(e.message);}
-  };
-  $("#changePassBtn").onclick=async()=>{
-    $("#acctErr").textContent="";$("#acctOk").textContent="";
-    try{
-      await api("/api/chat/password",{method:"POST",body:{oldPassword:$("#oldPass").value,newPassword:$("#newPass").value}});
-      $("#acctOk").textContent="Password changed ✓";$("#oldPass").value="";$("#newPass").value="";
-    }catch(e){$("#acctErr").textContent=e.message;}
-  };
+    '<button class="btn" id="saveSettingsBtn" disabled>Save privacy and notifications</button>'+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#settingsRetryBtn").onclick=()=>{
     $("#settingsStatus").textContent="Loading settings…";
     $("#settingsErr").textContent="";
@@ -2377,12 +2502,53 @@ function openSettings(){
     }catch(e){const errEl=$("#settingsErr");if(errEl)errEl.textContent="Settings were not saved. "+e.message;}
     btn.disabled=false;
   };
+  loadUserSettings();
+}
+function openAccountSettings(){
+  nextSheetScreen={name:"accountSettings",reopen:()=>openAccountSettings()};
+  openSheet('<h3>Account</h3>'+
+    '<label>Mobile number</label><input type="text" value="'+esc(me.phone||"")+'" disabled>'+
+    '<label>Email</label><input type="text" value="'+esc(me.email||"")+'" disabled>'+
+    '<h4 style="margin:16px 0 6px">Change password</h4>'+
+    '<label>Old password</label><input type="password" id="oldPass" autocomplete="current-password">'+
+    '<label>New password</label><input type="password" id="newPass" autocomplete="new-password">'+
+    '<p class="err" id="acctErr"></p><p class="okmsg" id="acctOk"></p>'+
+    '<button class="btn alt" id="changePassBtn">Change password</button>'+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#changePassBtn").onclick=async()=>{
+    $("#acctErr").textContent="";$("#acctOk").textContent="";
+    try{
+      await api("/api/chat/password",{method:"POST",body:{oldPassword:$("#oldPass").value,newPassword:$("#newPass").value}});
+      $("#acctOk").textContent="Password changed ✓";$("#oldPass").value="";$("#newPass").value="";
+    }catch(e){$("#acctErr").textContent=e.message;}
+  };
+}
+function openChatsSettings(){
+  nextSheetScreen={name:"chatsSettings",reopen:()=>openChatsSettings()};
+  openSheet('<h3>Chats</h3>'+
+    '<p class="hint">New messages are checked every few seconds.</p>'+
+    '<div class="setrow"><span class="grow"><span class="setname">Enter to send</span>'+
+    '<span class="sethint" style="display:block">On: Enter sends the message. Off: Enter makes a new line. This is saved on this device only.</span></span>'+
+    '<input type="checkbox" id="setEnterToSend" aria-label="Enter to send"'+(enterToSend?" checked":"")+'></div>'+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#setEnterToSend").onchange=e=>{
     enterToSend=!!e.target.checked;
     localStorage.setItem("rc_enter_to_send",enterToSend?"1":"0");
   };
-  $("#helpAssistantBtn").onclick=()=>openAssistant(true);
-  $("#closeSettingsBtn").onclick=closeSheet;
+}
+function openLinkedDevices(){
+  nextSheetScreen={name:"linkedDevices",reopen:()=>openLinkedDevices()};
+  openSheet('<h3>Linked devices</h3>'+
+    '<p class="hint">Scan the QR code on your computer to log in there. You can remove a device any time.</p>'+
+    '<p class="securitynote">Only scan QR on your own computer. Never share QR photo.</p>'+
+    '<button class="btn alt" id="scanQrProfileBtn">Scan QR code</button>'+
+    '<h4 style="margin:16px 0 6px">Link with phone number</h4>'+
+    '<p class="hint">If the computer shows an 8-letter code, type it here.</p>'+
+    '<input type="text" id="linkApproveCode" placeholder="ABCD-EFGH" autocomplete="one-time-code" style="text-transform:uppercase;letter-spacing:2px">'+
+    '<button class="btn alt" id="linkApproveBtn">Link computer</button>'+
+    '<div id="devicesList" style="margin-top:10px">Loading…</div>'+
+    '<p class="err" id="devicesErr"></p><p class="okmsg" id="devicesOk"></p>'+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#scanQrProfileBtn").onclick=openScanQr;
   $("#linkApproveBtn").onclick=async()=>{
     const code=$("#linkApproveCode").value.trim();
@@ -2395,7 +2561,6 @@ function openSettings(){
     }catch(err){$("#devicesErr").textContent=err.message;}
   };
   loadDevices();
-  loadUserSettings();
 }
 $("#profileBtn").onclick=openSettings;
 $("#settingsBtn").onclick=openSettings;
@@ -2589,6 +2754,266 @@ async function loadDevices(){
   }
 }
 
+
+/* ---------- Favorites / starred / schedule / events (this device) ---------- */
+function lsGet(k,def){try{const v=JSON.parse(localStorage.getItem(k)||"null");return v==null?def:v;}catch(e){return def;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function getFavorites(){return lsGet("rc_favorites",[]).map(String);}
+function toggleFavorite(id){
+  let f=getFavorites();id=String(id);
+  f=f.includes(id)?f.filter(x=>x!==id):f.concat([id]);
+  lsSet("rc_favorites",f);
+}
+function getStarred(){return lsGet("rc_starred",[]);}
+function isStarred(convId,msgId){return getStarred().some(x=>String(x.convId)===String(convId)&&String(x.msgId)===String(msgId));}
+function toggleStar(m){
+  let list=getStarred();
+  if(isStarred(current.id,m.id))list=list.filter(x=>!(String(x.convId)===String(current.id)&&String(x.msgId)===String(m.id)));
+  else list.unshift({convId:current.id,msgId:m.id,chatTitle:current.title||"Chat",senderName:m.senderName||"",body:m.body||(m.audio?"Voice message":(m.image?"Photo":"")),at:m.createdAt||new Date().toISOString()});
+  lsSet("rc_starred",list.slice(0,200));
+}
+async function loadCallsContacts(){
+  try{const d=await api("/api/chat/users?search=");callsContacts=d.users||[];}
+  catch(e){callsContacts=callsContacts||[];}
+  if(tab==="calls")renderList();
+}
+async function openChatWithUser(u){
+  const d=await api("/api/chat/conversations",{method:"POST",body:{userId:u.id}});
+  await loadConversations(tab==="chats");
+  let conv=conversations.find(c=>String(c.id)===String(d.id));
+  if(!conv)conv={id:d.id,type:"dm",title:u.name,photo:u.photo,photoVideo:u.photoVideo,otherId:u.id,online:u.online,verifiedBadge:u.verifiedBadge};
+  if(!conv.otherId)conv.otherId=u.id;
+  return conv;
+}
+async function callUser(u,kind){
+  try{
+    const conv=await openChatWithUser(u);
+    closeSheetRaw();
+    await openChat(conv);
+    startCall(kind);
+  }catch(e){alert(e.message);}
+}
+function callPeopleRows(people,favs){
+  if(!people.length)return '<div class="empty">No contacts yet. Save a person by mobile number first.</div>';
+  return people.map(u=>
+    '<div class="row" style="padding-left:4px;padding-right:4px">'+avatarHTML(u.name,u.photo,"",u.photoVideo)+
+    '<span class="grow"><span class="name">'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</span>'+
+    '<span class="prev" style="display:block">'+esc(u.phone||"")+(u.online?" · online":"")+'</span></span>'+
+    '<span class="callicons"><button class="fav'+(favs.includes(String(u.id))?" on":"")+'" data-pfav="'+esc(u.id)+'" aria-label="Favorite">★</button>'+
+    '<button data-pvoice="'+esc(u.id)+'" aria-label="Voice call"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg></button>'+
+    '<button data-pvideo="'+esc(u.id)+'" aria-label="Video call"><svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></svg></button></span></div>').join("");
+}
+function bindCallPeople(people,reopen){
+  document.querySelectorAll("[data-pfav]").forEach(b=>b.onclick=()=>{toggleFavorite(b.dataset.pfav);reopen();});
+  document.querySelectorAll("[data-pvoice]").forEach(b=>b.onclick=()=>{const u=people.find(x=>String(x.id)===b.dataset.pvoice);if(u)callUser(u,"voice");});
+  document.querySelectorAll("[data-pvideo]").forEach(b=>b.onclick=()=>{const u=people.find(x=>String(x.id)===b.dataset.pvideo);if(u)callUser(u,"video");});
+}
+async function openCallPicker(){
+  nextSheetScreen={name:"callPicker",reopen:()=>openCallPicker()};
+  openSheet('<h3>Start a call</h3><p class="hint">Tap the phone or video icon next to a person.</p><div id="callPickerList">Loading…</div><button class="btn alt" onclick="closeSheet()">Close</button>');
+  if(!callsContacts.length)await loadCallsContacts();
+  const box=$("#callPickerList");if(!box)return;
+  box.innerHTML=callPeopleRows(callsContacts,getFavorites());
+  bindCallPeople(callsContacts,openCallPicker);
+}
+async function openFavorites(){
+  nextSheetScreen={name:"favorites",reopen:()=>openFavorites()};
+  openSheet('<h3>Favorites</h3><p class="hint">Star a person to keep them here. Favorites are saved on this device.</p><div id="favList">Loading…</div><button class="btn alt" onclick="closeSheet()">Close</button>');
+  if(!callsContacts.length)await loadCallsContacts();
+  const box=$("#favList");if(!box)return;
+  const favs=getFavorites();
+  const people=callsContacts.slice().sort((a,b)=>(favs.includes(String(b.id))?1:0)-(favs.includes(String(a.id))?1:0));
+  box.innerHTML=(favs.length?"":'<p class="hint" style="margin:10px 0">No favorites yet. Tap ★ next to a person.</p>')+callPeopleRows(people,favs);
+  bindCallPeople(people,openFavorites);
+}
+function openKeypad(){
+  nextSheetScreen={name:"keypad",reopen:()=>openKeypad()};
+  openSheet('<h3>Keypad</h3><p class="hint">Type a mobile number. If that person is on RONAQ Chat, you can call them.</p>'+
+    '<input type="tel" id="dialInput" placeholder="03xx xxxxxxx" autocomplete="off">'+
+    '<div class="keypad">'+["1","2","3","4","5","6","7","8","9","+","0","⌫"].map(k=>'<button type="button" data-key="'+k+'">'+k+"</button>").join("")+"</div>"+
+    '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
+    '<button class="btn" id="dialCallBtn">Voice call</button>'+
+    '<button class="btn alt" id="dialVideoBtn">Video call</button>'+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  const input=$("#dialInput");
+  document.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>{
+    if(b.dataset.key==="⌫")input.value=input.value.slice(0,-1);
+    else input.value+=b.dataset.key;
+  });
+  const dial=async kind=>{
+    const num=input.value.replace(/[^\d+]/g,"");
+    if(num.replace(/\D/g,"").length<10)return sheetErr("Write the full mobile number.");
+    sheetErr("");$("#sheetOk").textContent="Finding number…";
+    try{
+      const d=await api("/api/chat/users?search="+encodeURIComponent(num));
+      const digits=num.replace(/\D/g,"").slice(-10);
+      const u=(d.users||[]).find(x=>String(x.phone||"").replace(/\D/g,"").slice(-10)===digits);
+      if(!u){$("#sheetOk").textContent="";return sheetErr("No RONAQ Chat account found for this number.");}
+      callUser(u,kind);
+    }catch(e){$("#sheetOk").textContent="";sheetErr(e.message);}
+  };
+  $("#dialCallBtn").onclick=()=>dial("voice");
+  $("#dialVideoBtn").onclick=()=>dial("video");
+}
+async function openSchedule(){
+  nextSheetScreen={name:"schedule",reopen:()=>openSchedule()};
+  if(!callsContacts.length)await loadCallsContacts();
+  const list=lsGet("rc_schedule",[]);
+  openSheet('<h3>Schedule a call</h3><p class="hint">Saved on this device as a reminder. The call does not start by itself — open Calls at that time and tap the person.</p>'+
+    '<label>Person</label><select id="schPerson">'+callsContacts.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+" · "+esc(u.phone||"")+"</option>").join("")+"</select>"+
+    '<label>Date and time</label><input type="datetime-local" id="schWhen" style="width:100%;padding:12px;border:1px solid #ccd3d6;border-radius:9px">'+
+    '<label>Note (optional)</label><input type="text" id="schNote" maxlength="120" placeholder="What is the call about?">'+
+    '<p class="err" id="sheetErr"></p><button class="btn" id="schSaveBtn">Save scheduled call</button>'+
+    '<div class="seclabel" style="padding-left:0">Scheduled</div>'+
+    (list.length?list.map((x,i)=>'<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(x.name)+'</b><br><small style="color:#667781">'+esc(new Date(x.when).toLocaleString())+(x.note?" · "+esc(x.note):"")+'</small></span><button class="smallbtn danger" data-schdel="'+i+'">Delete</button></div>').join("")
+      :'<div class="empty" style="padding:16px">No scheduled calls yet.</div>')+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#schSaveBtn").onclick=()=>{
+    const sel=$("#schPerson"),when=$("#schWhen").value;
+    if(!sel.value)return sheetErr("Save a contact first, then schedule a call.");
+    if(!when)return sheetErr("Pick a date and time.");
+    const u=callsContacts.find(x=>String(x.id)===sel.value);
+    const arr=lsGet("rc_schedule",[]);
+    arr.push({userId:sel.value,name:u?u.name:"Call",when:when,note:$("#schNote").value.trim()});
+    arr.sort((a,b)=>new Date(a.when)-new Date(b.when));
+    lsSet("rc_schedule",arr);openSchedule();
+  };
+  document.querySelectorAll("[data-schdel]").forEach(b=>b.onclick=()=>{
+    const arr=lsGet("rc_schedule",[]);arr.splice(Number(b.dataset.schdel),1);lsSet("rc_schedule",arr);openSchedule();
+  });
+}
+function openStarred(){
+  nextSheetScreen={name:"starred",reopen:()=>openStarred()};
+  const list=getStarred();
+  openSheet('<h3>Starred messages</h3><p class="hint">Saved on this device. Tap one to open its chat.</p>'+
+    (list.length?'<div class="menulist">'+list.map((x,i)=>'<button type="button" data-staropen="'+i+'"><span style="flex:1;min-width:0">★ '+esc(x.body||"Message")+'<small style="display:block;color:#667781">'+esc(x.chatTitle||"")+(x.senderName?" · "+esc(x.senderName):"")+" · "+esc(fmtTime(x.at))+"</small></span></button>").join("")+"</div>"
+      :'<div class="empty">No starred messages yet.<br>In a chat, tap ⌄ on a message and choose Star.</div>')+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  document.querySelectorAll("[data-staropen]").forEach(b=>b.onclick=async()=>{
+    const x=list[Number(b.dataset.staropen)];if(!x)return;
+    await loadConversations(false);
+    const conv=conversations.find(c=>String(c.id)===String(x.convId));
+    if(!conv)return alert("That chat is not in your chat list anymore.");
+    closeSheetRaw();openChat(conv,{replace:"sheet"});
+  });
+}
+async function openBroadcast(){
+  nextSheetScreen={name:"broadcast",reopen:()=>openBroadcast()};
+  openSheet('<h3>Broadcast list</h3><p class="hint">Pick people and write one message. Each person gets it in their own chat with you.</p><div id="bcPeople">Loading…</div>'+
+    '<label>Message</label><textarea id="bcMsg" rows="3" maxlength="2000" placeholder="Write your message"></textarea>'+
+    '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
+    '<button class="btn" id="bcSendBtn">Send to picked people</button><button class="btn alt" onclick="closeSheet()">Close</button>');
+  if(!callsContacts.length)await loadCallsContacts();
+  const box=$("#bcPeople");if(!box)return;
+  box.innerHTML=callsContacts.length?callsContacts.map(u=>
+    '<label class="checkrow" style="color:#111b21;font-size:15px;margin:0"><input type="checkbox" value="'+esc(u.id)+'">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+" "+esc(u.name)+' <small style="color:#667781">'+esc(u.phone||"")+"</small></label>").join("")
+    :'<div class="empty">No contacts yet. Save people by mobile number first.</div>';
+  $("#bcSendBtn").onclick=async()=>{
+    const ids=Array.from(document.querySelectorAll("#bcPeople input:checked")).map(x=>x.value);
+    const text=$("#bcMsg").value.trim();
+    if(!ids.length)return sheetErr("Pick at least one person.");
+    if(!text)return sheetErr("Write a message.");
+    const btn=$("#bcSendBtn");btn.disabled=true;sheetErr("");
+    let sentCount=0;
+    for(const id of ids){
+      try{
+        const d=await api("/api/chat/conversations",{method:"POST",body:{userId:id}});
+        await api("/api/chat/conversations/"+encodeURIComponent(d.id)+"/messages",{method:"POST",body:{body:text}});
+        sentCount++;
+      }catch(e){/* count only sent */}
+    }
+    btn.disabled=false;
+    $("#sheetOk").textContent="Sent to "+sentCount+" of "+ids.length+" people ✓";
+    if(sentCount)$("#bcMsg").value="";
+    loadConversations(tab==="chats").catch(()=>{});
+  };
+}
+function openEvents(){
+  nextSheetScreen={name:"events",reopen:()=>openEvents()};
+  const list=lsGet("rc_events",[]);
+  openSheet('<h3>Events</h3><p class="hint">Your events are saved on this device.</p>'+
+    '<label>Event name</label><input type="text" id="evName" maxlength="80" placeholder="Event name">'+
+    '<label>Date and time</label><input type="datetime-local" id="evWhen" style="width:100%;padding:12px;border:1px solid #ccd3d6;border-radius:9px">'+
+    '<p class="err" id="sheetErr"></p><button class="btn" id="evSaveBtn">Create event</button>'+
+    '<div class="seclabel" style="padding-left:0">Your events</div>'+
+    (list.length?list.map((x,i)=>'<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(x.name)+'</b><br><small style="color:#667781">'+esc(new Date(x.when).toLocaleString())+'</small></span><button class="smallbtn danger" data-evdel="'+i+'">Delete</button></div>').join("")
+      :'<div class="empty" style="padding:16px">No events yet.</div>')+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#evSaveBtn").onclick=()=>{
+    const name=$("#evName").value.trim(),when=$("#evWhen").value;
+    if(!name)return sheetErr("Write an event name.");
+    if(!when)return sheetErr("Pick a date and time.");
+    const arr=lsGet("rc_events",[]);arr.push({name:name,when:when});
+    arr.sort((a,b)=>new Date(a.when)-new Date(b.when));lsSet("rc_events",arr);openEvents();
+  };
+  document.querySelectorAll("[data-evdel]").forEach(b=>b.onclick=()=>{
+    const arr=lsGet("rc_events",[]);arr.splice(Number(b.dataset.evdel),1);lsSet("rc_events",arr);openEvents();
+  });
+}
+async function openStatusPrivacy(){
+  nextSheetScreen={name:"statusPrivacy",reopen:()=>openStatusPrivacy()};
+  openSheet('<h3>Status privacy</h3><p class="hint">Who can see your status?</p>'+
+    '<label>Show my status to</label><select id="spSelect" disabled>'+privacyOptionsHTML()+"</select>"+
+    '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
+    '<button class="btn" id="spSaveBtn" disabled>Save</button><button class="btn alt" onclick="closeSheet()">Close</button>');
+  try{
+    const d=await api("/api/chat/settings");userSettings=d.settings||{};
+    const sel=$("#spSelect");if(!sel)return;
+    if(["everyone","contacts","nobody"].includes(userSettings.privacyStatus))sel.value=userSettings.privacyStatus;
+    sel.disabled=false;$("#spSaveBtn").disabled=false;
+  }catch(e){sheetErr("Settings could not be loaded. "+e.message);return;}
+  $("#spSaveBtn").onclick=async()=>{
+    try{
+      const body=Object.assign({},userSettings,{privacyStatus:$("#spSelect").value});
+      const d=await api("/api/chat/settings",{method:"POST",body:body});
+      userSettings=(d&&d.settings)||body;
+      $("#sheetOk").textContent="Saved ✓";
+    }catch(e){sheetErr(e.message);}
+  };
+}
+function openSwitchAccount(){
+  nextSheetScreen={name:"switchAccount",reopen:()=>openSwitchAccount()};
+  openSheet('<h3>Switch account</h3><p class="hint">One account stays logged in on this device at a time. Log out, then log in with the other account. Your chats stay saved on the server.</p>'+
+    '<p class="hint" style="margin-top:10px">Logged in as <b>'+esc(me?me.name:"")+"</b>"+(me&&me.phone?" · "+esc(me.phone):"")+"</p>"+
+    '<button class="btn" id="switchLogoutBtn">Log out</button><button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#switchLogoutBtn").onclick=()=>{closeSheetRaw();$("#logoutBtn").click();};
+}
+async function markAllRead(){
+  const unread=conversations.filter(c=>c.unread);
+  if(!unread.length){alert("All chats are already read ✓");return;}
+  for(const c of unread){
+    try{await api("/api/chat/conversations/"+encodeURIComponent(c.id)+"/read",{method:"POST",body:{}});c.unread=0;}catch(e){}
+  }
+  renderList();alert("All chats marked read ✓");
+}
+function openChatsMenu(){
+  nextSheetScreen={name:"chatsMenu",reopen:()=>openChatsMenu()};
+  const item=(id,icon,label)=>'<button type="button" id="'+id+'"><span class="sic">'+icon+'</span><span class="grow">'+label+"</span></button>";
+  openSheet('<h3>Menu</h3><div class="setmenu">'+
+    item("menuNewGroup","👥","New group")+
+    item("menuNewCommunity","🏘","New community")+
+    item("menuBroadcast","📣","Broadcast lists")+
+    item("menuLinked","💻","Linked devices")+
+    item("menuStarred","★","Starred")+
+    item("menuReadAll","✓✓","Read all")+
+    item("menuStatusPrivacy","⭕","Status privacy")+
+    item("menuEvents","📅","Events")+
+    item("menuSettings","⚙","Settings")+
+    item("menuSwitch","⇄","Switch account")+
+    '</div><button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#menuNewGroup").onclick=openGroupCreate;
+  $("#menuNewCommunity").onclick=openCreateCommunity;
+  $("#menuBroadcast").onclick=openBroadcast;
+  $("#menuLinked").onclick=openLinkedDevices;
+  $("#menuStarred").onclick=openStarred;
+  $("#menuReadAll").onclick=()=>{closeSheet();markAllRead();};
+  $("#menuStatusPrivacy").onclick=openStatusPrivacy;
+  $("#menuEvents").onclick=openEvents;
+  $("#menuSettings").onclick=openSettings;
+  $("#menuSwitch").onclick=openSwitchAccount;
+}
+$("#chatsMenuBtn").onclick=openChatsMenu;
+
 /* ---------- Admin ---------- */
 async function openAdminPage(){
   if(!me||!me.isAdmin)return;
@@ -2639,10 +3064,10 @@ async function openAdminPage(){
       const target=users.find(u=>String(u.id)===b.dataset.adminmsg);
       try{
         const d=await api("/api/chat/conversations",{method:"POST",body:{userId:b.dataset.adminmsg}});
-        closeSheet();await loadConversations(true);
+        closeSheetRaw();await loadConversations(true);
         let conv=conversations.find(c=>String(c.id)===String(d.id));
         if(!conv)conv={id:d.id,type:"dm",title:target?target.name:"Chat",photo:target?target.photo:null,otherId:b.dataset.adminmsg,online:target?target.online:false,verifiedBadge:target?target.verifiedBadge:false};
-        openChat(conv);
+        openChat(conv,{replace:"sheet"});
       }catch(err){sheetErr(err.message);}
     });
     box.querySelectorAll("[data-badge]").forEach(b=>b.onclick=async()=>{

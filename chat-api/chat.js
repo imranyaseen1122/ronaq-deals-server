@@ -2016,6 +2016,23 @@ async function assistant(me, body) {
   const T = assistantText(lang);
   let reply = null;
   if (isOwner) reply = T.owner;
+  // Simple maths + date/time answers work even without the AI key.
+  if (!reply && message) {
+    const expr = message.replace(/,/g, '').match(/-?\d[\d\s+\-*/().%]*\d|^-?\d+$/);
+    if (expr && /[+\-*/%]/.test(expr[0]) && /^[\d\s+\-*/().%]+$/.test(expr[0])) {
+      try {
+        const val = Function('"use strict";return (' + expr[0] + ')')();
+        if (typeof val === 'number' && isFinite(val)) {
+          const nice = Math.round(val * 1e10) / 1e10;
+          reply = expr[0].trim() + ' = ' + nice;
+        }
+      } catch (_) { /* not maths */ }
+    }
+  }
+  if (!reply && /(what.*(time|date|day)|time kya|waqt|aaj.*(din|tareekh|date)|آج.*(دن|تاریخ)|وقت کیا)/.test(text)) {
+    const nowPk = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Karachi', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    reply = (lang === 'ur' ? 'پاکستان میں ابھی: ' : lang === 'roman' ? 'Pakistan mein abhi: ' : 'In Pakistan right now: ') + nowPk;
+  }
   if (text && !reply) {
     for (const rule of ASSISTANT_RULES) {
       if (rule.keys.some((k) => text.includes(k))) {
