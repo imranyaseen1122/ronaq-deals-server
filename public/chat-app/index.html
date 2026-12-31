@@ -65,7 +65,7 @@ header.bar .title{font-size:20px;font-weight:700;flex:1}
 .iconbtn{color:#fff;width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:19px}
 .iconbtn:hover{background:rgba(255,255,255,.15)}
 .avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--green2);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto;overflow:hidden}
-.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar img,.avatar video{width:100%;height:100%;object-fit:cover;display:block}
 .avatar.sm{width:36px;height:36px;font-size:14px}
 .tabs{display:flex;background:var(--green);color:#cfe8e2}
 .tabs button{flex:1;padding:12px 4px;color:#cfe8e2;font-weight:700;border-bottom:3px solid transparent;text-transform:uppercase;font-size:13px;letter-spacing:.4px}
@@ -554,7 +554,9 @@ try{const c=JSON.parse(localStorage.getItem("rc_cache_v1")||"null");if(c&&typeof
 try{outbox=JSON.parse(localStorage.getItem("rc_outbox_v1")||"[]")||[];}catch(e){outbox=[];}
 function saveOfflineCache(){
   try{
-    const slim={me:me||offlineCache.me,conversations:conversations,messagesByConv:{}};
+    const slimMe=me?Object.assign({},me,{photoVideo:null}):offlineCache.me;
+    const slimConvs=(conversations||[]).map(c=>Object.assign({},c,{photoVideo:null}));
+    const slim={me:slimMe,conversations:slimConvs,messagesByConv:{}};
     const src=offlineCache.messagesByConv||{};
     Object.keys(src).slice(-30).forEach(k=>{
       slim.messagesByConv[k]=(src[k]||[]).slice(-100).map(m=>{
@@ -618,8 +620,9 @@ async function api(path,opts){
   if(!res.ok)throw new Error(data.error||"Something went wrong. Please try again.");
   return data;
 }
-function avatarHTML(name,photo,cls){
+function avatarHTML(name,photo,cls,video){
   cls=cls||"";
+  if(video)return '<span class="avatar '+cls+'"><video autoplay muted loop playsinline preload="metadata"'+(photo?' poster="'+esc(photo)+'"':"")+' src="'+esc(video)+'"></video></span>';
   if(photo)return '<span class="avatar '+cls+'"><img alt="" src="'+esc(photo)+'"></span>';
   const letter=(name||"?").trim().charAt(0).toUpperCase()||"?";
   let hue=0;const nm=String(name||"");for(let i=0;i<nm.length;i++)hue=(hue*31+nm.charCodeAt(i))%360;
@@ -1105,7 +1108,7 @@ function renderList(){
     if(!items.length){wrap.innerHTML=aiRow+'<div class="empty">No chats yet.<br>Tap the green button and find a person by mobile number.</div>';const a=$("#aiPinnedRow");if(a)a.onclick=()=>openAssistant(false);return;}
     wrap.innerHTML=aiRow+items.map(c=>
       '<button class="row'+(current&&current.id===c.id?" active":"")+'" data-conv="'+esc(c.id)+'">'+
-      avatarHTML(c.title,c.photo)+
+      avatarHTML(c.title,c.photo,"",c.photoVideo)+
       '<span class="grow"><span class="name">'+esc(c.title||"Chat")+badgeHTML(c.verifiedBadge)+(c.type==="group"?" 👥":"")+(c.muted?' <span class="mutedicon" title="Muted">🔇</span>':"")+'</span>'+
       '<span class="prev" style="display:block">'+esc(c.lastMessage||"")+'</span></span>'+
       '<span class="meta">'+esc(fmtTime(c.lastAt))+
@@ -1118,11 +1121,11 @@ function renderList(){
     });
   }else if(tab==="status"){
     const items=statuses.filter(s=>!q||(s.name||"").toLowerCase().includes(q));
-    let html='<button class="row" id="myStatusRow">'+avatarHTML(me&&me.name,me&&me.photo)+
+    let html='<button class="row" id="myStatusRow">'+avatarHTML(me&&me.name,me&&me.photo,"",me&&me.photoVideo)+
       '<span class="grow"><span class="name">My status'+badgeHTML(me&&me.verifiedBadge)+'</span><span class="prev" style="display:block">Tap to add status. It goes away after 24 hours.</span></span><span style="font-size:24px;color:#25d366">＋</span></button>';
     if(!items.length)html+='<div class="empty">No status yet.<br>You see status only from people you saved.</div>';
     html+=items.map(s=>
-      '<button class="row" data-status="'+esc(s.id)+'"><span class="ring'+(s.admin?" admin":"")+'">'+avatarHTML(s.name,s.photo)+"</span>"+
+      '<button class="row" data-status="'+esc(s.id)+'"><span class="ring'+(s.admin?" admin":"")+'">'+avatarHTML(s.name,s.photo,"",s.photoVideo)+"</span>"+
       '<span class="grow"><span class="name">'+esc(s.name)+badgeHTML(s.verifiedBadge)+(s.mine?" (you)":"")+'</span>'+
       '<span class="prev" style="display:block">'+esc(ago(s.createdAt))+(s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</span></span></button>").join("");
     wrap.innerHTML=html;
@@ -1138,7 +1141,7 @@ function renderList(){
     if(!items.length&&channelsError&&q)html+='<div class="empty">No channel found for this search.</div>';
     html+=items.map(c=>
       '<div class="row" data-channel="'+esc(c.id)+'" role="button" tabindex="0">'+
-      avatarHTML(c.name,c.photo)+
+      avatarHTML(c.name,c.photo,"",c.photoVideo)+
       '<span class="grow"><span class="name">'+esc(c.name||"Channel")+badgeHTML(c.verifiedBadge||c.isAdmin)+(c.mine?'<span class="chanlabel">Your channel</span>':"")+'</span>'+
       '<span class="prev" style="display:block">'+esc(c.lastPost||c.description||"No posts yet")+'</span>'+
       '<span class="prev" style="display:block">'+esc(followerText(c.followerCount))+"</span></span>"+
@@ -1170,7 +1173,7 @@ function renderList(){
     if(!items.length&&!communitiesError)html+='<div class="empty">No communities yet.<br>Tap ＋ to make a community with your groups.</div>';
     html+=items.map(c=>
       '<div class="row" data-community="'+esc(c.id)+'" role="button" tabindex="0">'+
-      avatarHTML(c.name,c.photo)+
+      avatarHTML(c.name,c.photo,"",c.photoVideo)+
       '<span class="grow"><span class="name">'+esc(c.name||"Community")+badgeHTML(c.ownerVerifiedBadge)+(c.mine?'<span class="chanlabel">Your community</span>':"")+'</span>'+
       '<span class="prev" style="display:block">'+esc(c.announcement||c.description||"No announcement yet")+'</span>'+
       '<span class="prev" style="display:block">'+esc(c.memberCount)+" members · "+esc(c.groupCount)+" groups"+(c.joined?" · Joined":"")+"</span></span>"+
@@ -1204,7 +1207,7 @@ async function openChat(conv){
   $("#chatPane").classList.add("show");
   $("#main").classList.add("open");
   $("#chatTitle").innerHTML=esc(conv.title||"Chat")+badgeHTML(conv.verifiedBadge);
-  $("#chatAvatar").innerHTML=avatarHTML(conv.title,conv.photo,"sm");
+  $("#chatAvatar").innerHTML=avatarHTML(conv.title,conv.photo,"sm",conv.photoVideo);
   $("#chatSub").textContent=conv.type==="group"?"Group":(conv.online?"online":"RONAQ Chat");
   $("#callBtn").style.visibility=conv.type==="group"?"hidden":"visible";
   $("#videoBtn").style.visibility=conv.type==="group"?"hidden":"visible";
@@ -1295,14 +1298,14 @@ async function openChatMenu(){
 }
 function openChatInfo(info){
   const isGroup=info.type==="group";
-  const head='<div style="text-align:center">'+avatarHTML(info.title,info.photo)+
+  const head='<div style="text-align:center">'+avatarHTML(info.title,info.photo,"",info.photoVideo)+
     '<h3 style="margin:10px 0 2px">'+esc(info.title||"Chat")+badgeHTML(info.verifiedBadge)+'</h3>'+
     '<p class="hint">'+(isGroup?esc(info.memberCount)+" members"
       :esc((info.other&&info.other.phone)||""))+"</p>"+
     (!isGroup&&info.other&&info.other.about?'<p>'+esc(info.other.about)+"</p>":"")+"</div>";
   const members=isGroup?'<label>Members</label><div class="menulist">'+
     (info.members||[]).map(m=>'<button type="button" disabled style="opacity:1">'+
-      avatarHTML(m.name,m.photo,"sm")+'<span style="flex:1">'+esc(m.name)+badgeHTML(m.verifiedBadge)+
+      avatarHTML(m.name,m.photo,"sm",m.photoVideo)+'<span style="flex:1">'+esc(m.name)+badgeHTML(m.verifiedBadge)+
       '<br><small style="color:#667781">'+esc(m.phone||"")+(m.online?" · online":"")+"</small></span></button>").join("")+"</div>":"";
   openSheet(head+members+'<button class="btn alt" id="infoClose">Close</button>');
   $("#infoClose").onclick=closeSheet;
@@ -1719,7 +1722,7 @@ function renderPeople(users){
   const box=$("#peopleList");if(!box)return;
   if(!users.length){box.innerHTML='<div class="empty">No person found.<br>Check the number and try again.</div>';return;}
   box.innerHTML=users.map(u=>
-    '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm")+
+    '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+
     '<span style="flex:1;min-width:0"><b>'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+(u.online?" · online":(u.lastSeen?" · last seen "+esc(ago(u.lastSeen)):""))+(u.about?"<br>"+esc(u.about):"")+"</small></span>"+
     '<button class="smallbtn" data-save="'+esc(u.id)+'">'+(u.saved?"Saved ✓":"Save")+"</button>"+
     '<button class="smallbtn" data-chat="'+esc(u.id)+'">Chat</button></div>').join("");
@@ -1755,7 +1758,7 @@ async function openGroupCreate(){
     const d=await api("/api/chat/users?search=");
     users=d.users||[];
     $("#groupPeople").innerHTML=users.length?users.map(u=>
-      '<label class="checkrow" style="color:#111b21;font-size:15px;margin:0"><input type="checkbox" value="'+esc(u.id)+'">'+avatarHTML(u.name,u.photo,"sm")+" "+esc(u.name)+badgeHTML(u.verifiedBadge)+' <small style="color:#667781">'+esc(u.phone||"")+"</small></label>").join("")
+      '<label class="checkrow" style="color:#111b21;font-size:15px;margin:0"><input type="checkbox" value="'+esc(u.id)+'">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+" "+esc(u.name)+badgeHTML(u.verifiedBadge)+' <small style="color:#667781">'+esc(u.phone||"")+"</small></label>").join("")
       :'<div class="empty">No people yet. Save people first.</div>';
   }catch(e){sheetErr(e.message);}
   $("#createGroupBtn").onclick=async()=>{
@@ -1797,7 +1800,7 @@ function openStatusPost(){
   };
 }
 async function viewStatus(s){
-  openSheet('<div style="display:flex;gap:11px;align-items:center">'+avatarHTML(s.name,s.photo)+
+  openSheet('<div style="display:flex;gap:11px;align-items:center">'+avatarHTML(s.name,s.photo,"",s.photoVideo)+
     '<span><b>'+esc(s.name)+badgeHTML(s.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(ago(s.createdAt))+
     (s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</small></span></div>"+
     (s.image?'<img class="statusImg" alt="Status photo" src="'+esc(s.image)+'">':"")+
@@ -1848,7 +1851,7 @@ function openCreateChannel(){
   };
 }
 function channelHeadHTML(c){
-  return '<div style="display:flex;gap:11px;align-items:center">'+avatarHTML(c.name,c.photo)+
+  return '<div style="display:flex;gap:11px;align-items:center">'+avatarHTML(c.name,c.photo,"",c.photoVideo)+
     '<span style="flex:1;min-width:0"><b>'+esc(c.name||"Channel")+badgeHTML(c.verifiedBadge||c.isAdmin)+(c.mine?'<span class="chanlabel">Your channel</span>':"")+"</b>"+
     '<br><small style="color:#667781">'+esc(followerText(c.followerCount))+"</small></span>"+
     (c.mine?"":'<button class="followbtn'+(c.following?" following":"")+'" id="chanFollowBtn" aria-pressed="'+(c.following?"true":"false")+'">'+(c.following?"Following":"Follow")+"</button>")+
@@ -2034,13 +2037,44 @@ async function loadUserSettings(){
     if(retry&&document.contains(retry))retry.classList.remove("hidden");
   }
 }
+function readMovingPicture(file){
+  return new Promise((resolve,reject)=>{
+    if(file.type==="image/gif"){
+      if(file.size>500000)return reject(new Error("GIF is too large. Use a GIF under 500 KB or a short video."));
+      const r=new FileReader();r.onload=()=>resolve({poster:r.result,video:null});
+      r.onerror=()=>reject(new Error("This GIF could not be opened."));r.readAsDataURL(file);return;
+    }
+    if(!/^video\/(mp4|webm)$/.test(file.type))return reject(new Error("Use an MP4 or WebM video, or a GIF."));
+    if(file.size>2000000)return reject(new Error("Video is too large. Use a short video under 2 MB."));
+    const url=URL.createObjectURL(file);const v=document.createElement("video");
+    v.muted=true;v.playsInline=true;v.preload="metadata";
+    v.onloadedmetadata=()=>{
+      if(v.duration>10.5){URL.revokeObjectURL(url);return reject(new Error("Video is too long. Use a video up to 10 seconds."));}
+      v.currentTime=Math.min(0.1,(v.duration||0)/2);
+    };
+    v.onseeked=()=>{
+      let poster=null;
+      try{const cv=document.createElement("canvas");const sc=Math.min(1,400/Math.max(v.videoWidth,v.videoHeight));
+        cv.width=Math.max(1,Math.round(v.videoWidth*sc));cv.height=Math.max(1,Math.round(v.videoHeight*sc));
+        cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);poster=cv.toDataURL("image/jpeg",0.82);}catch(e){}
+      const r=new FileReader();r.onload=()=>{URL.revokeObjectURL(url);resolve({poster:poster,video:r.result});};
+      r.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("This video could not be opened."));};
+      r.readAsDataURL(file);
+    };
+    v.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("This video could not be opened."));};
+    v.src=url;
+  });
+}
 function openSettings(){
   if(!me)return;
   openSheet('<h3>Settings</h3>'+
-    '<div class="settings-sec" style="margin-top:8px"><h3>Profile</h3><div class="center" style="margin:10px">'+avatarHTML(me.name,me.photo)+'<div style="font-weight:600;margin-top:6px">'+esc(me.name||"")+badgeHTML(me.verifiedBadge)+"</div></div>"+
+    '<div class="settings-sec" style="margin-top:8px"><h3>Profile</h3><div class="center" style="margin:10px">'+avatarHTML(me.name,me.photo,"",me.photoVideo)+'<div style="font-weight:600;margin-top:6px">'+esc(me.name||"")+badgeHTML(me.verifiedBadge)+"</div></div>"+
     '<label>Name</label><input type="text" id="pfName" value="'+esc(me.name||"")+'">'+
     '<label>About</label><input type="text" id="pfAbout" value="'+esc(me.about||"")+'" placeholder="Hello! I am using RONAQ Chat">'+
     '<label>New photo (optional)</label><input type="file" id="pfPhoto" accept="image/*">'+
+    '<label>Moving profile picture (optional)</label><input type="file" id="pfVideo" accept="video/mp4,video/webm,image/gif">'+
+    '<p class="hint">Short video up to 10 seconds and 2 MB. It plays silently in your profile picture.</p>'+
+    (me.photoVideo?'<button class="btn alt" id="removeVideoBtn" type="button">Remove moving picture</button>':"")+
     '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
     '<button class="btn" id="saveProfileBtn">Save profile</button></div>'+
     '<div class="settings-sec"><h3>Privacy</h3>'+
@@ -2082,13 +2116,18 @@ function openSettings(){
     '<p class="hint">Ask the RONAQ AI.</p>'+
     '<button class="btn alt" id="helpAssistantBtn">RONAQ AI</button>'+'</div>'+
     '<button class="btn alt" id="closeSettingsBtn">Close</button>');
+  const rmv=$("#removeVideoBtn");
+  if(rmv)rmv.onclick=async()=>{try{const d=await api("/api/chat/profile",{method:"POST",body:{photoVideo:null}});
+    if(d.user)me=d.user;else me.photoVideo=null;openSettings();}catch(e){sheetErr(e.message);}};
   $("#saveProfileBtn").onclick=async()=>{
     try{
-      let photo=me.photo||null;
+      let photo=me.photo||null,photoVideo=me.photoVideo||null;
       const f=$("#pfPhoto").files[0];
-      if(f)photo=await compressImage(f,400);
-      const d=await api("/api/chat/profile",{method:"POST",body:{name:$("#pfName").value.trim(),about:$("#pfAbout").value.trim(),photo:photo}});
-      if(d.user)me=d.user;else{me.name=$("#pfName").value.trim();me.about=$("#pfAbout").value.trim();me.photo=photo;}
+      if(f){photo=await compressImage(f,400);photoVideo=null;}
+      const vf=$("#pfVideo").files[0];
+      if(vf){const mv=await readMovingPicture(vf);photo=mv.poster||photo;photoVideo=mv.video;}
+      const d=await api("/api/chat/profile",{method:"POST",body:{name:$("#pfName").value.trim(),about:$("#pfAbout").value.trim(),photo:photo,photoVideo:photoVideo}});
+      if(d.user)me=d.user;else{me.name=$("#pfName").value.trim();me.about=$("#pfAbout").value.trim();me.photo=photo;me.photoVideo=photoVideo;}
       setMeLabel();$("#sheetOk").textContent="Saved ✓";
     }catch(e){sheetErr(e.message);}
   };
@@ -2351,7 +2390,7 @@ $("#adminBtn").onclick=async()=>{
     const users=d.users||[];
     const box=$("#adminUsers");
     box.innerHTML=users.length?users.map(u=>
-      '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm")+
+      '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+
       '<span style="flex:1;min-width:0"><b>'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+" · "+esc(u.email||"")+(u.online?" · online":"")+(u.disabled?" · off":"")+"</small></span>"+
       (u.isAdmin?"":'<button class="smallbtn" data-badge="'+esc(u.id)+'" data-state="'+(u.badgeGranted?"1":"0")+'">'+(u.badgeGranted?"Remove tick":"Give blue tick")+"</button>")+
       '<button class="smallbtn'+(u.disabled?"":" danger")+'" data-disable="'+esc(u.id)+'" data-state="'+(u.disabled?"1":"0")+'">'+(u.disabled?"Turn on":"Turn off")+"</button></div>").join("")

@@ -534,7 +534,7 @@ async function listUsers(me, query) {
     const like = '%' + search.replace(/[%_\\]/g, '\\$&') + '%';
     const digits = search.replace(/[^\d+]/g, '');
     rows = (await L.q(
-      `SELECT u.id, u.name, u.phone, u.about, u.photo, u.last_seen,
+      `SELECT u.id, u.name, u.phone, u.about, u.photo, u.photo_video, u.last_seen,
               u.privacy_last_seen, u.privacy_photo, u.email, u.badge_verified,
               (c.contact_id IS NOT NULL) AS saved
        FROM chat_users u
@@ -546,7 +546,7 @@ async function listUsers(me, query) {
   } else {
     // No search: people I saved.
     rows = (await L.q(
-      `SELECT u.id, u.name, u.phone, u.about, u.photo, u.last_seen,
+      `SELECT u.id, u.name, u.phone, u.about, u.photo, u.photo_video, u.last_seen,
               u.privacy_last_seen, u.privacy_photo, u.email, u.badge_verified,
               true AS saved
        FROM chat_contacts c JOIN chat_users u ON u.id=c.contact_id
@@ -562,6 +562,7 @@ async function listUsers(me, query) {
         return {
           id: r.id, name: r.name, phone: r.phone, about: r.about || '',
           photo: seePhoto ? (r.photo || null) : null,
+          photoVideo: seePhoto ? (r.photo_video || null) : null,
           online: seeLast ? L.isOnline(r.last_seen) : false,
           lastSeen: seeLast ? L.iso(r.last_seen) : null,
           saved: !!r.saved,
@@ -594,7 +595,7 @@ async function deleteContact(me, userId) {
 async function listConversations(me) {
   const rows = (await L.q(
     `SELECT c.id, c.type, c.title, c.photo, c.updated_at, m.last_read_at, m.muted, m.cleared_at,
-            ou.id AS other_id, ou.name AS other_name, ou.photo AS other_photo,
+            ou.id AS other_id, ou.name AS other_name, ou.photo AS other_photo, ou.photo_video AS other_photo_video,
             ou.phone AS other_phone, ou.last_seen AS other_last_seen,
             ou.privacy_last_seen AS other_privacy_last_seen,
             ou.privacy_photo AS other_privacy_photo,
@@ -632,6 +633,7 @@ async function listConversations(me) {
       type: r.type,
       title: r.type === 'group' ? (r.title || 'Group') : (r.other_name || 'User'),
       photo: r.type === 'group' ? (r.photo || null) : (seePhoto ? (r.other_photo || null) : null),
+      photoVideo: r.type === 'group' ? null : (seePhoto ? (r.other_photo_video || null) : null),
       lastMessage: lm.deleted_everyone ? '🚫 This message was deleted'
         : lm.body ? String(lm.body).slice(0, 120)
         : (lm.audio ? '🎤 Voice message' : (lm.image ? '📷 Photo' : '')),
@@ -941,7 +943,7 @@ async function conversationInfo(me, convId) {
     [convId])).rows[0];
   if (!conv) throw L.httpError(404, 'Conversation nahi mili.');
   const members = (await L.q(
-    `SELECT u.id, u.name, u.phone, u.photo, u.about, u.last_seen,
+    `SELECT u.id, u.name, u.phone, u.photo, u.photo_video, u.about, u.last_seen,
             u.privacy_photo, u.privacy_last_seen, u.email, u.badge_verified,
             (ct.contact_id IS NOT NULL) AS saved
      FROM chat_members m JOIN chat_users u ON u.id=m.user_id
@@ -959,6 +961,8 @@ async function conversationInfo(me, convId) {
     id: m.id, name: m.name, phone: m.phone, about: m.about || '',
     photo: (m.id === me.id || privacyAllows(m.privacy_photo, m.saved, 'everyone'))
       ? (m.photo || null) : null,
+    photoVideo: (m.id === me.id || privacyAllows(m.privacy_photo, m.saved, 'everyone'))
+      ? (m.photo_video || null) : null,
     online: privacyAllows(m.privacy_last_seen, m.saved, 'everyone')
       ? L.isOnline(m.last_seen) : false,
     saved: !!m.saved,
@@ -972,6 +976,8 @@ async function conversationInfo(me, convId) {
         : (other ? other.name : 'Chat'),
       photo: conv.type === 'group' ? (conv.photo || null)
         : (other ? shape(other).photo : null),
+    photoVideo: conv.type === 'group' ? null
+        : (other ? shape(other).photoVideo : null),
       muted: !!mine.muted,
       blockedByMe,
       memberCount: members.length,
@@ -1223,7 +1229,7 @@ const STATUS_VISIBLE = `(
 async function listStatus(me) {
   const rows = (await L.q(
     `SELECT s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at,
-            u.name, u.photo, u.phone, u.email AS poster_email, u.privacy_photo,
+            u.name, u.photo, u.photo_video, u.phone, u.email AS poster_email, u.privacy_photo,
             u.badge_verified AS poster_badge,
             (ct.contact_id IS NOT NULL) AS poster_saved,
             COUNT(v.status_id)::int AS viewer_count
@@ -1264,6 +1270,9 @@ async function listStatus(me) {
         photo: (r.user_id === me.id
           || privacyAllows(r.privacy_photo, r.poster_saved, 'everyone'))
           ? (r.photo || null) : null,
+        photoVideo: (r.user_id === me.id
+          || privacyAllows(r.privacy_photo, r.poster_saved, 'everyone'))
+          ? (r.photo_video || null) : null,
         text: r.text || '', image: r.image || null,
         createdAt: L.iso(r.created_at), expiresAt: L.iso(r.expires_at),
         viewers: viewersByStatus[r.id] || [],
@@ -1291,7 +1300,7 @@ async function postStatus(me, body) {
     body: {
       ok: true, id,
       status: {
-        id, userId: me.id, name: me.name, phone: me.phone, photo: me.photo || null,
+        id, userId: me.id, name: me.name, phone: me.phone, photo: me.photo || null, photoVideo: me.photo_video || null,
         text, image, createdAt: L.iso(row.created_at), expiresAt: L.iso(row.expires_at),
         viewers: [], viewerCount: 0, mine: true, admin: L.isAdminEmail(me.email),
         verifiedBadge: L.hasVerifiedBadge(me),
@@ -1464,6 +1473,7 @@ async function updateProfile(me, body) {
   if (body.name !== undefined) add('name', L.cleanName(body.name));
   if (body.about !== undefined) add('about', String(body.about || '').trim().slice(0, 200));
   if (body.photo !== undefined) add('photo', L.cleanImage(body.photo, L.CAPS.profilePhoto, 'Profile photo'));
+  if (body.photoVideo !== undefined) add('photo_video', L.cleanProfileVideo(body.photoVideo, L.CAPS.profileVideo));
   if (!sets.length) throw L.httpError(400, 'Kuch change nahi bheja.');
   params.push(me.id);
   const row = (await L.q(

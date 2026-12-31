@@ -206,6 +206,9 @@ const SCHEMA = [
   // Blue verified tick granted by the admin. The admin account itself
   // always shows the tick (by email match, never exposed).
   `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS badge_verified BOOLEAN NOT NULL DEFAULT false`,
+  // Animated (moving) profile picture: short muted video data URL;
+  // photo column keeps the poster/fallback image.
+  `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS photo_video TEXT`,
   // Channels: one-way broadcast. Only the owner posts; followers read.
   // is_admin channels (created by the admin account) reach everyone.
   `CREATE TABLE IF NOT EXISTS chat_channels (
@@ -549,6 +552,17 @@ function cleanAudio(v, maxChars) {
   }
   return s;
 }
+function cleanProfileVideo(v, maxChars) {
+  if (v === undefined || v === null || v === '') return null;
+  const s = String(v);
+  if (!/^data:video\/(mp4|webm);base64,[A-Za-z0-9+/=]+$/.test(s)) {
+    throw httpError(400, 'Moving profile picture must be an MP4 or WebM video.');
+  }
+  if (s.length > maxChars) {
+    throw httpError(413, 'Moving profile picture is too large. Use a short video under 2 MB.');
+  }
+  return s;
+}
 const CAPS = {
   profilePhoto: 700000,   // ~500 KB binary
   messageImage: 1400000,  // ~1 MB binary
@@ -557,6 +571,7 @@ const CAPS = {
   channelPhoto: 700000,
   channelPostImage: 1400000,
   voiceMessage: 1900000, // ~1.4 MB binary, about 2 min opus
+  profileVideo: 2800000, // ~2 MB binary short moving DP
 };
 
 /* ---------------- rate limiting (in-memory, per instance) ----------------
@@ -602,6 +617,7 @@ function publicUser(row) {
     email: row.email,
     about: row.about || '',
     photo: row.photo || null,
+    photoVideo: row.photo_video || null,
     isAdmin: isAdminEmail(row.email),
     verifiedBadge: hasVerifiedBadge(row),
   };
@@ -618,6 +634,6 @@ module.exports = {
   hashPassword, checkPassword, signToken, verifyToken,
   newCode, codeHash, secretHash, secretMatches, sendEmail, sendCodeEmail, queueEmail,
   directEmailConfigured,
-  cleanEmail, cleanPhone, cleanName, cleanPassword, cleanImage, cleanAudio, CAPS,
+  cleanEmail, cleanPhone, cleanName, cleanPassword, cleanImage, cleanAudio, cleanProfileVideo, CAPS,
   rateLimit, clientIp, publicUser, hasVerifiedBadge, isOnline, iso,
 };
