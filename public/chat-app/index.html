@@ -346,6 +346,46 @@ input.bad{border-color:#b3261e!important}
 #resendBtn:disabled{color:#8696a0;cursor:default}
 #adminLoginWrap{text-align:center;margin-top:16px}
 #adminLoginForm{margin-top:10px;text-align:left}
+
+/* RONAQ AI full-screen conversation (like WhatsApp Meta AI chat) */
+@media(min-width:901px){#main{position:relative}}
+#aiPane{display:none;position:absolute;inset:0;z-index:6;flex-direction:column;background:#ece5dd}
+#aiPane.show{display:flex;animation:rcSlideIn .18s ease-out}
+#aiHead{background:#fff;padding:7px 12px 7px 4px;display:flex;align-items:center;gap:9px;box-shadow:0 1px 3px rgba(0,0,0,.10);z-index:3}
+#aiBackBtn{color:#111b21;padding:8px 4px}
+#aiBackBtn svg{width:24px;height:24px;fill:#111b21;display:block}
+#aiHead .avatar{width:42px;height:42px}
+#aiHead .grow{flex:1;min-width:0}
+#aiHead .name{font-size:17px;font-weight:600;color:#111b21}
+#aiHead .sub2{font-size:13px;color:#667781}
+#aiMsgs{flex:1;overflow-y:auto;background-color:#ece5dd;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23c9bcab' stroke-width='1.4' opacity='.55'%3E%3Ccircle cx='18' cy='20' r='7'/%3E%3Cpath d='M52 12l5 10-10 2zM92 24c6-6 14 2 8 8M14 66c8-8 18 0 10 8M70 58h16v11H70zM104 78l4 9-9 2M34 104c7-7 16 1 9 8M84 106h14'/%3E%3Cpath d='M40 40c3-4 9-1 7 4l-7 6-7-6c-2-5 4-8 7-4zM108 44l2 5 5 1-4 4 1 5-4-3-5 3 1-5-4-4 5-1z'/%3E%3C/g%3E%3C/svg%3E");padding:14px 5% 18px;display:flex;flex-direction:column;gap:3px}
+#aiChips{margin:0;padding:8px 12px 2px;background:transparent}
+#aiComposer{display:flex;gap:7px;align-items:flex-end;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
+#aiComposer textarea{flex:1;border:0;box-shadow:none;border-radius:20px;padding:11px 14px;font-size:16px;background:transparent;resize:none;max-height:110px}
+#aiComposer textarea:focus{box-shadow:none}
+@media(max-width:900px){#aiMsgs{padding:12px 14px 16px}}
+
+/* Contacts full screen (WhatsApp Select contact) */
+#contactsPane{display:none;position:absolute;inset:0;z-index:6;flex-direction:column;background:#fff}
+#contactsPane.show{display:flex;animation:rcSlideIn .18s ease-out}
+#contactsHead{background:#075e54;color:#fff;padding:10px 12px 10px 4px;display:flex;align-items:center;gap:9px}
+#contactsBackBtn{color:#fff;padding:8px 4px}
+#contactsBackBtn svg{width:24px;height:24px;fill:#fff;display:block}
+#contactsHead .grow{flex:1;min-width:0}
+#contactsHead .name{font-size:18px;font-weight:600}
+#contactsHead .sub2{font-size:13px;color:#cfe8e2}
+#contactsSearch{padding:10px 14px;background:#fff}
+#contactsSearch input{width:100%;padding:12px 18px;border-radius:22px;border:0;background:#f0f2f5;outline:none;font-size:16px}
+#contactsList{flex:1;overflow-y:auto;padding-bottom:20px}
+.contactrow{display:flex;gap:14px;align-items:center;padding:11px 16px;width:100%;text-align:left;background:#fff;cursor:pointer}
+.contactrow:hover{background:#f5f6f6}
+.contactrow .grow{flex:1;min-width:0}
+.contactrow .name{font-weight:600;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.contactrow .prev{color:#667781;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.newgrouprow{display:flex;gap:14px;align-items:center;padding:11px 16px;width:100%;text-align:left;background:#fff;cursor:pointer;font-weight:600;font-size:16.5px}
+.newgroupava{width:50px;height:50px;border-radius:50%;background:#00a884;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.newgroupava svg{width:26px;height:26px;fill:#fff}
+.contactslabel{padding:14px 16px 6px;color:#008069;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.4px}
 </style>
 </head>
 <body>
@@ -473,7 +513,6 @@ input.bad{border-color:#b3261e!important}
       <span id="meLabel"></span>
       <button class="smallbtn" id="assistantBtn"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zm7 11l.9 3.1L23 17l-3.1.9L19 21l-.9-3.1L15 17l3.1-.9zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7z"/></svg>RONAQ AI</button>
       <button class="smallbtn" id="settingsBtn"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/></svg>Settings</button>
-      <button class="smallbtn hidden" id="adminBtn">Admin</button>
     </div>
   </aside>
 
@@ -506,6 +545,31 @@ input.bad{border-color:#b3261e!important}
         <input type="file" id="photoInput" accept="image/*" class="hidden">
         <button class="round" id="sendBtn" type="submit" title="Voice message" aria-label="Voice message"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button>
       </form>
+    </section>
+    <section id="aiPane" aria-label="RONAQ AI">
+      <div id="aiHead">
+        <button id="aiBackBtn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+        <span class="avatar aiava"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zm7 11l.9 3.1L23 17l-3.1.9L19 21l-.9-3.1L15 17l3.1-.9zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7z"/></svg></span>
+        <div class="grow"><div class="name">RONAQ AI</div><div class="sub2">Ask anything</div></div>
+      </div>
+      <div id="aiMsgs"></div>
+      <p class="err" id="assistErr" style="margin:0;padding:0 14px"></p>
+      <div class="chiprow" id="aiChips"></div>
+      <form id="aiComposer">
+        <div class="comppill"><textarea id="assistInput" rows="1" placeholder="Message RONAQ AI"></textarea></div>
+        <button class="round" id="assistSendBtn" type="submit" title="Send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg></button>
+      </form>
+    </section>
+    <section id="contactsPane" aria-label="Select contact">
+      <div id="contactsHead">
+        <button id="contactsBackBtn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+        <div class="grow"><div class="name">Select contact</div><div class="sub2" id="contactsCount"></div></div>
+      </div>
+      <div id="contactsSearch"><input type="text" id="peopleSearch" placeholder="Search name or number" autocomplete="off"></div>
+      <button class="newgrouprow" id="newGroupBtn"><span class="newgroupava"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 0a4 4 0 1 0-1.5-7.8A6 6 0 0 1 8 11zm8 2c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4zm-10.6.4C3.9 13.9 0 15.2 0 17.5V20h6v-3c0-1.5.5-2.7 1.4-3.6z" transform="translate(0,1)"/></svg></span>New group</button>
+      <div class="contactslabel" id="contactsLabel">Contacts on RONAQ Chat</div>
+      <div id="contactsList"></div>
+      <p class="err" id="sheetErr" style="margin:0;padding:0 14px"></p>
     </section>
   </main>
 </div>
@@ -665,6 +729,10 @@ function isMobileApp(){
 }
 if(isMobileApp())document.body.classList.add("standalone");
 function showAuthForm(id){
+  if(!navApplying&&typeof pushNav==="function"){
+    if(id==="signupForm"||id==="verifyForm")pushNav({kind:"auth",name:"auth"});
+    else if(id==="loginForm")popNavProgrammatic("auth");
+  }
   ["loginForm","signupForm","verifyForm"].forEach(f=>$("#"+f).classList.toggle("hidden",f!==id));
   $("#qrSection").classList.toggle("hidden",id!=="loginForm");
   $("#linkSection").classList.toggle("hidden",id!=="loginForm");
@@ -996,10 +1064,10 @@ $("#logoutBtn").onclick=()=>{
 };
 
 async function enterApp(){
+  popNavProgrammatic("auth");
   stopQrLogin();stopLinkLogin();updateInstallBox();
   $("#auth").style.display="none";$("#app").classList.add("show");
   setMeLabel();
-  $("#adminBtn").classList.toggle("hidden",!(me&&me.isAdmin));
   if((!conversations||!conversations.length)&&offlineCache.conversations&&offlineCache.conversations.length){
     conversations=offlineCache.conversations;renderList();
   }
@@ -1035,6 +1103,10 @@ async function refreshAll(){
 document.querySelectorAll(".tabs button").forEach(b=>{
   b.onclick=async()=>{
     tab=b.dataset.tab;
+    if(!navApplying){
+      if(tab!=="chats")pushNav({kind:"tab",name:"tab:"+tab});
+      else popNavProgrammatic("tab");
+    }
     document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));
     $("#fabBtn").innerHTML=(tab==="status"||tab==="channels"||tab==="communities")?'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>':(tab==="calls"?'<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>');
     $("#fabBtn").title=tab==="status"?"Add status":(tab==="channels"?"Create channel":(tab==="communities"?"Create community":(tab==="calls"?"New call":"New chat")));
@@ -1211,14 +1283,10 @@ function renderList(){
 }
 
 /* ---------- Chat ---------- */
-let chatHistoryPushed=false;
 function closeChatPage(){
   $("#main").classList.remove("open");
   document.body.classList.remove("chatopen");
 }
-window.addEventListener("popstate",()=>{
-  if($("#main").classList.contains("open")){chatHistoryPushed=false;closeChatPage();}
-});
 async function openChat(conv){
   current=conv;
   /* Open the conversation page FIRST (like WhatsApp), load messages after. */
@@ -1226,9 +1294,7 @@ async function openChat(conv){
   $("#chatPane").classList.add("show");
   $("#main").classList.add("open");
   document.body.classList.add("chatopen");
-  if(window.innerWidth<=900&&!chatHistoryPushed){
-    try{history.pushState({rcChat:conv.id},"");chatHistoryPushed=true;}catch(e){}
-  }
+  pushNav({kind:"chat",name:"chat:"+conv.id});
   $("#chatTitle").innerHTML=esc(conv.title||"Chat")+badgeHTML(conv.verifiedBadge);
   $("#chatAvatar").innerHTML=avatarHTML(conv.title,conv.photo,"sm",conv.photoVideo);
   $("#chatSub").textContent=conv.type==="group"?"Group":(conv.online?"online":"RONAQ Chat");
@@ -1256,10 +1322,7 @@ function linkCardHTML(body){const m=String(body||"").match(/https?:\/\/[^\s]+/i)
 const MIC_SVG='<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>';
 const SEND_SVG='<svg viewBox="0 0 24 24"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg>';
 function syncSendBtn(){const has=$("#msgInput").value.trim().length>0;const b=$("#sendBtn");b.innerHTML=has?SEND_SVG:MIC_SVG;b.title=has?"Send":"Voice message";b.setAttribute("aria-label",has?"Send":"Voice message");}
-$("#backBtn").onclick=()=>{
-  if(chatHistoryPushed){chatHistoryPushed=false;try{history.back();return;}catch(e){}}
-  closeChatPage();
-};
+$("#backBtn").onclick=()=>goBackInApp();
 $("#videoBtn").onclick=()=>startCall("video");
 $("#chatMenuBtn").onclick=()=>{if(current)openChatMenu();};
 async function openChatMenu(){
@@ -1339,6 +1402,7 @@ function openChatInfo(info){
 /* ---------- Communities ---------- */
 function myGroups(){return conversations.filter(c=>c.type==="group");}
 function openCreateCommunity(){
+  nextSheetScreen={name:"communityCreate",reopen:()=>openCreateCommunity()};
   const groups=myGroups();
   openSheet('<h3>New community</h3><p class="hint">A community keeps your groups together with one announcement for everyone.</p>'+
     '<label>Community name</label><input type="text" id="commName" placeholder="e.g. Family and friends">'+
@@ -1712,10 +1776,110 @@ function compressImage(file,maxPx){
   });
 }
 
+
+/* ---------- In-app back stack (WhatsApp-like) ----------
+   Every screen (sheet/settings/profile, conversation, other tab, call,
+   signup) pushes one history entry. Phone back / swipe-back closes only
+   the top screen and returns to the previous one. Only back from the
+   chat list itself leaves the app. */
+let navStack=[], navSuppress=0, navReopening=false, navApplying=false, nextSheetScreen=null, navReuse=0, navReuseTimer=null;
+function navTop(){return navStack[navStack.length-1]||null;}
+function pushNav(entry){
+  const top=navTop();
+  if(top&&top.kind===entry.kind&&(entry.kind==="tab"||entry.kind==="auth"||top.name===entry.name)){
+    top.name=entry.name; if(entry.reopen)top.reopen=entry.reopen; return;
+  }
+  navStack.push(entry);
+  try{
+    if(navReuse>0){navReuse--;history.replaceState({rcNav:navStack.length},"");}
+    else history.pushState({rcNav:navStack.length},"");
+  }catch(e){}
+}
+function navLayerVisible(entry){
+  if(!entry)return false;
+  if(entry.kind==="sheet")return $("#overlay").classList.contains("show");
+  if(entry.kind==="chat")return $("#main").classList.contains("open");
+  if(entry.kind==="tab")return tab!=="chats";
+  if(entry.kind==="call")return $("#callOverlay").classList.contains("show");
+  if(entry.kind==="ai")return $("#aiPane").classList.contains("show");
+  if(entry.kind==="contacts")return $("#contactsPane").classList.contains("show");
+  if(entry.kind==="auth")return !$("#signupForm").classList.contains("hidden")||!$("#verifyForm").classList.contains("hidden");
+  return true;
+}
+function applyNavClose(entry){
+  if(entry.kind==="sheet"){
+    const prev=navTop();
+    if(prev&&prev.kind==="sheet"&&prev.reopen){
+      navReopening=true;
+      try{prev.reopen();}catch(e){closeSheetRaw();}
+      navReopening=false;
+    }else closeSheetRaw();
+  }
+  else if(entry.kind==="chat")closeChatPage();
+  else if(entry.kind==="tab"){
+    navApplying=true;
+    const b=document.querySelector('[data-tab="chats"]'); if(b)b.click();
+    navApplying=false;
+  }
+  else if(entry.kind==="call"){ if(typeof endCall==="function")endCall(true); }
+  else if(entry.kind==="ai"){
+    closeAssistantPane();
+    const prev=navTop();
+    if(prev&&prev.kind==="sheet"&&prev.reopen){navReopening=true;try{prev.reopen();}catch(e){}navReopening=false;}
+  }
+  else if(entry.kind==="auth"){ navApplying=true; showAuthForm("loginForm"); navApplying=false; }
+  else if(entry.kind==="contacts")closeContactsPane();
+}
+window.addEventListener("popstate",()=>{
+  if(navSuppress>0){navSuppress--;return;}
+  if(navReuse>0){navReuse--;return;} /* physical back consumed a closing layer's slot */
+  let entry=navStack.pop();
+  while(entry&&!navLayerVisible(entry))entry=navStack.pop(); /* skip stale layers */
+  if(entry){applyNavClose(entry);return;}
+  /* Nothing in-app to close: this back belongs to the app/browser exit.
+     If extra sentinel entries remain, keep walking back so exit happens. */
+  if(history.state&&history.state.rcNav){try{history.back();}catch(e){}}
+});
+function goBackInApp(){
+  if(navStack.length){try{history.back();return;}catch(e){}}
+  if($("#overlay").classList.contains("show")){closeSheetRaw();return;}
+  if($("#main").classList.contains("open")){closeChatPage();return;}
+}
+/* Programmatic close of the top layer (Close buttons, actions):
+   consume its history entry silently, close immediately. */
+function popNavProgrammatic(kind){
+  const top=navTop();
+  if(!top||top.kind!==kind)return false;
+  navStack.pop();
+  /* Do not history.back() yet: a screen opened right after this close
+     (e.g. New chat -> conversation) reuses this history slot instead.
+     If nothing opens, consume the slot shortly after. */
+  navReuse++;
+  clearTimeout(navReuseTimer);
+  navReuseTimer=setTimeout(()=>{
+    while(navReuse>0){navReuse--;navSuppress++;try{history.back();}catch(e){navSuppress--;}}
+  },80);
+  return true;
+}
 /* ---------- Modal helpers ---------- */
-function openSheet(html){stopScanCamera();$("#sheet").innerHTML=html;$("#overlay").classList.add("show");}
-function closeSheet(){stopScanCamera();$("#overlay").classList.remove("show");}
-$("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeSheet();});
+function closeSheetRaw(){stopScanCamera();$("#overlay").classList.remove("show");}
+function openSheet(html){
+  stopScanCamera();$("#sheet").innerHTML=html;$("#overlay").classList.add("show");
+  const scr=nextSheetScreen; nextSheetScreen=null;
+  if(!navReopening)pushNav({kind:"sheet",name:(scr&&scr.name)||"sheet",reopen:scr&&scr.reopen});
+}
+function closeSheet(){
+  if(!$("#overlay").classList.contains("show"))return;
+  if(popNavProgrammatic("sheet")){
+    const prev=navTop();
+    if(prev&&prev.kind==="sheet"&&prev.reopen){
+      navReopening=true; try{prev.reopen();}catch(e){closeSheetRaw();} navReopening=false;
+      return;
+    }
+  }
+  closeSheetRaw();
+}
+$("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")goBackInApp();});
 function sheetErr(m){const el=$("#sheetErr");if(el)el.textContent=m||"";}
 
 /* ---------- New chat / people / groups ---------- */
@@ -1725,60 +1889,82 @@ $("#fabBtn").onclick=()=>{
   if(tab==="communities")return openCreateCommunity();
   openPeople();
 };
+function closeContactsPane(){
+  $("#contactsPane").classList.remove("show");
+  if(!current||!$("#chatPane").classList.contains("show"))$("#main").classList.remove("open");
+  document.body.classList.remove("chatopen");
+}
 async function openPeople(){
-  openSheet('<h3>New chat</h3><p class="hint">Find a person by mobile number or name. Save people to see their status.</p>'+
-    '<label>Mobile number or name</label><input type="text" id="peopleSearch" placeholder="03xx xxxxxxx">'+
-    '<div id="peopleList" style="margin-top:12px"></div><p class="err" id="sheetErr"></p>'+
-    '<button class="btn alt" id="newGroupBtn">Make a group</button>'+
-    '<button class="btn alt" onclick="document.querySelector(\'#overlay\').classList.remove(\'show\')">Close</button>');
+  $("#welcome").style.display="none";
+  $("#main").classList.add("open");
+  document.body.classList.add("chatopen");
+  $("#contactsPane").classList.add("show");
+  pushNav({kind:"contacts",name:"contacts"});
   $("#newGroupBtn").onclick=openGroupCreate;
   const input=$("#peopleSearch");
-  let timer=null;
-  const run=async()=>{
-    const q=input.value.trim();
-    try{
-      const d=await api("/api/chat/users?search="+encodeURIComponent(q));
-      renderPeople(d.users||[]);
-    }catch(e){sheetErr(e.message);}
-  };
-  input.oninput=()=>{clearTimeout(timer);timer=setTimeout(run,350);};
-  input.focus();run();
+  if(!input.dataset.bound){
+    input.dataset.bound="1";
+    let timer=null;
+    input.oninput=()=>{clearTimeout(timer);timer=setTimeout(loadPeople,350);};
+  }
+  loadPeople();
 }
-function renderPeople(users){
-  const box=$("#peopleList");if(!box)return;
-  if(!users.length){box.innerHTML='<div class="empty">No person found.<br>Check the number and try again.</div>';return;}
+async function loadPeople(){
+  const input=$("#peopleSearch");
+  const q=input?input.value.trim():"";
+  try{
+    const d=await api("/api/chat/users?search="+encodeURIComponent(q));
+    renderPeople(d.users||[],q);
+  }catch(e){sheetErr(e.message);}
+}
+$("#contactsBackBtn").onclick=()=>goBackInApp();
+function renderPeople(users,q){
+  const box=$("#contactsList");if(!box)return;
+  $("#contactsCount").textContent=users.length?(users.length+(users.length===1?" contact":" contacts")):"";
+  $("#contactsLabel").textContent=q?"Search results":"Contacts on RONAQ Chat";
+  if(!users.length){
+    box.innerHTML='<div class="empty">'+(q?"No person found.<br>Check the number and try again.":"No saved contacts yet.<br>Search a mobile number above to find and save a person.")+'</div>';
+    return;
+  }
   box.innerHTML=users.map(u=>
-    '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+
-    '<span style="flex:1;min-width:0"><b>'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+(u.online?" · online":(u.lastSeen?" · last seen "+esc(ago(u.lastSeen)):""))+(u.about?"<br>"+esc(u.about):"")+"</small></span>"+
-    '<button class="smallbtn" data-save="'+esc(u.id)+'">'+(u.saved?"Saved ✓":"Save")+"</button>"+
-    '<button class="smallbtn" data-chat="'+esc(u.id)+'">Chat</button></div>').join("");
-  box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{
+    '<div class="contactrow" data-person="'+esc(u.id)+'" role="button" tabindex="0">'+avatarHTML(u.name,u.photo,"",u.photoVideo)+
+    '<span class="grow"><span class="name">'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</span>'+
+    '<span class="prev" style="display:block">'+esc(u.phone||"")+(u.online?" · online":(u.about?" · "+esc(u.about):""))+'</span></span>'+
+    (u.saved?'<span class="dot" title="Saved" style="visibility:'+(u.online?"visible":"hidden")+'"></span>':'<button class="smallbtn" data-save="'+esc(u.id)+'">Save</button>')+
+    '</div>').join("");
+  box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async e=>{
+    e.stopPropagation();
     const u=users.find(x=>String(x.id)===b.dataset.save);
     try{
-      if(u.saved){await api("/api/chat/contacts/"+encodeURIComponent(u.id),{method:"DELETE"});u.saved=false;}
-      else{await api("/api/chat/contacts",{method:"POST",body:{userId:u.id}});u.saved=true;}
-      renderPeople(users);
-    }catch(e){sheetErr(e.message);}
+      await api("/api/chat/contacts",{method:"POST",body:{userId:u.id}});u.saved=true;
+      renderPeople(users,q);
+    }catch(err){sheetErr(err.message);}
   });
-  box.querySelectorAll("[data-chat]").forEach(b=>b.onclick=async()=>{
-    const u=users.find(x=>String(x.id)===b.dataset.chat);
-    try{
-      const d=await api("/api/chat/conversations",{method:"POST",body:{userId:u.id}});
-      closeSheet();await loadConversations(true);
-      let conv=conversations.find(c=>String(c.id)===String(d.id));
-      if(!conv)conv={id:d.id,type:"dm",title:u.name,photo:u.photo,otherId:u.id,online:u.online,verifiedBadge:u.verifiedBadge};
-      openChat(conv);
-    }catch(e){sheetErr(e.message);}
+  box.querySelectorAll("[data-person]").forEach(row=>{
+    const open=async()=>{
+      const u=users.find(x=>String(x.id)===row.dataset.person);
+      try{
+        const d=await api("/api/chat/conversations",{method:"POST",body:{userId:u.id}});
+        popNavProgrammatic("contacts");closeContactsPane();
+        await loadConversations(true);
+        let conv=conversations.find(c=>String(c.id)===String(d.id));
+        if(!conv)conv={id:d.id,type:"dm",title:u.name,photo:u.photo,photoVideo:u.photoVideo,otherId:u.id,online:u.online,verifiedBadge:u.verifiedBadge};
+        openChat(conv);
+      }catch(err){sheetErr(err.message);}
+    };
+    row.onclick=open;
+    row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};
   });
 }
 async function openGroupCreate(){
+  nextSheetScreen={name:"groupCreate",reopen:()=>openGroupCreate()};
   openSheet('<h3>Make a group</h3><p class="hint">Pick people, then give the group a name.</p>'+
     '<label>Group name</label><input type="text" id="groupName" maxlength="60">'+
     '<label>Group photo (optional)</label><input type="file" id="groupPhoto" accept="image/*">'+
     '<label>People</label><div id="groupPeople">Loading…</div><p class="err" id="sheetErr"></p>'+
     '<button class="btn" id="createGroupBtn">Make group</button>'+
     '<button class="btn alt" id="backPeopleBtn">Back</button>');
-  $("#backPeopleBtn").onclick=openPeople;
+  $("#backPeopleBtn").onclick=()=>{if(navStack.length>1)goBackInApp();else openPeople();};
   let users=[];
   try{
     const d=await api("/api/chat/users?search=");
@@ -1807,11 +1993,12 @@ async function openGroupCreate(){
 
 /* ---------- Status ---------- */
 function openStatusPost(){
+  nextSheetScreen={name:"statusPost",reopen:()=>openStatusPost()};
   openSheet('<h3>My status</h3><p class="hint">People you saved can see it for 24 hours.</p>'+
     '<label>Write something</label><textarea id="statusText" rows="3" maxlength="300"></textarea>'+
     '<label>Photo (optional)</label><input type="file" id="statusPhoto" accept="image/*">'+
     '<p class="err" id="sheetErr"></p><button class="btn" id="postStatusBtn">Put status</button>'+
-    '<button class="btn alt" onclick="document.querySelector(\'#overlay\').classList.remove(\'show\')">Close</button>');
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#postStatusBtn").onclick=async()=>{
     const text=$("#statusText").value.trim();
     const f=$("#statusPhoto").files[0];
@@ -1831,7 +2018,7 @@ async function viewStatus(s){
     (s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</small></span></div>"+
     (s.image?'<img class="statusImg" alt="Status photo" src="'+esc(s.image)+'">':"")+
     (s.text?'<p style="font-size:18px;line-height:1.5;margin:14px 0">'+esc(s.text)+"</p>":"")+
-    '<button class="btn alt" onclick="document.querySelector(\'#overlay\').classList.remove(\'show\')">Close</button>');
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
   if(!s.mine){try{await api("/api/chat/status/"+encodeURIComponent(s.id)+"/view",{method:"POST",body:{}});}catch(e){}}
 }
 
@@ -1849,6 +2036,7 @@ async function toggleFollow(c){
   channelsError="";
 }
 function openCreateChannel(){
+  nextSheetScreen={name:"channelCreate",reopen:()=>openCreateChannel()};
   openSheet('<h3>Create channel</h3><p class="hint">People can follow your channel and see your posts.</p>'+
     '<label>Channel name</label><input type="text" id="chanName" maxlength="60" placeholder="Channel name">'+
     '<label>Description</label><textarea id="chanDesc" rows="3" maxlength="300" placeholder="What is this channel about?"></textarea>'+
@@ -1974,13 +2162,11 @@ function renderChannelPosts(c){
 /* ---------- RONAQ AI ---------- */
 const ASSIST_TOPICS=["Account","QR login","Status","Group","Channel","Call","Install"];
 function renderAssistantMsgs(){
-  const box=$("#assistMsgs");
+  const box=$("#aiMsgs");
   if(!box)return;
-  if(!assistantMsgs.length){
-    box.innerHTML='<div class="empty" style="padding:16px">Tap a topic below, or write your question.</div>';
-    return;
-  }
-  box.innerHTML=assistantMsgs.map(m=>
+  const welcome='<div class="datepill">Today</div><div class="msg"><div class="sender">RONAQ AI</div>Assalam-o-Alaikum! I am RONAQ AI. Ask anything — study, writing, ideas. You can write in Urdu, Roman Urdu, English or any language.</div>';
+  if(!assistantMsgs.length){box.innerHTML=welcome;return;}
+  box.innerHTML=welcome+assistantMsgs.map(m=>
     '<div class="msg'+(m.from==="me"?" me":"")+'">'+
     (m.from==="me"?"":'<div class="sender">RONAQ AI</div>')+
     esc(m.body)+"</div>").join("")+
@@ -2008,34 +2194,37 @@ async function sendAssistant(text){
   document.querySelectorAll(".chip,#assistSendBtn").forEach(b=>b.disabled=false);
   renderAssistantMsgs();
 }
-function openAssistant(fromSettings){
-  openSheet('<h3>RONAQ AI</h3>'+
-    '<p class="hint">Ask anything. If the AI key is not connected yet, simple help answers will come.</p>'+
-    '<div id="assistMsgs"></div>'+
-    '<div class="chiprow">'+ASSIST_TOPICS.map(t=>'<button class="chip" data-topic="'+esc(t)+'">'+esc(t)+"</button>").join("")+"</div>"+
-    '<div class="assistbar"><textarea id="assistInput" rows="1" placeholder="Write your question"></textarea>'+
-    '<button class="round" id="assistSendBtn" title="Send">➤</button></div>'+
-    '<p class="err" id="assistErr"></p>'+
-    (fromSettings?'<button class="btn alt" id="assistBackBtn">Back to Settings</button>':"")+
-    '<button class="btn alt" id="closeAssistantBtn">Close</button>');
-  renderAssistantMsgs();
-  document.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>sendAssistant(b.dataset.topic+" help"));
-  const send=()=>{
-    const input=$("#assistInput");
-    const text=input.value.trim();
-    if(!text)return;
-    input.value="";
-    sendAssistant(text);
-  };
-  $("#assistSendBtn").onclick=send;
-  $("#assistInput").addEventListener("keydown",e=>{
-    if(e.key==="Enter"&&!e.shiftKey&&enterToSend){e.preventDefault();send();}
-  });
-  const back=$("#assistBackBtn");
-  if(back)back.onclick=()=>openSettings();
-  $("#closeAssistantBtn").onclick=closeSheet;
-  $("#assistInput").focus();
+function closeAssistantPane(){
+  $("#aiPane").classList.remove("show");
+  if(!current||!$("#chatPane").classList.contains("show"))$("#main").classList.remove("open");
+  document.body.classList.remove("chatopen");
 }
+function openAssistant(fromSettings){
+  if($("#overlay").classList.contains("show"))closeSheetRaw(); /* settings stays in back stack */
+  $("#welcome").style.display="none";
+  $("#main").classList.add("open");
+  document.body.classList.add("chatopen");
+  $("#aiPane").classList.add("show");
+  pushNav({kind:"ai",name:"ai"});
+  const chips=$("#aiChips");
+  chips.innerHTML=ASSIST_TOPICS.map(t=>'<button type="button" class="chip" data-topic="'+esc(t)+'">'+esc(t)+"</button>").join("");
+  chips.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>sendAssistant(b.dataset.topic+" help"));
+  renderAssistantMsgs();
+  const input=$("#assistInput");
+  if(window.innerWidth>900)input.focus();
+}
+$("#aiBackBtn").onclick=()=>goBackInApp();
+$("#aiComposer").addEventListener("submit",e=>{
+  e.preventDefault();
+  const input=$("#assistInput");
+  const text=input.value.trim();
+  if(!text)return;
+  input.value="";
+  sendAssistant(text);
+});
+$("#assistInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey&&enterToSend){e.preventDefault();$("#aiComposer").requestSubmit();}
+});
 $("#assistantBtn").onclick=()=>openAssistant(false);
 
 /* ---------- Settings (profile, privacy, notifications, account, devices, help) ---------- */
@@ -2094,6 +2283,7 @@ function readMovingPicture(file){
 }
 function openSettings(){
   if(!me)return;
+  nextSheetScreen={name:"settings",reopen:()=>openSettings()};
   openSheet('<h3>Settings</h3>'+
     '<div class="settings-sec" style="margin-top:8px"><h3>Profile</h3><div class="center" style="margin:10px">'+avatarHTML(me.name,me.photo,"",me.photoVideo)+'<div style="font-weight:600;margin-top:6px">'+esc(me.name||"")+badgeHTML(me.verifiedBadge)+"</div></div>"+
     '<label>Name</label><input type="text" id="pfName" value="'+esc(me.name||"")+'">'+
@@ -2265,6 +2455,7 @@ async function approveQrLogin(qrId,approveCode,restartOnCancel){
   }
 }
 async function openScanQr(){
+  nextSheetScreen={name:"scanQr",reopen:()=>openScanQr()};
   if(!me)return;
   openSheet('<h3>Scan QR code</h3><p class="hint">Point your phone camera at the QR code on your computer.</p>'+
     '<p class="securitynote">Only scan QR on your own computer. Never share QR photo.</p>'+
@@ -2399,14 +2590,14 @@ async function loadDevices(){
 }
 
 /* ---------- Admin ---------- */
-$("#adminBtn").onclick=async()=>{
+async function openAdminPage(){
   if(!me||!me.isAdmin)return;
   openSheet('<h3>Admin</h3><p class="hint">You can see people and chats list. You cannot read private messages here.</p>'+
     '<label>Send status to everyone</label><textarea id="bcText" rows="3" maxlength="300"></textarea>'+
     '<button class="btn" id="bcBtn">Send to everyone</button>'+
-    '<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>People</h3><div id="adminUsers">Loading…</div>'+
+    '<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>People</h3><div id="adminUsers">Loading…</div>'+'<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>All chats</h3><div id="adminChats">Loading…</div>'+'<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>Channels</h3><div id="adminChannels">Loading…</div>'+'<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>Communities</h3><div id="adminCommunities">Loading…</div>'+
     '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
-    '<button class="btn alt" onclick="document.querySelector(\'#overlay\').classList.remove(\'show\')">Close</button>');
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#bcBtn").onclick=async()=>{
     const text=$("#bcText").value.trim();if(!text)return sheetErr("Write something first.");
     try{await api("/api/chat/admin/broadcast",{method:"POST",body:{text:text}});$("#bcText").value="";$("#sheetOk").textContent="Sent to everyone ✓";}
@@ -2419,25 +2610,74 @@ $("#adminBtn").onclick=async()=>{
     box.innerHTML=users.length?users.map(u=>
       '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+
       '<span style="flex:1;min-width:0"><b>'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+" · "+esc(u.email||"")+(u.online?" · online":"")+(u.disabled?" · off":"")+"</small></span>"+
+      (u.isAdmin?"":'<button class="smallbtn" data-adminmsg="'+esc(u.id)+'">Message</button>')+
       (u.isAdmin?"":'<button class="smallbtn" data-badge="'+esc(u.id)+'" data-state="'+(u.badgeGranted?"1":"0")+'">'+(u.badgeGranted?"Remove tick":"Give blue tick")+"</button>")+
       '<button class="smallbtn'+(u.disabled?"":" danger")+'" data-disable="'+esc(u.id)+'" data-state="'+(u.disabled?"1":"0")+'">'+(u.disabled?"Turn on":"Turn off")+"</button></div>").join("")
       :'<div class="empty">No people yet.</div>';
+    const chatsBox=$("#adminChats");
+    if(chatsBox){
+      const convs=d.conversations||[];
+      chatsBox.innerHTML=convs.length?convs.map(c=>
+        '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(c.title||(c.members||[]).join(" + ")||"Chat")+'</b><br><small style="color:#667781">'+esc(c.type==="group"?"Group":"Chat")+" · "+esc(c.memberCount)+" people · "+esc(c.messageCount)+" messages"+(c.lastAt?" · last "+esc(fmtTime(c.lastAt)):"")+"</small></span></div>").join("")
+        :'<div class="empty">No chats yet.</div>';
+    }
+    const chanBox=$("#adminChannels");
+    if(chanBox){
+      const chans=d.channels||[];
+      chanBox.innerHTML=chans.length?chans.map(c=>
+        '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><br><small style="color:#667781">by '+esc(c.ownerName||"")+" · "+esc(c.followerCount)+" followers · "+esc(c.postCount)+" posts"+(c.lastAt?" · last "+esc(fmtTime(c.lastAt)):"")+"</small></span></div>").join("")
+        :'<div class="empty">No channels yet.</div>';
+    }
+    const commBox=$("#adminCommunities");
+    if(commBox){
+      const comms=d.communities||[];
+      commBox.innerHTML=comms.length?comms.map(c=>
+        '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><br><small style="color:#667781">by '+esc(c.ownerName||"")+" · "+esc(c.memberCount)+" members</small></span></div>").join("")
+        :'<div class="empty">No communities yet.</div>';
+    }
+    box.querySelectorAll("[data-adminmsg]").forEach(b=>b.onclick=async()=>{
+      const target=users.find(u=>String(u.id)===b.dataset.adminmsg);
+      try{
+        const d=await api("/api/chat/conversations",{method:"POST",body:{userId:b.dataset.adminmsg}});
+        closeSheet();await loadConversations(true);
+        let conv=conversations.find(c=>String(c.id)===String(d.id));
+        if(!conv)conv={id:d.id,type:"dm",title:target?target.name:"Chat",photo:target?target.photo:null,otherId:b.dataset.adminmsg,online:target?target.online:false,verifiedBadge:target?target.verifiedBadge:false};
+        openChat(conv);
+      }catch(err){sheetErr(err.message);}
+    });
     box.querySelectorAll("[data-badge]").forEach(b=>b.onclick=async()=>{
       try{
         const target=users.find(u=>String(u.id)===b.dataset.badge);
         await api("/api/chat/admin/verified",{method:"POST",body:{userId:target?target.id:b.dataset.badge,verified:b.dataset.state!=="1"}});
-        $("#adminBtn").click();
+        openAdminPage();
       }catch(e){sheetErr(e.message);}
     });
     box.querySelectorAll("[data-disable]").forEach(b=>b.onclick=async()=>{
       try{
         const target=users.find(u=>String(u.id)===b.dataset.disable);
         await api("/api/chat/admin/disable",{method:"POST",body:{userId:target?target.id:b.dataset.disable,disabled:b.dataset.state!=="1"}});
-        $("#adminBtn").click();
+        openAdminPage();
       }catch(e){sheetErr(e.message);}
     });
   }catch(e){sheetErr(e.message);}
 };
+
+/* Hidden owner access: 5 quick taps on the header logo, or long-press
+   the profile button. Nothing visible; only works for the owner account. */
+(function(){
+  let taps=0,timer=null;
+  const logo=document.querySelector("header.bar img.logoimg");
+  if(logo)logo.addEventListener("click",()=>{
+    taps++;clearTimeout(timer);timer=setTimeout(()=>{taps=0;},1600);
+    if(taps>=5){taps=0;if(me&&me.isAdmin)openAdminPage();}
+  });
+  let pressTimer=null;
+  const pb=$("#profileBtn");
+  if(pb){
+    pb.addEventListener("pointerdown",()=>{pressTimer=setTimeout(()=>{if(me&&me.isAdmin)openAdminPage();},800);});
+    ["pointerup","pointerleave","pointercancel"].forEach(ev=>pb.addEventListener(ev,()=>clearTimeout(pressTimer)));
+  }
+})();
 
 /* ---------- Voice calls (WebRTC) ---------- */
 let pc=null,localStream=null,callPeer=null,callStart=null,callTimerInt=null,incomingOffer=null,muted=false,pendingIce=[],callKind="voice",camOff=false;
@@ -2455,6 +2695,7 @@ function showCall(name,state,incoming,kind,badge){
   $("#camBtn").classList.toggle("hidden",!!incoming||callKind!=="video");
   document.querySelector(".callbox").classList.toggle("video",callKind==="video");
   $("#callOverlay").classList.add("show");
+  pushNav({kind:"call",name:"call"});
 }
 function startTimer(){
   callStart=Date.now();
@@ -2489,6 +2730,7 @@ function cleanupCall(){
   document.querySelector(".callbox").classList.remove("video");
   callPeer=null;incomingOffer=null;muted=false;camOff=false;pendingIce=[];$("#muteBtn").style.opacity="1";$("#camBtn").style.opacity="1";
   $("#callOverlay").classList.remove("show");
+  popNavProgrammatic("call");
 }
 async function endCall(notify){
   const peer=callPeer;
@@ -2613,7 +2855,7 @@ if("serviceWorker" in navigator){
     const d=await api("/api/chat/me");
     me=d.user;saveOfflineCache();
     if(!offlineCache.me||$("#app").classList.contains("show")===false)enterApp();
-    else{setMeLabel();$("#adminBtn").classList.toggle("hidden",!me.isAdmin);refreshAll().catch(()=>{});flushOutbox();}
+    else{setMeLabel();refreshAll().catch(()=>{});flushOutbox();}
   }catch(e){
     if(e&&e.isNetwork){
       showBanner(true,"No internet. Showing saved chats.");

@@ -2051,6 +2051,32 @@ async function adminUsers(me) {
      LEFT JOIN (SELECT conversation_id, COUNT(*) AS member_count FROM chat_members GROUP BY conversation_id) mc ON mc.conversation_id=c.id
      LEFT JOIN (SELECT conversation_id, COUNT(*) AS message_count, MAX(created_at) AS last_at FROM chat_messages GROUP BY conversation_id) gc ON gc.conversation_id=c.id
      ORDER BY c.updated_at DESC LIMIT 200`)).rows;
+  // Who chats with whom: member names only, never message bodies.
+  const memberRows = (await L.q(
+    `SELECT m.conversation_id, u.name, u.phone
+     FROM chat_members m JOIN chat_users u ON u.id=m.user_id
+     ORDER BY u.name ASC`)).rows;
+  const membersByConv = {};
+  for (const r of memberRows) {
+    (membersByConv[r.conversation_id] = membersByConv[r.conversation_id] || []).push(r.name);
+  }
+  const channels = (await L.q(
+    `SELECT ch.id, ch.name, ch.description, ch.is_admin, ch.created_at,
+            ou.name AS owner_name,
+            COALESCE(fc.follower_count,0)::int AS follower_count,
+            COALESCE(pc.post_count,0)::int AS post_count, pc.last_at
+     FROM chat_channels ch
+     LEFT JOIN chat_users ou ON ou.id=ch.owner_id
+     LEFT JOIN (SELECT channel_id, COUNT(*) AS follower_count FROM chat_channel_followers GROUP BY channel_id) fc ON fc.channel_id=ch.id
+     LEFT JOIN (SELECT channel_id, COUNT(*) AS post_count, MAX(created_at) AS last_at FROM chat_channel_posts GROUP BY channel_id) pc ON pc.channel_id=ch.id
+     ORDER BY ch.created_at DESC LIMIT 200`)).rows;
+  const communities = (await L.q(
+    `SELECT co.id, co.name, co.description, co.created_at, ou.name AS owner_name,
+            COALESCE(mc.member_count,0)::int AS member_count
+     FROM chat_communities co
+     LEFT JOIN chat_users ou ON ou.id=co.owner_id
+     LEFT JOIN (SELECT community_id, COUNT(*) AS member_count FROM chat_community_members GROUP BY community_id) mc ON mc.community_id=co.id
+     ORDER BY co.updated_at DESC LIMIT 200`)).rows;
   return {
     status: 200,
     body: {
@@ -2070,8 +2096,20 @@ async function adminUsers(me) {
       conversations: conversations.map((r) => ({
         id: r.id, type: r.type,
         title: r.type === 'group' ? (r.title || 'Group') : null,
+        members: membersByConv[r.id] || [],
         memberCount: r.member_count || 0, messageCount: r.message_count || 0,
         lastAt: L.iso(r.last_at), createdAt: L.iso(r.created_at),
+      })),
+      channels: channels.map((r) => ({
+        id: r.id, name: r.name, description: r.description || '',
+        ownerName: r.owner_name || '', isAdminChannel: !!r.is_admin,
+        followerCount: r.follower_count || 0, postCount: r.post_count || 0,
+        lastAt: L.iso(r.last_at), createdAt: L.iso(r.created_at),
+      })),
+      communities: communities.map((r) => ({
+        id: r.id, name: r.name, description: r.description || '',
+        ownerName: r.owner_name || '', memberCount: r.member_count || 0,
+        createdAt: L.iso(r.created_at),
       })),
     },
   };
