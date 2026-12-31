@@ -1141,7 +1141,13 @@ app.get('/api/watch/order-emails', async (req, res) => {
   try {
     if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
     await ensureOrderEmailTable();
-    const r = await query('SELECT id,store,kind,order_number,recipient,subject,body,created_at FROM order_email_queue WHERE sent=false ORDER BY created_at ASC LIMIT 100', []);
+    await query('ALTER TABLE order_email_queue ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ', []);
+    const r = await query(`UPDATE order_email_queue SET claimed_at=now()
+      WHERE id IN (SELECT id FROM order_email_queue
+                   WHERE sent=false AND (claimed_at IS NULL OR claimed_at < now() - interval '10 minutes')
+                   ORDER BY created_at ASC LIMIT 100)
+        AND sent=false AND (claimed_at IS NULL OR claimed_at < now() - interval '10 minutes')
+      RETURNING id,store,kind,order_number,recipient,subject,body,created_at`, []);
     res.json({ emails: r.rows });
   } catch (err) { handleError(res, err); }
 });
@@ -1177,7 +1183,7 @@ app.get('/api/watch/chat-code-emails', async (req, res) => {
       WHERE status IN ('pending','sending') AND created_at < now() - interval '30 minutes'`, []);
     const r = await query(
       `UPDATE chat_email_queue SET status='sending', attempts=attempts+1, claimed_at=now()
-       WHERE id IN (SELECT id FROM chat_email_queue WHERE status='pending'
+       WHERE status='pending' AND id IN (SELECT id FROM chat_email_queue WHERE status='pending'
                     ORDER BY created_at ASC LIMIT 20)
        RETURNING id,to_email,subject,body,created_at,attempts`, []);
     // Stuck 'sending' rows (outcome unknown) are reported separately so the
@@ -1734,7 +1740,13 @@ app.get('/api/watch/test-result-emails', async (req, res) => {
   try {
     if (!watchTokenOk(req)) return res.status(404).json({ error: 'Not found.' });
     await ensureTestTables();
-    const r = await query('SELECT * FROM test_result_emails WHERE sent=false ORDER BY created_at ASC LIMIT 100', []);
+    await query('ALTER TABLE test_result_emails ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ', []);
+    const r = await query(`UPDATE test_result_emails SET claimed_at=now()
+      WHERE id IN (SELECT id FROM test_result_emails
+                   WHERE sent=false AND (claimed_at IS NULL OR claimed_at < now() - interval '10 minutes')
+                   ORDER BY created_at ASC LIMIT 100)
+        AND sent=false AND (claimed_at IS NULL OR claimed_at < now() - interval '10 minutes')
+      RETURNING *`, []);
     res.json({ pending: r.rows });
   } catch (err) { handleError(res, err); }
 });
