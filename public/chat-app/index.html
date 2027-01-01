@@ -2738,6 +2738,7 @@ function openSettings(){
     '<span class="pabout">'+esc(me.about||"Hello! I am using RONAQ Chat")+(me.phone?"<br>"+esc(me.phone):"")+"</span>"+
     '<span class="pabout" style="color:#008069;font-weight:600">Tap to edit profile</span></button>'+
     '<div class="setmenu">'+
+    (me.isAdmin?row("setRowAdmin","👑","Admin","People, chats and app settings"):"")+
     row("setRowLinked","💻","Linked devices","QR code and linked computers")+
     row("setRowAccount","🔒","Account","Number, email and password")+
     row("setRowPrivacy","🛡","Privacy","Last seen, photo and status")+
@@ -2759,6 +2760,7 @@ function openSettings(){
     if(hint)hint.onclick=()=>{taps++;clearTimeout(tt);tt=setTimeout(()=>{taps=0;},1600);
       if(taps>=5){taps=0;if(me&&me.isAdmin)openAdminPage();}};
   })();
+  if(me.isAdmin&&$("#setRowAdmin"))$("#setRowAdmin").onclick=openAdminPage;
   $("#setRowLinked").onclick=openLinkedDevices;
   $("#setRowAccount").onclick=openAccountSettings;
   $("#setRowPrivacy").onclick=openPrivacySettings;
