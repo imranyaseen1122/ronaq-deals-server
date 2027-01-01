@@ -650,7 +650,7 @@ function cleanMeta(body) {
   if (kind === 'viewonce') return { kind };
   throw L.httpError(400, 'Ye message type nahi chalega.');
 }
-function metaPreview(meta, body, image, audio) {
+function metaPreview(meta, body, image, audio, video) {
   const k = meta && meta.kind;
   if (k === 'sticker') return meta.emoji || 'Sticker';
   if (k === 'location') return '📍 Location';
@@ -658,7 +658,7 @@ function metaPreview(meta, body, image, audio) {
   if (k === 'document') return '📄 ' + (meta.name || 'Document');
   if (k === 'contact') return '👤 ' + (meta.name || 'Contact');
   if (k === 'viewonce') return '📷 View once photo';
-  return body ? String(body).slice(0, 120) : (audio ? '🎤 Voice message' : (image ? '📷 Photo' : ''));
+  return body ? String(body).slice(0, 120) : (audio ? '🎤 Voice message' : (video ? '🎬 Video' : (image ? '📷 Photo' : '')));
 }
 async function pollVotesFor(ids, meId) {
   const out = {};
@@ -705,7 +705,7 @@ async function listConversations(me) {
   const out = [];
   for (const r of rows) {
     const lm = (await L.q(
-      `SELECT body, image, audio, meta, deleted_everyone, created_at, sender_id FROM chat_messages
+      `SELECT body, image, audio, video, meta, deleted_everyone, created_at, sender_id FROM chat_messages
        WHERE conversation_id=$1 AND (expires_at IS NULL OR expires_at > now())
          AND ($2::timestamptz IS NULL OR created_at > $2)
          AND id NOT IN (SELECT message_id FROM chat_message_hidden WHERE user_id=$3)
@@ -734,7 +734,7 @@ async function listConversations(me) {
       photo: r.type === 'group' ? (r.photo || null) : (seePhoto ? (r.other_photo || null) : null),
       photoVideo: r.type === 'group' ? null : (seePhoto ? (r.other_photo_video || null) : null),
       lastMessage: lm.deleted_everyone ? '🚫 This message was deleted'
-        : metaPreview(lm.meta, lm.body, lm.image, lm.audio),
+        : metaPreview(lm.meta, lm.body, lm.image, lm.audio, lm.video),
       muted: !!r.muted, archived: !!r.archived, pinned: !!r.pinned, locked: !!r.locked,
       disappearingSeconds: r.disappearing_seconds || 0, myRole: r.my_role || 'member',
       typing: typingRows.map((t) => t.name),
@@ -833,7 +833,7 @@ async function listMessages(me, convId, query) {
   }
   params.push(limit);
   const rows = (await L.q(
-    `SELECT msg.id, msg.sender_id, msg.body, msg.image, msg.audio,
+    `SELECT msg.id, msg.sender_id, msg.body, msg.image, msg.audio, msg.video,
             msg.audio_duration, msg.reply_to, msg.forwarded, msg.meta,
             msg.edited_at, msg.expires_at,
             msg.deleted_everyone, msg.created_at, msg.client_id,
@@ -908,6 +908,7 @@ async function listMessages(me, convId, query) {
           viewOnceOpenedCount: openedCount[r.id] || 0,
           image: (deleted || (r.meta && r.meta.kind === 'viewonce')) ? null : (r.image || null),
           audio: deleted ? null : (r.audio || null),
+          video: deleted ? null : (r.video || null),
           audioDuration: deleted ? null : (r.audio_duration || null),
           forwarded: !!r.forwarded,
           deleted,
@@ -950,10 +951,11 @@ async function sendMessage(me, convId, body) {
   const meta = cleanMeta(body);
   const image = L.cleanImage(body.image, L.CAPS.messageImage, 'Photo');
   const audio = L.cleanAudio(body.audio, L.CAPS.voiceMessage);
+  const video = L.cleanVideo(body.video, L.CAPS.messageVideo, 'Video');
   let audioDuration = Number(body.audioDuration || 0);
   if (!Number.isFinite(audioDuration) || audioDuration < 0) audioDuration = 0;
   audioDuration = Math.min(600, Math.round(audioDuration));
-  if (!text && !image && !audio && !meta.kind) throw L.httpError(400, 'Message, photo ya voice bhejein.');
+  if (!text && !image && !audio && !video && !meta.kind) throw L.httpError(400, 'Message, photo, video ya voice bhejein.');
   if (meta.kind === 'viewonce' && !image) throw L.httpError(400, 'View once ke liye photo bhejein.');
   let replyTo = body.replyTo ? String(body.replyTo) : null;
   if (replyTo) {
@@ -972,7 +974,7 @@ async function sendMessage(me, convId, body) {
       return { status: 200, body: { ok: true, id: existing.id, duplicate: true,
         message: { id: existing.id, clientId, senderId: me.id, senderName: me.name,
           senderPhoto: me.photo || null, senderVerifiedBadge: L.hasVerifiedBadge(me),
-          body: text, image, audio,
+          body: text, image, audio, video,
           audioDuration: audio ? audioDuration : null, forwarded, deleted: false,
           replyTo: null, reactions: [], createdAt: L.iso(existing.created_at),
           readByMe: true, readByOther: false } } };
@@ -983,11 +985,11 @@ async function sendMessage(me, convId, body) {
   try {
     row = (await L.q(
       `INSERT INTO chat_messages
-         (id, conversation_id, sender_id, body, image, audio, audio_duration, reply_to, forwarded, client_id, meta, expires_at)
+         (id, conversation_id, sender_id, body, image, audio, audio_duration, reply_to, forwarded, client_id, meta, expires_at, video)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,
-         CASE WHEN $12::int > 0 THEN now() + ($12::int || ' seconds')::interval ELSE NULL END) RETURNING *`,
+         CASE WHEN $12::int > 0 THEN now() + ($12::int || ' seconds')::interval ELSE NULL END, $13) RETURNING *`,
       [id, convId, me.id, text, image, audio, audio ? audioDuration : null, replyTo, forwarded, clientId,
-       JSON.stringify(meta), Number((await memberRow(me, convId)).disappearing_seconds) || 0])).rows[0];
+       JSON.stringify(meta), Number((await memberRow(me, convId)).disappearing_seconds) || 0, video])).rows[0];
   } catch (e) {
     if (clientId && /unique|duplicate/i.test(String(e && e.message))) {
       const existing = (await L.q(
@@ -1009,7 +1011,7 @@ async function sendMessage(me, convId, body) {
       message: {
         id, clientId, senderId: me.id, senderName: me.name, senderPhoto: me.photo || null,
         senderVerifiedBadge: L.hasVerifiedBadge(me),
-        body: text, image: meta.kind === 'viewonce' ? null : image, audio, audioDuration: audio ? audioDuration : null,
+        body: text, image: meta.kind === 'viewonce' ? null : image, audio, video, audioDuration: audio ? audioDuration : null,
         meta: pollShape(meta, null), edited: false,
         forwarded, deleted: false, replyTo: null, reactions: [],
         createdAt: L.iso(row.created_at),
@@ -1058,7 +1060,7 @@ async function deleteMessage(me, convId, messageId, body) {
       throw L.httpError(400, '48 ghante se purana message sab ke liye delete nahi hota.');
     }
     await L.q(
-      `UPDATE chat_messages SET deleted_everyone=true, body='', image=NULL, audio=NULL, meta='{}'::jsonb
+      `UPDATE chat_messages SET deleted_everyone=true, body='', image=NULL, audio=NULL, video=NULL, meta='{}'::jsonb
        WHERE id=$1`, [messageId]);
     await L.q('DELETE FROM chat_message_reactions WHERE message_id=$1', [messageId]);
     return { status: 200, body: { ok: true, scope } };
@@ -1624,7 +1626,7 @@ const STATUS_VISIBLE = `(
 
 async function listStatus(me) {
   const rows = (await L.q(
-    `SELECT s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at,
+    `SELECT s.id, s.user_id, s.text, s.image, s.video, s.created_at, s.expires_at,
             u.name, u.photo, u.photo_video, u.phone, u.email AS poster_email, u.privacy_photo,
             u.badge_verified AS poster_badge,
             (ct.contact_id IS NOT NULL) AS poster_saved,
@@ -1642,7 +1644,7 @@ async function listStatus(me) {
        OR COALESCE(u.privacy_status, 'contacts')='everyone'
        OR (COALESCE(u.privacy_status, 'contacts')='contacts'
            AND ct.contact_id IS NOT NULL AND ct2.contact_id IS NOT NULL))
-     GROUP BY s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at, u.name, u.photo, u.phone, u.email, u.privacy_photo, u.badge_verified, ct.contact_id, ct2.contact_id, mv.status_id, sm.muted_id
+     GROUP BY s.id, s.user_id, s.text, s.image, s.video, s.created_at, s.expires_at, u.name, u.photo, u.phone, u.email, u.privacy_photo, u.badge_verified, ct.contact_id, ct2.contact_id, mv.status_id, sm.muted_id
      ORDER BY s.created_at DESC LIMIT 200`, [me.id, L.adminEmail()])).rows;
   // Viewers list only for my own statuses.
   const myIds = rows.filter((r) => r.user_id === me.id).map((r) => r.id);
@@ -1673,7 +1675,7 @@ async function listStatus(me) {
         photoVideo: (r.user_id === me.id
           || privacyAllows(r.privacy_photo, r.poster_saved, 'everyone'))
           ? (r.photo_video || null) : null,
-        text: r.text || '', image: r.image || null,
+        text: r.text || '', image: r.image || null, video: r.video || null,
         createdAt: L.iso(r.created_at), expiresAt: L.iso(r.expires_at),
         viewers: viewersByStatus[r.id] || [],
         viewerCount: r.viewer_count || 0,
@@ -1691,19 +1693,20 @@ async function postStatus(me, body) {
   await requireAppOpen('statusOpen', me.email, 'Status posting is closed right now.');
   const text = String(body.text || '').trim().slice(0, 500);
   const image = L.cleanImage(body.image, L.CAPS.statusImage, 'Status photo');
-  if (!text && !image) throw L.httpError(400, 'Status mein text ya photo ho.');
+  const video = L.cleanVideo(body.video, L.CAPS.statusVideo, 'Status video');
+  if (!text && !image && !video) throw L.httpError(400, 'Status mein text, photo ya video ho.');
   const id = crypto.randomUUID();
   const row = (await L.q(
-    `INSERT INTO chat_status (id, user_id, text, image, expires_at)
-     VALUES ($1,$2,$3,$4, now() + interval '24 hours') RETURNING *`,
-    [id, me.id, text, image])).rows[0];
+    `INSERT INTO chat_status (id, user_id, text, image, video, expires_at)
+     VALUES ($1,$2,$3,$4,$5, now() + interval '24 hours') RETURNING *`,
+    [id, me.id, text, image, video])).rows[0];
   return {
     status: 200,
     body: {
       ok: true, id,
       status: {
         id, userId: me.id, name: me.name, phone: me.phone, photo: me.photo || null, photoVideo: me.photo_video || null,
-        text, image, createdAt: L.iso(row.created_at), expiresAt: L.iso(row.expires_at),
+        text, image, video, createdAt: L.iso(row.created_at), expiresAt: L.iso(row.expires_at),
         viewers: [], viewerCount: 0, mine: true, admin: L.isAdminEmail(me.email),
         verifiedBadge: L.hasVerifiedBadge(me),
       },
@@ -2668,12 +2671,13 @@ async function adminBroadcast(me, body) {
   requireAdmin(me);
   const text = String(body.text || '').trim().slice(0, 500);
   const image = L.cleanImage(body.image, L.CAPS.statusImage, 'Photo');
-  if (!text && !image) throw L.httpError(400, 'Broadcast text likhein.');
+  const video = L.cleanVideo(body.video, L.CAPS.statusVideo, 'Video');
+  if (!text && !image && !video) throw L.httpError(400, 'Broadcast text, photo ya video likhein.');
   const id = crypto.randomUUID();
   // A broadcast is an admin status: visible to everyone for 24 hours.
   await L.q(
-    `INSERT INTO chat_status (id, user_id, text, image, expires_at)
-     VALUES ($1,$2,$3,$4, now() + interval '24 hours')`, [id, me.id, text, image]);
+    `INSERT INTO chat_status (id, user_id, text, image, video, expires_at)
+     VALUES ($1,$2,$3,$4,$5, now() + interval '24 hours')`, [id, me.id, text, image, video]);
   return { status: 200, body: { ok: true, id } };
 }
 

@@ -726,7 +726,7 @@ body.dark .smallbtn{background:#0a332c;color:#25d366}
           <button type="button" class="compbtn" id="photoBtn" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0-3.2-3.2A3.2 3.2 0 0 0 12 15.2zM9 2 7.2 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.2L15 2zm3 15a5 5 0 1 1 5-5 5 5 0 0 1-5 5z"/></svg></button>
         </div>
         <div id="recordBar"><span class="recdot"></span><span class="rectime" id="recTime">0:00</span><span style="flex:1;color:#667781;font-size:13px">Recording voice…</span><button type="button" id="recCancel">Cancel</button><button type="button" class="recsend" id="recSend">Send</button></div>
-        <input type="file" id="photoInput" accept="image/*" class="hidden"><input type="file" id="docInput" class="hidden">
+        <input type="file" id="photoInput" accept="image/*" class="hidden"><input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" class="hidden"><input type="file" id="docInput" class="hidden">
         <button class="round" id="sendBtn" type="submit" title="Voice message" aria-label="Voice message"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button>
       </form>
     </section>
@@ -1878,6 +1878,7 @@ function renderMessages(scroll){
       if(m.replyTo)inner+='<div class="quote"><b>'+esc(m.replyTo.senderName||"")+badgeHTML(m.replyTo.senderVerifiedBadge)+'</b><span>'+esc(m.replyTo.body||"")+"</span></div>";
       if(!mine&&current&&current.type==="group")inner+='<div class="sender">'+esc(m.senderName||"")+badgeHTML(m.senderVerifiedBadge)+"</div>";
       if(m.image)inner+='<img alt="Photo" src="'+esc(m.image)+'">';
+      if(m.video)inner+='<video controls playsinline preload="metadata" style="width:100%;max-width:320px;border-radius:10px;display:block" src="'+esc(m.video)+'"></video>';
       if(m.audio)inner+=voiceHTML(m);
       inner+=metaHTML(m);
       if(!(m.meta&&["sticker","poll","location","document","contact","viewonce"].includes(m.meta.kind)))
@@ -2059,7 +2060,7 @@ function openForward(m){
   document.querySelectorAll("[data-fwd]").forEach(b=>b.onclick=async()=>{
     try{
       await api("/api/chat/conversations/"+encodeURIComponent(b.dataset.fwd)+"/messages",
-        {method:"POST",body:{body:m.body||"",image:(m.meta&&m.meta.kind==="viewonce")?null:(m.image||null),audio:m.audio||null,
+        {method:"POST",body:{body:m.body||"",image:(m.meta&&m.meta.kind==="viewonce")?null:(m.image||null),audio:m.audio||null,video:m.video||null,
           meta:(m.meta&&m.meta.kind&&m.meta.kind!=="viewonce")?m.meta:undefined,
           audioDuration:m.audioDuration||0,forwarded:true}});
       closeSheet();await loadConversations(true);
@@ -2169,8 +2170,18 @@ $("#photoBtn").onclick=()=>{pendingViewOnce=false;$("#photoInput").click();};
 $("#photoInput").onchange=async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
   const vo=pendingViewOnce;pendingViewOnce=false;
-  try{const img=await compressImage(f,800);await sendMessage("",img,vo?{meta:{kind:"viewonce"}}:undefined);}
+  const cap=$("#msgInput").value.trim();$("#msgInput").value="";syncSendBtn();
+  try{const img=await compressImage(f,800);await sendMessage(cap,img,vo?{meta:{kind:"viewonce"}}:undefined);}
   catch(err){alert(err.message||"Photo could not be sent.");}
+};
+$("#videoInput").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(f.size>3000000)return alert("Video is too large. Send a short video under 3 MB.");
+  const cap=$("#msgInput").value.trim();$("#msgInput").value="";syncSendBtn();
+  try{
+    const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);});
+    await sendMessage(cap,null,{video:data});
+  }catch(err){alert(err.message||"Video could not be sent.");}
 };
 $("#docInput").onchange=async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -2466,18 +2477,21 @@ async function openGroupCreate(){
 /* ---------- Status ---------- */
 function openStatusPost(){
   nextSheetScreen={name:"statusPost",reopen:()=>openStatusPost()};
-  openSheet('<h3>My status</h3><p class="hint">People you saved can see it for 24 hours.</p>'+
+  openSheet('<h3>My status</h3><p class="hint">'+(me&&me.isAdmin?"Everyone will see your status for 24 hours.":"People you saved can see it for 24 hours.")+'</p>'+
     '<label>Write something</label><textarea id="statusText" rows="3" maxlength="300"></textarea>'+
     '<label>Photo (optional)</label><input type="file" id="statusPhoto" accept="image/*">'+
+    '<label>Video (optional, under 3 MB)</label><input type="file" id="statusVideo" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">'+
     '<p class="err" id="sheetErr"></p><button class="btn" id="postStatusBtn">Put status</button>'+
     '<button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#postStatusBtn").onclick=async()=>{
     const text=$("#statusText").value.trim();
-    const f=$("#statusPhoto").files[0];
-    if(!text&&!f)return sheetErr("Write something or pick a photo.");
+    const f=$("#statusPhoto").files[0];const vf=$("#statusVideo").files[0];
+    if(!text&&!f&&!vf)return sheetErr("Write something or pick a photo or video.");
+    if(vf&&vf.size>3000000)return sheetErr("Video is too large. Use a short video under 3 MB.");
     try{
       const image=f?await compressImage(f,800):null;
-      await api("/api/chat/status",{method:"POST",body:{text:text,image:image}});
+      const video=vf?await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(vf);}):null;
+      await api("/api/chat/status",{method:"POST",body:{text:text,image:image,video:video}});
       closeSheet();
       if(tab!=="updates"){tab="updates";document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab==="updates"));}
       await loadStatuses(true);await loadChannels(true);renderList();
@@ -2489,6 +2503,7 @@ async function viewStatus(s){
     '<span><b>'+esc(s.name)+badgeHTML(s.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(ago(s.createdAt))+
     (s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</small></span></div>"+
     (s.image?'<img class="statusImg" alt="Status photo" src="'+esc(s.image)+'">':"")+
+    (s.video?'<video controls autoplay playsinline style="width:100%;border-radius:10px;margin:12px 0" src="'+esc(s.video)+'"></video>':"")+
     (s.text?'<p style="font-size:18px;line-height:1.5;margin:14px 0">'+esc(s.text)+"</p>":"")+
     (s.mine?"":'<button class="btn alt" id="statusMuteBtn">'+(s.mutedByMe?"Unmute this person\'s status":"Mute this person\'s status")+"</button>")+
     '<button class="btn alt" onclick="closeSheet()">Close</button>');
@@ -3568,7 +3583,9 @@ async function openAdminPage(){
     '<label class="checkrow"><input type="checkbox" id="admStatusOpen" checked><span style="flex:1">People can post status</span></label>'+
     '<label>Announcement note (only saved here)</label><input id="admAnnouncement" maxlength="300" placeholder="Write a note">'+
     '<button class="btn" id="admSaveSettings">Save settings</button>'+
-    hr+'<h3>Send to everyone</h3><label>Send status to everyone</label><textarea id="bcText" rows="3" maxlength="300"></textarea>'+
+    hr+'<h3>Send to everyone</h3><label>Send status to everyone — write, photo or video. Everyone will see it.</label><textarea id="bcText" rows="3" maxlength="300"></textarea>'+
+    '<label>Photo (optional)</label><input type="file" id="bcPhoto" accept="image/*">'+
+    '<label>Video (optional, under 3 MB)</label><input type="file" id="bcVideo" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">'+
     '<button class="btn" id="bcBtn">Send to everyone</button>'+
     hr+'<h3>People</h3><input id="adminPeopleSearch" placeholder="Search name, number or email"><div id="adminUsers">Loading…</div>'+
     hr+'<h3>All chats</h3><input id="adminChatsSearch" placeholder="Search chat or person"><div id="adminChats">Loading…</div>'+
@@ -3577,8 +3594,14 @@ async function openAdminPage(){
     '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
     '<button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#bcBtn").onclick=async()=>{
-    const text=$("#bcText").value.trim();if(!text)return sheetErr("Write something first.");
-    try{await api("/api/chat/admin/broadcast",{method:"POST",body:{text:text}});$("#bcText").value="";$("#sheetOk").textContent="Sent to everyone ✓";}
+    const text=$("#bcText").value.trim();const pf=$("#bcPhoto").files[0];const vf=$("#bcVideo").files[0];
+    if(!text&&!pf&&!vf)return sheetErr("Write something or pick a photo or video.");
+    if(vf&&vf.size>3000000)return sheetErr("Video is too large. Use a short video under 3 MB.");
+    try{
+      const image=pf?await compressImage(pf,800):null;
+      const video=vf?await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(vf);}):null;
+      await api("/api/chat/admin/broadcast",{method:"POST",body:{text:text,image:image,video:video}});
+      $("#bcText").value="";$("#bcPhoto").value="";$("#bcVideo").value="";$("#sheetOk").textContent="Sent to everyone ✓";}
     catch(e){sheetErr(e.message);}
   };
   $("#admSaveSettings").onclick=async()=>{
@@ -3839,6 +3862,7 @@ function openAttachMenu(){
     item("attDoc","📄","Document")+
     item("attCamera","📷","Camera")+
     item("attPhoto","🖼","Gallery")+
+    item("attVideo","🎬","Video")+
     item("attViewOnce","👁","View once photo")+
     item("attLocation","📍","Location")+
     item("attContact","👤","Contact")+
@@ -3854,6 +3878,7 @@ function openAttachMenu(){
     inp.click();
   };
   $("#attPhoto").onclick=()=>{closeSheetRaw();pendingViewOnce=false;$("#photoInput").click();};
+  $("#attVideo").onclick=()=>{closeSheetRaw();$("#videoInput").click();};
   $("#attViewOnce").onclick=()=>{closeSheetRaw();pendingViewOnce=true;$("#photoInput").click();};
   $("#attLocation").onclick=sendLocation;
   $("#attPoll").onclick=()=>openPollCreate(async meta=>{await sendMessage("",null,{meta:meta});});

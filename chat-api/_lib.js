@@ -323,6 +323,8 @@ const SCHEMA = [
   `ALTER TABLE chat_conversations ADD COLUMN IF NOT EXISTS invite_code TEXT`,
   `CREATE UNIQUE INDEX IF NOT EXISTS chat_conv_invite_idx ON chat_conversations (invite_code)`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS meta JSONB NOT NULL DEFAULT '{}'::jsonb`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS video TEXT`,
+  `ALTER TABLE chat_status ADD COLUMN IF NOT EXISTS video TEXT`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ`,
   `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`,
   `ALTER TABLE chat_channel_posts ADD COLUMN IF NOT EXISTS meta JSONB NOT NULL DEFAULT '{}'::jsonb`,
@@ -621,6 +623,17 @@ function cleanProfileVideo(v, maxChars) {
   }
   return s;
 }
+function cleanVideo(v, maxChars, field) {
+  if (v === undefined || v === null || v === '') return null;
+  const s = String(v);
+  if (!/^data:video\/(mp4|webm|quicktime|3gpp);base64,[A-Za-z0-9+/=]+$/.test(s)) {
+    throw httpError(400, (field || 'Video') + ' must be a video file (MP4 or WebM).');
+  }
+  if (s.length > maxChars) {
+    throw httpError(413, (field || 'Video') + ' is too large. Send a short video under 3 MB.');
+  }
+  return s;
+}
 const CAPS = {
   profilePhoto: 700000,   // ~500 KB binary
   messageImage: 1400000,  // ~1 MB binary
@@ -630,6 +643,8 @@ const CAPS = {
   channelPostImage: 1400000,
   voiceMessage: 1900000, // ~1.4 MB binary, about 2 min opus
   profileVideo: 2800000, // ~2 MB binary short moving DP
+  messageVideo: 4200000, // ~3 MB binary short video
+  statusVideo: 4200000,
 };
 
 /* ---------------- rate limiting (in-memory, per instance) ----------------
@@ -692,6 +707,6 @@ module.exports = {
   hashPassword, checkPassword, signToken, verifyToken,
   newCode, codeHash, secretHash, secretMatches, sendEmail, sendCodeEmail, queueEmail,
   directEmailConfigured,
-  cleanEmail, cleanPhone, cleanName, cleanPassword, cleanImage, cleanAudio, cleanProfileVideo, CAPS,
+  cleanEmail, cleanPhone, cleanName, cleanPassword, cleanImage, cleanAudio, cleanProfileVideo, cleanVideo, CAPS,
   rateLimit, clientIp, publicUser, hasVerifiedBadge, isOnline, iso,
 };
