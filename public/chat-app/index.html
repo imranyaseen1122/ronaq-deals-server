@@ -875,6 +875,7 @@ async function api(path,opts){
   if(!res.ok)throw new Error(data.error||"Something went wrong. Please try again.");
   return data;
 }
+setInterval(()=>{document.querySelectorAll(".avatar video").forEach(v=>{if(v.paused)v.play().catch(()=>{});});},1500);
 function avatarHTML(name,photo,cls,video){
   cls=cls||"";
   if(video)return '<span class="avatar '+cls+'"><video autoplay muted loop playsinline preload="metadata"'+(photo?' poster="'+esc(photo)+'"':"")+' src="'+esc(video)+'"></video></span>';
@@ -2777,33 +2778,78 @@ async function loadUserSettings(){
     if(retry&&document.contains(retry))retry.classList.remove("hidden");
   }
 }
-function readMovingPicture(file){
+function readMovingPicture(file,onProgress){
   return new Promise((resolve,reject)=>{
-    if(file.type==="image/gif"){
+    const say=t=>{try{if(onProgress)onProgress(t);}catch(e){}};
+    if(file.type==="image/gif"||/\.gif$/i.test(file.name||"")){
       if(file.size>500000)return reject(new Error("GIF is too large. Use a GIF under 500 KB or a short video."));
       const r=new FileReader();r.onload=()=>resolve({poster:r.result,video:null});
       r.onerror=()=>reject(new Error("This GIF could not be opened."));r.readAsDataURL(file);return;
     }
-    if(!/^video\/(mp4|webm)$/.test(file.type))return reject(new Error("Use an MP4 or WebM video, or a GIF."));
-    if(file.size>2000000)return reject(new Error("Video is too large. Use a short video under 2 MB."));
+    if(!(/^video\//.test(file.type||"")||/\.(mp4|webm|mov|3gp|m4v|mkv)$/i.test(file.name||"")))
+      return reject(new Error("Pick a video or a GIF for the moving picture."));
+    /* Phone videos are almost always over 2 MB / 10 s, so never reject
+       them: re-record the first 10 seconds small (360x360, muted) right
+       here, then upload that. Raw file is only a fallback. */
     const url=URL.createObjectURL(file);const v=document.createElement("video");
-    v.muted=true;v.playsInline=true;v.preload="metadata";
-    let done=false;
-    const finish=val=>{if(done)return;done=true;resolve(val);};
-    const readRaw=poster=>{const r=new FileReader();r.onload=()=>{URL.revokeObjectURL(url);finish({poster:poster,video:r.result});};r.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("This video could not be opened."));};r.readAsDataURL(file);};
-    setTimeout(()=>{if(!done)readRaw(null);},7000); /* some phones never fire seeked */
-    v.onloadedmetadata=()=>{
-      if(isFinite(v.duration)&&v.duration>10.5){URL.revokeObjectURL(url);return reject(new Error("Video is too long. Use a video up to 10 seconds."));}
-      v.currentTime=Math.min(0.1,(v.duration||0)/2);
+    v.muted=true;v.playsInline=true;v.preload="auto";v.setAttribute("playsinline","");
+    let settled=false;
+    const fail=msg=>{if(settled)return;settled=true;URL.revokeObjectURL(url);reject(new Error(msg));};
+    const done=val=>{if(settled)return;settled=true;URL.revokeObjectURL(url);resolve(val);};
+    const rawFallback=()=>{
+      if(file.size<=1800000&&/^video\/(mp4|webm|quicktime|3gpp)$/.test(file.type||"")){
+        const r=new FileReader();r.onload=()=>done({poster:null,video:r.result});
+        r.onerror=()=>fail("This video could not be opened.");r.readAsDataURL(file);
+      }else fail("This video could not be made small on this phone. Try a shorter video.");
     };
-    v.onseeked=()=>{
-      let poster=null;
-      try{const cv=document.createElement("canvas");const sc=Math.min(1,400/Math.max(v.videoWidth,v.videoHeight));
-        cv.width=Math.max(1,Math.round(v.videoWidth*sc));cv.height=Math.max(1,Math.round(v.videoHeight*sc));
-        cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);poster=cv.toDataURL("image/jpeg",0.82);}catch(e){}
-      readRaw(poster);
+    const posterOf=()=>{try{const cv=document.createElement("canvas");cv.width=360;cv.height=360;
+      drawSquare(cv.getContext("2d"),v,360);return cv.toDataURL("image/jpeg",0.82);}catch(e){return null;}};
+    const drawSquare=(ctx,vid,size)=>{
+      const vw=vid.videoWidth||size,vh=vid.videoHeight||size,side=Math.min(vw,vh);
+      ctx.drawImage(vid,(vw-side)/2,(vh-side)/2,side,side,0,0,size,size);};
+    v.onerror=()=>rawFallback();
+    v.onloadedmetadata=async()=>{
+      const dur=isFinite(v.duration)&&v.duration>0?v.duration:10;
+      const clip=Math.min(dur,10);
+      try{await new Promise((res,rej)=>{const t=setTimeout(res,4000);
+        v.onseeked=()=>{clearTimeout(t);res();};v.currentTime=Math.min(0.05,dur/4);});}catch(e){}
+      const poster=posterOf();
+      if(typeof MediaRecorder==="undefined"||!document.createElement("canvas").captureStream)return rawFallback();
+      const mime=["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"]
+        .find(m=>{try{return MediaRecorder.isTypeSupported(m);}catch(e){return false;}});
+      if(!mime)return rawFallback();
+      say("Making your moving picture…");
+      const cv=document.createElement("canvas");cv.width=360;cv.height=360;
+      const ctx=cv.getContext("2d");drawSquare(ctx,v,360);
+      let rec;const chunks=[];
+      try{rec=new MediaRecorder(cv.captureStream(24),{mimeType:mime,videoBitsPerSecond:550000});}
+      catch(e){return rawFallback();}
+      rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+      rec.onerror=()=>rawFallback();
+      rec.onstop=()=>{
+        const blob=new Blob(chunks,{type:mime.split(";")[0]});
+        if(!blob.size||blob.size>1900000)return rawFallback();
+        const r=new FileReader();r.onload=()=>done({poster:poster,video:r.result});
+        r.onerror=()=>rawFallback();r.readAsDataURL(blob);
+      };
+      const t0=performance.now();let iv=0,stopped=false;
+      const stopRec=()=>{if(stopped)return;stopped=true;clearInterval(iv);
+        try{v.pause();}catch(e){} if(rec.state!=="inactive")rec.stop();};
+      const tick=()=>{
+        drawSquare(ctx,v,360);
+        const el=(performance.now()-t0)/1000;
+        say("Making your moving picture… "+Math.min(99,Math.round(el/clip*100))+"%");
+        if(el>=clip||v.ended)stopRec();
+      };
+      try{v.currentTime=0;}catch(e){}
+      const start=()=>{if(stopped||rec.state!=="inactive")return;
+        try{rec.start(250);}catch(e){return rawFallback();}
+        iv=setInterval(tick,100);tick();
+        setTimeout(stopRec,clip*1000+700);
+        v.play().catch(()=>{});};
+      if(v.readyState>=2)start();else{v.oncanplay=start;setTimeout(()=>{if(rec.state==="inactive"&&!settled)start();},3000);}
+      setTimeout(()=>{if(!settled&&rec.state!=="inactive"){try{rec.stop();}catch(e){}}},(clip+6)*1000);
     };
-    v.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("This video could not be opened."));};
     v.src=url;
   });
 }
@@ -2870,8 +2916,8 @@ function openProfile(){
     '<label>Phone</label><input type="text" value="'+esc(me.phone||"")+'" disabled>'+
     '<label>Profile photo</label><input type="file" id="pfPhoto" accept="image/*">'+
     '<p class="hint">Pick a photo and it applies by itself.</p>'+
-    '<label>Moving profile picture</label><input type="file" id="pfVideo" accept="video/mp4,video/webm,image/gif,.mp4,.webm,.gif">'+
-    '<p class="hint">Short video up to 10 seconds and 2 MB, or a GIF under 500 KB. Pick it and it applies by itself — it plays silently in your profile picture.</p>'+
+    '<label>Moving profile picture</label><input type="file" id="pfVideo" accept="video/*,image/gif">'+
+    '<p class="hint">Pick any video — the first 10 seconds are made small and applied by itself. It plays silently in your profile picture. A GIF under 500 KB also works.</p>'+
     (me.photoVideo?'<button class="btn alt" id="removeVideoBtn" type="button">Remove moving picture</button>':"")+
     '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
     '<button class="btn alt" id="myQrBtn" type="button">My QR code</button>'+
@@ -2890,6 +2936,10 @@ function openProfile(){
       const d=await api("/api/chat/profile",{method:"POST",body:body});
       if(d.user)me=d.user;else Object.assign(me,body);
       refreshPreview();
+      const sh=$("#settingsProfileHead .avatar");
+      if(sh)sh.outerHTML=avatarHTML(me.name,me.photo,"bigava",me.photoVideo);
+      try{renderList();}catch(e){}
+      try{loadStatuses(false);}catch(e){}
       $("#sheetOk").textContent="Saved ✓";
       return true;
     }catch(e){$("#sheetOk").textContent="";sheetErr(e.message);return false;}
@@ -2903,7 +2953,7 @@ function openProfile(){
     const f=e.target.files[0];if(!f)return;
     sheetErr("");$("#sheetOk").textContent="Saving moving picture…";
     try{
-      const mv=await readMovingPicture(f);
+      const mv=await readMovingPicture(f,t=>{$("#sheetOk").textContent=t;});
       await applyProfile({photo:mv.poster||me.photo||null,photoVideo:mv.video});
     }catch(err){$("#sheetOk").textContent="";sheetErr(err.message);}
   };

@@ -643,7 +643,7 @@ function cleanAudio(v, maxChars) {
 function cleanProfileVideo(v, maxChars) {
   if (v === undefined || v === null || v === '') return null;
   const s = String(v);
-  if (!/^data:video\/(mp4|webm);base64,[A-Za-z0-9+/=]+$/.test(s)) {
+  if (!/^data:video\/(mp4|webm|quicktime|3gpp);base64,[A-Za-z0-9+/=]+$/.test(s)) {
     throw httpError(400, 'Moving profile picture must be an MP4 or WebM video.');
   }
   if (s.length > maxChars) {
