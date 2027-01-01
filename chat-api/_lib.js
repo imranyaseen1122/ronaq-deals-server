@@ -198,6 +198,7 @@ const SCHEMA = [
    )`,
   `CREATE INDEX IF NOT EXISTS chat_qr_sessions_exp_idx ON chat_qr_sessions (expires_at)`,
   `ALTER TABLE chat_qr_sessions ADD COLUMN IF NOT EXISTS phone TEXT`,
+  `ALTER TABLE chat_qr_sessions ADD COLUMN IF NOT EXISTS manual_code_hash TEXT`,
   // Settings / privacy columns (added to existing installs too).
   `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS privacy_last_seen TEXT DEFAULT 'everyone'`,
   `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS privacy_photo TEXT DEFAULT 'everyone'`,

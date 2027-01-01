@@ -568,6 +568,65 @@ body.dark .overlay{background:rgba(0,0,0,.7)}
 body.dark .keypad button{background:#202c33;color:#e9edef}
 body.dark .smallbtn{background:#0a332c;color:#25d366}
 
+
+/* ===== Login design fix 2027-01-01 ===== */
+#auth{overflow:hidden}
+.hero{max-width:620px;padding:34px 40px;justify-content:center}
+.hero h2{font-size:46px;margin:0 0 10px}
+.hero p{font-size:16.5px;max-width:480px}
+.pills{display:grid;grid-template-columns:repeat(3,max-content);gap:9px;margin-top:20px}
+.pills span{cursor:default;user-select:none;text-align:center;padding:7px 14px;font-size:13.5px}
+.phone{margin-top:24px;max-width:400px;padding:14px}
+.phone .ph{margin:-14px -14px 12px;padding:10px 14px}
+.phone .ph .pava{width:36px;height:36px;border-radius:50%;background:#25d366;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;flex:0 0 auto}
+.phone .ph .pmeta{display:flex;flex-direction:column;line-height:1.25}
+.phone .ph .ponline{font-size:12px;font-weight:400;color:#cfe8e2}
+.bub .btime{display:block;text-align:right;font-size:11px;color:#667781;margin:3px 0 0}
+.bub .btime .ticks{font-size:12px}
+.phone .pinput{display:flex;align-items:center;gap:8px;margin-top:12px}
+.phone .pinput .pbox{flex:1;background:#fff;border-radius:22px;padding:11px 16px;color:#8696a0;font-size:14.5px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.phone .pinput .psend{width:42px;height:42px;border-radius:50%;background:#00a884;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
+.authwrap{padding:22px 30px 22px 10px;align-items:center}
+.card{width:min(430px,100%);max-height:calc(100dvh - 36px);overflow-y:auto;padding:26px 28px 22px;scrollbar-width:none}
+.card::-webkit-scrollbar{display:none}
+.logo img{width:60px;height:60px}
+.logo h1{font-size:29px}
+.card.panelopen .logo,.card.panelopen .sub,.card.panelopen #desktopLinkNote{display:none}
+.divider{color:#3b4a54;font-size:15px;font-weight:700;margin:16px 0 4px}
+.divider:before,.divider:after{border-top:1.5px solid #c9d4d0}
+#qrStartBtn{margin-top:6px}
+.backrow{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.backbtn{display:inline-flex;align-items:center;gap:4px;color:#075e54;font-weight:700;font-size:15px;padding:9px 12px 9px 4px;border-radius:20px;min-height:44px}
+.backbtn:hover{background:#e7f6f0}
+.paneltitle{font-size:20px;font-weight:700;color:#111b21}
+.qrbox{width:min(228px,58vw,34dvh);margin:10px auto;padding:10px}
+.qrstatus{margin-top:6px}
+.coderow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.coderow .codelabel{font-size:14px;color:#54656f}
+.coderow code{background:#f0f2f5;border:1px solid #e0e6e3;border-radius:9px;padding:8px 14px;font-size:19px;font-weight:700;letter-spacing:2px;color:#111b21}
+.copybtn{background:#e7f6f0;color:#075e54;font-weight:700;border-radius:20px;padding:10px 18px;min-height:44px;font-size:14.5px}
+.copybtn:hover{background:#d3f2df}
+.phonerow{display:flex;gap:8px}
+.phonerow select{flex:0 0 118px;width:118px}
+.phonerow input{flex:1;min-width:0}
+#linkCode{font-size:30px;font-weight:700;letter-spacing:3px;text-align:center;color:#111b21;margin-top:12px}
+.securitynote{margin-top:16px}
+.err{min-height:0;margin-top:8px}
+.err:empty{display:none}
+.okmsg:empty{display:none}
+@media(max-width:900px){
+  #auth{overflow:auto;align-items:flex-start}
+  .authwrap{width:100%;padding:18px 12px 26px}
+  .card{width:100%;max-height:none;padding:24px 20px 20px}
+  .btn{min-height:54px}
+  .linkbtn{min-height:48px;padding:12px}
+  input[type=text],input[type=email],input[type=password],input[type=tel],textarea,select{min-height:52px}
+}
+@media(min-width:901px) and (max-height:760px){
+  .hero{padding:20px 34px}.hero h2{font-size:38px}.phone{margin-top:16px}
+  .bub{padding:7px 11px;font-size:14px}
+  .card{padding:20px 26px 18px}.logo img{width:50px;height:50px}
+}
 </style>
 </head>
 <body>
@@ -576,19 +635,19 @@ body.dark .smallbtn{background:#0a332c;color:#25d366}
 <!-- AUTH -->
 <section id="auth">
   <div class="hero">
-    <img src="logo.png" alt="RONAQ Chat logo">
     <h2>Chat with<br><span>your people.</span></h2>
     <p>Find friends by mobile number. Send messages and photos, share status, make groups and channels, and call — all in one clean app.</p>
     <div class="pills"><span>Chats</span><span>Status</span><span>Groups</span><span>Channels</span><span>Voice calls</span><span>RONAQ AI</span></div>
-    <div class="phone"><div class="ph"><img src="logo.png" alt=""> RONAQ Chat</div>
-      <div class="bub">Assalam-o-Alaikum! RONAQ Chat par aa gaye?</div>
-      <div class="bub me">Wa-Alaikum-Salaam! Haan, ab yahin baat hogi. <span class="ticks">✓✓</span></div>
-      <div class="bub ai"><b>RONAQ AI</b><br>Ask me anything — study, writing, ideas.</div>
+    <div class="phone"><div class="ph"><span class="pava">A</span><span class="pmeta"><span>Ali</span><span class="ponline">online</span></span></div>
+      <div class="bub">Hello! Are you on RONAQ Chat now?<span class="btime">10:24 AM</span></div>
+      <div class="bub me">Yes! We can talk here from now on.<span class="btime">10:25 AM <span class="ticks">✓✓</span></span></div>
+      <div class="bub ai"><b>RONAQ AI</b><br>Ask me anything — study, writing, ideas.<span class="btime">10:25 AM</span></div>
+      <div class="pinput"><span class="pbox">Type a message</span><span class="psend">➤</span></div>
     </div>
   </div>
   <div class="authwrap"><div class="card">
     <div class="logo">
-      <img src="logo.png" alt="RONAQ Chat logo">
+      <img src="icon.svg" alt="RONAQ Chat logo">
       <h1>RONAQ Chat</h1>
     </div>
     <p class="sub">Chat, status, groups and voice calls</p>
@@ -604,34 +663,49 @@ body.dark .smallbtn{background:#0a332c;color:#25d366}
       <p class="center"><button type="button" class="linkbtn" id="showSignup">New here? Create account</button></p>
     </form>
 
-    <div id="qrSection" class="computerOnly">
+    <div id="authChoice" class="computerOnly">
+      <button type="button" class="btn" id="qrStartBtn">Login with QR code</button>
       <div class="divider">or</div>
-      <button type="button" class="btn alt" id="qrStartBtn">Login with QR code</button>
+      <button type="button" class="btn alt" id="linkStartBtn">Link with phone number instead</button>
+    </div>
+
+    <div id="qrSection" class="computerOnly">
       <div id="qrPanel" class="hidden">
-        <p class="qrstatus">Open RONAQ Chat on your phone, tap <b>Scan QR code</b>, and point the phone at this QR code.</p>
+        <div class="backrow"><button type="button" class="backbtn" id="qrBackBtn">← Back</button><span class="paneltitle">Login with QR code</span></div>
+        <p class="qrstatus">Open the app on your phone, tap <b>Scan QR code</b>, and point the phone at this QR code.</p>
         <div class="qrbox" id="qrBox" aria-label="Login QR code"></div>
         <p class="qrstatus" id="qrCountdown"></p>
-        <p class="qrmanual">Manual code: <code id="qrManual"></code></p>
+        <div class="coderow" id="qrManualRow"><span class="codelabel">Manual code:</span><code id="qrManual"></code><button type="button" class="copybtn" id="qrCopyBtn">Copy</button></div>
         <p class="qrstatus" id="qrStatus"></p>
-        <p class="securitynote">Only scan QR on your own computer. Never share QR photo.</p>
         <button type="button" class="btn alt hidden" id="qrRefreshBtn">QR expired, tap to make new QR</button>
       </div>
     </div>
 
     <div id="linkSection" class="computerOnly">
-      <div class="divider">or</div>
-      <button type="button" class="btn alt" id="linkStartBtn">Link with phone number instead</button>
       <div id="linkPanel" class="hidden">
-        <p class="qrstatus">Write your mobile number. You will get an 8-letter code. Type that code in the mobile app: <b>Profile &gt; Linked devices &gt; Link with phone number</b>.</p>
+        <div class="backrow"><button type="button" class="backbtn" id="linkBackBtn">← Back</button><span class="paneltitle">Link with phone number</span></div>
+        <p class="qrstatus">Enter your mobile number. You will get an 8-letter code. Type that code in the mobile app: <b>Settings &gt; Linked devices &gt; Link with phone number</b>.</p>
         <label for="linkPhone">Mobile number</label>
-        <input id="linkPhone" type="tel" autocomplete="tel" placeholder="03xx xxxxxxx">
+        <div class="phonerow">
+          <select id="linkCountry" aria-label="Country code">
+            <option value="+92" selected>+92 Pakistan</option>
+            <option value="+91">+91 India</option>
+            <option value="+880">+880 Bangladesh</option>
+            <option value="+971">+971 UAE</option>
+            <option value="+966">+966 Saudi Arabia</option>
+            <option value="+44">+44 UK</option>
+            <option value="+1">+1 USA</option>
+          </select>
+          <input id="linkPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="3xx xxxxxxx">
+        </div>
         <button type="button" class="btn" id="linkGetCodeBtn">Get code</button>
-        <p class="qrstatus" id="linkCode" style="font-size:30px;font-weight:700;letter-spacing:3px;text-align:center"></p>
+        <p id="linkCode"></p>
+        <div class="coderow hidden" id="linkCopyRow"><button type="button" class="copybtn" id="linkCopyBtn">Copy code</button></div>
         <p class="qrstatus" id="linkCountdown"></p>
         <p class="qrstatus" id="linkStatus"></p>
-        <p class="securitynote">Only type this code in your own mobile app. Never share this code with anyone.</p>
       </div>
     </div>
+    <p class="securitynote computerOnly" id="authSecurityNote">Only log in on your own computer. Never share your QR code or code with anyone.</p>
 
     <div id="adminLoginWrap" class="computerOnly">
       <form id="adminLoginForm" class="hidden">
@@ -677,7 +751,7 @@ body.dark .smallbtn{background:#0a332c;color:#25d366}
 <div id="app">
   <aside id="side" data-tab="chats">
     <header class="bar">
-      <img class="logoimg" src="logo.png" alt="RONAQ Chat logo">
+      <img class="logoimg" src="icon.svg" alt="RONAQ Chat logo">
       <div class="title" id="pageTitle">RONAQ Chat</div><div id="topRings"></div><button class="iconbtn" id="topSearchBtn" title="Search" aria-label="Search"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg></button>
       <button class="iconbtn" id="scanQrBtn" title="Scan QR code" aria-label="Scan QR code"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm11-2h2v2h-2zm3 0h2v5h-2zm-6 3h3v2h-3zm3 3h2v2h-2zm3 0h2v2h-2z"/></svg></button>
       <button class="iconbtn" id="profileBtn" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z"/></svg></button>
@@ -702,7 +776,7 @@ body.dark .smallbtn{background:#0a332c;color:#25d366}
 
   <main id="main">
     <div id="welcome">
-      <img src="logo.png" alt="RONAQ Chat logo">
+      <img src="icon.svg" alt="RONAQ Chat logo">
       <h2>RONAQ Chat</h2>
       <p>Pick a chat, or tap the green button to find a person by mobile number.</p>
     </div>
@@ -938,6 +1012,9 @@ function showAuthForm(id){
   ["loginForm","signupForm","verifyForm"].forEach(f=>$("#"+f).classList.toggle("hidden",f!==id));
   $("#qrSection").classList.toggle("hidden",id!=="loginForm");
   $("#linkSection").classList.toggle("hidden",id!=="loginForm");
+  $("#authChoice").classList.toggle("hidden",id!=="loginForm");
+  $("#authSecurityNote").classList.toggle("hidden",id!=="loginForm");
+  if(id==="loginForm")showAuthPanel("choice");
   if(id!=="loginForm"){stopQrLogin();stopLinkLogin();}
   authErr("");authOk("");
   setTimeout(()=>{
@@ -1077,6 +1154,31 @@ $("#adminLoginForm").onsubmit=async e=>{
   }catch(err){authErr(err.message);}
   btn.disabled=false;
 };
+
+/* ---------- Login panels: choice / QR / phone replace each other ---------- */
+function showAuthPanel(name){
+  $("#authChoice").classList.toggle("hidden",name!=="choice");
+  $("#qrPanel").classList.toggle("hidden",name!=="qr");
+  $("#linkPanel").classList.toggle("hidden",name!=="link");
+  document.querySelector(".card").classList.toggle("panelopen",name!=="choice");
+}
+function copyText(text,btn){
+  const done=()=>{const old=btn.textContent;btn.textContent="Copied ✓";setTimeout(()=>{btn.textContent=old;},1600);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));
+  }else fallbackCopy(text,done);
+}
+function fallbackCopy(text,done){
+  const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand("copy");done();}catch(e){}
+  ta.remove();
+}
+$("#qrBackBtn").onclick=()=>{stopQrLogin();authErr("");showAuthPanel("choice");};
+$("#linkBackBtn").onclick=()=>{stopLinkLogin();authErr("");showAuthPanel("choice");};
+$("#qrCopyBtn").onclick=e=>{const t=$("#qrManual").textContent.trim();if(t)copyText(t,e.currentTarget);};
+$("#linkCopyBtn").onclick=e=>{const t=$("#linkCode").textContent.trim();if(t)copyText(t,e.currentTarget);};
+
 /* ---------- QR login (computer shows QR, phone approves) ---------- */
 let qrPollTimer=null,qrCountdownTimer=null,qrSession=0;
 function stopQrLogin(){
@@ -1127,7 +1229,7 @@ async function startQrLogin(){
   clearInterval(qrPollTimer);qrPollTimer=null;
   clearInterval(qrCountdownTimer);qrCountdownTimer=null;
   authErr("");
-  $("#qrPanel").classList.remove("hidden");
+  showAuthPanel("qr");
   $("#qrRefreshBtn").classList.add("hidden");
   $("#qrStartBtn").disabled=true;
   $("#qrBox").innerHTML="";
@@ -1147,7 +1249,7 @@ async function startQrLogin(){
     $("#qrStartBtn").disabled=false;
     return;
   }
-  $("#qrManual").textContent=d.qrId;
+  $("#qrManual").textContent=d.manualCode||"";$("#qrManualRow").classList.toggle("hidden",!d.manualCode);
   $("#qrStatus").textContent="Waiting for phone scan…";
   const expiresMs=parseExpiry(d.expiresAt);
   if(expiresMs){
@@ -1208,23 +1310,29 @@ async function startQrLogin(){
   qrPollTimer=setInterval(poll,2000);
   poll();
 }
-$("#qrStartBtn").onclick=startQrLogin;
+$("#qrStartBtn").onclick=()=>{showAuthPanel("qr");startQrLogin();};
 $("#qrRefreshBtn").onclick=startQrLogin;
 
 /* ---------- Link with phone number (8-character code) ---------- */
 let linkPollTimer=null,linkCountdownTimer=null,linkSession=0;
 function stopLinkLogin(){linkSession++;clearInterval(linkPollTimer);linkPollTimer=null;clearInterval(linkCountdownTimer);linkCountdownTimer=null;}
-$("#linkStartBtn").onclick=()=>{$("#linkPanel").classList.toggle("hidden");};
+$("#linkStartBtn").onclick=()=>{authErr("");showAuthPanel("link");$("#linkPhone").focus();};
+function fullLinkPhone(){
+  let v=$("#linkPhone").value.trim().replace(/[\s\-()]/g,"");
+  if(v.charAt(0)==="+")return v;
+  if(v.charAt(0)==="0")v=v.slice(1);
+  return $("#linkCountry").value+v;
+}
 $("#linkGetCodeBtn").onclick=async()=>{
   const session=++linkSession;
   clearInterval(linkPollTimer);clearInterval(linkCountdownTimer);
-  authErr("");$("#linkCode").textContent="";$("#linkStatus").textContent="Making code…";
+  authErr("");$("#linkCode").textContent="";$("#linkCopyRow").classList.add("hidden");$("#linkStatus").textContent="Making code…";
   let d;
   try{
-    d=await api("/api/chat/link/start",{method:"POST",body:{phone:$("#linkPhone").value.trim()}});
+    d=await api("/api/chat/link/start",{method:"POST",body:{phone:fullLinkPhone()}});
     if(session!==linkSession)return;
   }catch(err){if(session===linkSession){$("#linkStatus").textContent=err.message;authErr(err.message);}return;}
-  $("#linkCode").textContent=d.code;
+  $("#linkCode").textContent=d.code;$("#linkCopyRow").classList.remove("hidden");
   $("#linkStatus").textContent="Type this code in your mobile app. Waiting…";
   const expiresMs=parseExpiry(d.expiresAt);
   if(expiresMs){
@@ -3255,12 +3363,7 @@ function thisDeviceName(){
   else if(/Macintosh|Mac OS/i.test(ua))kind="Mac computer";
   else if(/Linux/i.test(ua))kind="Linux computer";
   else kind=platform||"Device";
-  let browser="";
-  if(/Edg\//i.test(ua))browser="Edge";
-  else if(/Firefox\//i.test(ua))browser="Firefox";
-  else if(/Chrome\//i.test(ua))browser="Chrome";
-  else if(/Safari\//i.test(ua))browser="Safari";
-  return browser?kind+" · "+browser:kind;
+  return kind;
 }
 function scanStatus(m){const el=$("#scanStatus");if(el)el.textContent=m||"";}
 async function approveQrLogin(qrId,approveCode,restartOnCancel){
@@ -3285,6 +3388,23 @@ async function approveQrLogin(qrId,approveCode,restartOnCancel){
     sheetErr(e.message);
   }
 }
+async function approveManualCode(code){
+  if(!confirm("Log in on computer?")){scanStatus("Cancelled. Computer was not logged in.");return;}
+  scanStatus("Logging in on computer…");
+  const manualBtn=$("#manualApproveBtn");
+  if(manualBtn)manualBtn.disabled=true;
+  try{
+    await api("/api/chat/qr/approve",{method:"POST",body:{manualCode:code,deviceName:thisDeviceName()}});
+    stopScanCamera();
+    openSheet('<h3>Computer logged in ✓</h3><p class="hint">Your computer is now logged in to RONAQ Chat.</p>'+
+      '<button class="btn" id="qrSuccessCloseBtn">Close</button>');
+    $("#qrSuccessCloseBtn").onclick=closeSheet;
+  }catch(e){
+    if(manualBtn&&document.contains(manualBtn))manualBtn.disabled=false;
+    scanStatus(e.message);
+    sheetErr(e.message);
+  }
+}
 async function openScanQr(){
   nextSheetScreen={name:"scanQr",reopen:()=>openScanQr()};
   if(!me)return;
@@ -3294,9 +3414,8 @@ async function openScanQr(){
     '<p class="qrstatus" id="scanStatus">Opening camera…</p>'+
     '<button class="btn alt" id="scanAgainBtn">Scan again</button>'+
     '<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>Write code by hand</h3>'+
-    '<p class="hint">If the camera does not work, write the manual code from the computer screen and the approve code from the QR code.</p>'+
-    '<label>Manual code (QR ID)</label><input type="text" id="manualQrId" autocomplete="off">'+
-    '<label>Approve code</label><input type="text" id="manualApproveCode" autocomplete="off">'+
+    '<p class="hint">If the camera does not work, type the manual code shown under the QR code on the computer screen.</p>'+
+    '<label>Manual code</label><input type="text" id="manualCode" placeholder="ABCD-EFGH" autocomplete="one-time-code" style="text-transform:uppercase;letter-spacing:2px">'+
     '<p class="err" id="sheetErr"></p>'+
     '<button class="btn" id="manualApproveBtn">Log in on computer</button>'+
     '<button class="btn alt" id="closeScanBtn">Close</button>');
@@ -3304,11 +3423,10 @@ async function openScanQr(){
   $("#closeScanBtn").onclick=closeSheet;
   $("#scanAgainBtn").onclick=openScanQr;
   $("#manualApproveBtn").onclick=()=>{
-    const qrId=$("#manualQrId").value.trim();
-    const approveCode=$("#manualApproveCode").value.trim();
-    if(!qrId||!approveCode){sheetErr("Write both the manual code and the approve code.");return;}
+    const code=$("#manualCode").value.trim();
+    if(code.replace(/[^A-Za-z0-9]/g,"").length!==8){sheetErr("Type the 8-letter manual code from the computer screen.");return;}
     sheetErr("");
-    approveQrLogin(qrId,approveCode,false);
+    approveManualCode(code);
   };
   const video=$("#scanVideo");
   const hasCamera=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);

@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RONAQ Chat">
-  <rect width="64" height="64" rx="14" fill="#128c7e"/>
-  <path d="M20 46V18h13.2c6.6 0 11 3.7 11 9.4 0 4.4-2.6 7.7-6.7 9L45 46h-7.4l-6.4-8.6H26V46h-6zm6-13.7h6.8c3.3 0 5.4-1.8 5.4-4.7s-2.1-4.7-5.4-4.7H26v9.4z" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="RONAQ Chat">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#075e54"/>
+      <stop offset="0.55" stop-color="#00a884"/>
+      <stop offset="1" stop-color="#25d366"/>
+    </linearGradient>
+  </defs>
+  <path d="M168 44h176a104 104 0 0 1 104 104v168a104 104 0 0 1-104 104H232L96 484l-8-64H64V148A104 104 0 0 1 168 44z" fill="url(#g)"/>
+  <path transform="translate(96 72) scale(6)" d="M20 46V18h13.2c6.6 0 11 3.7 11 9.4 0 4.4-2.6 7.7-6.7 9L45 46h-7.4l-6.4-8.6H26V46h-6zm6-13.7h6.8c3.3 0 5.4-1.8 5.4-4.7s-2.1-4.7-5.4-4.7H26v9.4z" fill="#ffffff"/>
+  <path d="M398 92l7.5 24.5L430 124l-24.5 7.5L398 156l-7.5-24.5L366 124l24.5-7.5z" fill="#ffffff"/>
+  <circle cx="436" cy="166" r="7" fill="#ffffff"/>
 </svg>

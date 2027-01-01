@@ -317,12 +317,14 @@ async function qrStart(req, body) {
   const qrId = crypto.randomUUID();
   const pollSecret = crypto.randomBytes(32).toString('base64url');
   const approveCode = crypto.randomBytes(12).toString('base64url');
+  const manualCode = makeLinkCode();
   const expiresAt = new Date(Date.now() + QR_TTL_MS);
   await L.q(
     `INSERT INTO chat_qr_sessions
-       (id, poll_secret_hash, approve_code_hash, status, device_name, expires_at)
-     VALUES ($1,$2,$3,'pending',$4,$5)`,
+       (id, poll_secret_hash, approve_code_hash, manual_code_hash, status, device_name, expires_at)
+     VALUES ($1,$2,$3,$4,'pending',$5,$6)`,
     [qrId, L.secretHash(pollSecret), L.secretHash(approveCode),
+     L.secretHash(manualCode.replace('-', '')),
      body && body.deviceName ? cleanDeviceName(body.deviceName) : null,
      expiresAt.toISOString()]);
   // Opportunistic cleanup of long-dead sessions (best-effort).
@@ -341,7 +343,7 @@ async function qrStart(req, body) {
   }
   return {
     status: 200,
-    body: { ok: true, qrId, pollSecret, qrText, qrSvg, expiresAt: expiresAt.toISOString() },
+    body: { ok: true, qrId, pollSecret, qrText, qrSvg, manualCode, expiresAt: expiresAt.toISOString() },
   };
 }
 
@@ -405,17 +407,30 @@ async function qrApprove(req, me, body) {
   }
   L.rateLimit('qr-approve:' + me.id, 20, 10 * 60 * 1000);
   L.rateLimit('qr-approve-ip:' + L.clientIp(req), 40, 10 * 60 * 1000);
-  const qrId = String(body.qrId || '');
-  const approveCode = String(body.approveCode || '');
   const deviceName = cleanDeviceName(body.deviceName);
   const generic = () => L.httpError(400, 'QR code ghalat hai ya expire ho gaya. Naya QR banwayein.');
-  if (!qrId || !approveCode) throw generic();
-  const row = (await L.q('SELECT * FROM chat_qr_sessions WHERE id=$1', [qrId])).rows[0];
-  if (!row || row.status !== 'pending'
-      || new Date(row.expires_at).getTime() <= Date.now()
-      || !L.secretMatches(approveCode, row.approve_code_hash)) {
-    throw generic();
+  let row = null;
+  const manualCode = String(body.manualCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (manualCode) {
+    if (manualCode.length !== 8) throw generic();
+    const rows = (await L.q(
+      `SELECT * FROM chat_qr_sessions
+       WHERE status='pending' AND expires_at > now() AND manual_code_hash IS NOT NULL
+       ORDER BY created_at DESC LIMIT 50`)).rows;
+    row = rows.find((r) => L.secretMatches(manualCode, r.manual_code_hash)) || null;
+    if (!row) throw generic();
+  } else {
+    const qrId = String(body.qrId || '');
+    const approveCode = String(body.approveCode || '');
+    if (!qrId || !approveCode) throw generic();
+    row = (await L.q('SELECT * FROM chat_qr_sessions WHERE id=$1', [qrId])).rows[0];
+    if (!row || row.status !== 'pending'
+        || new Date(row.expires_at).getTime() <= Date.now()
+        || !L.secretMatches(approveCode, row.approve_code_hash)) {
+      throw generic();
+    }
   }
+  const qrId = row.id;
   // Create the linked device first, then flip the session atomically, so a
   // poll can never consume an approved session before its device is linked.
   const deviceId = crypto.randomUUID();
@@ -449,11 +464,19 @@ function makeLinkCode() {
 }
 async function linkStart(req, body) {
   L.rateLimit('link-start:' + L.clientIp(req), 10, 10 * 60 * 1000);
-  const phone = L.cleanPhone(body && body.phone);
-  if (!phone) throw L.httpError(400, 'Mobile number sahi likhein.');
+  const entered = L.cleanPhone(body && body.phone);
+  if (!entered) throw L.httpError(400, 'Mobile number sahi likhein.');
+  const variants = new Set([entered]);
+  if (entered.startsWith('+92')) { variants.add('0' + entered.slice(3)); variants.add(entered.slice(1)); }
+  else if (entered.startsWith('92') && entered.length >= 12) { variants.add('0' + entered.slice(2)); variants.add('+' + entered); }
+  else if (entered.startsWith('0')) { variants.add('+92' + entered.slice(1)); variants.add('92' + entered.slice(1)); }
+  const variantList = [...variants];
   const user = (await L.q(
-    'SELECT id, email FROM chat_users WHERE phone=$1 AND verified=true AND disabled=false',
-    [phone])).rows[0];
+    `SELECT id, email, phone FROM chat_users
+     WHERE phone IN (${variantList.map((_, i) => '$' + (i + 1)).join(',')})
+       AND verified=true AND disabled=false`,
+    variantList)).rows[0];
+  const phone = user ? user.phone : entered;
   if (!user) throw L.httpError(404, 'Is number par RONAQ Chat account nahi mila. Pehle mobile app mein account banayein.');
   if (L.isAdminEmail(user.email)) {
     throw L.httpError(403, 'This account can only log in with email and password.');
