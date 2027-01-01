@@ -590,11 +590,85 @@ async function deleteContact(me, userId) {
   return { status: 200, body: { ok: true } };
 }
 
+
+/* ---- rich message meta: sticker/location/poll/document/contact/view-once ---- */
+function cleanMeta(body) {
+  const m = (body && body.meta && typeof body.meta === 'object') ? body.meta : {};
+  const kind = String(m.kind || '');
+  if (!kind) return {};
+  if (kind === 'sticker') {
+    const emoji = String(m.emoji || '').slice(0, 16);
+    if (!emoji) throw L.httpError(400, 'Sticker chunein.');
+    return { kind, emoji };
+  }
+  if (kind === 'location') {
+    const lat = Number(m.lat), lng = Number(m.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
+      throw L.httpError(400, 'Location sahi nahi hai.');
+    return { kind, lat, lng, label: String(m.label || '').slice(0, 120) };
+  }
+  if (kind === 'poll') {
+    const question = String(m.question || '').trim().slice(0, 300);
+    const options = (Array.isArray(m.options) ? m.options : [])
+      .map((o) => String(o || '').trim().slice(0, 120)).filter(Boolean).slice(0, 12);
+    if (!question || options.length < 2) throw L.httpError(400, 'Poll mein sawal aur kam se kam 2 options hon.');
+    return { kind, question, options };
+  }
+  if (kind === 'document') {
+    const data = String(m.data || '');
+    if (!/^data:[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+;base64,[A-Za-z0-9+/=]+$/.test(data))
+      throw L.httpError(400, 'Document file sahi nahi hai.');
+    if (data.length > 1900000) throw L.httpError(413, 'Document bohat bara hai. 1.4 MB se chhota bhejein.');
+    return { kind, name: String(m.name || 'Document').slice(0, 160),
+      mime: String(m.mime || '').slice(0, 100), size: Math.min(2000000, Number(m.size) || 0), data };
+  }
+  if (kind === 'contact') {
+    const name = String(m.name || '').trim().slice(0, 80);
+    const phone = String(m.phone || '').trim().slice(0, 30);
+    if (!name || !phone) throw L.httpError(400, 'Contact ka naam aur number ho.');
+    return { kind, name, phone, userId: m.userId ? String(m.userId).slice(0, 80) : null };
+  }
+  if (kind === 'viewonce') return { kind };
+  throw L.httpError(400, 'Ye message type nahi chalega.');
+}
+function metaPreview(meta, body, image, audio) {
+  const k = meta && meta.kind;
+  if (k === 'sticker') return meta.emoji || 'Sticker';
+  if (k === 'location') return '📍 Location';
+  if (k === 'poll') return '📊 ' + (meta.question || 'Poll');
+  if (k === 'document') return '📄 ' + (meta.name || 'Document');
+  if (k === 'contact') return '👤 ' + (meta.name || 'Contact');
+  if (k === 'viewonce') return '📷 View once photo';
+  return body ? String(body).slice(0, 120) : (audio ? '🎤 Voice message' : (image ? '📷 Photo' : ''));
+}
+async function pollVotesFor(ids, meId) {
+  const out = {};
+  if (!ids.length) return out;
+  const ph = ids.map((_, i) => '$' + (i + 1)).join(',');
+  const rows = (await L.q(
+    `SELECT target_id, user_id, option_index FROM chat_poll_votes WHERE target_id IN (${ph})`, ids)).rows;
+  for (const r of rows) {
+    const e = out[r.target_id] = out[r.target_id] || { counts: {}, total: 0, myVote: null };
+    e.counts[r.option_index] = (e.counts[r.option_index] || 0) + 1;
+    e.total++;
+    if (r.user_id === meId) e.myVote = r.option_index;
+  }
+  return out;
+}
+function pollShape(meta, votes) {
+  if (!meta || meta.kind !== 'poll') return meta || {};
+  const v = votes || { counts: {}, total: 0, myVote: null };
+  return Object.assign({}, meta, {
+    counts: (meta.options || []).map((_, i) => v.counts[i] || 0),
+    totalVotes: v.total, myVote: v.myVote,
+  });
+}
+
 /* ---------------- conversations & messages ---------------- */
 
 async function listConversations(me) {
   const rows = (await L.q(
-    `SELECT c.id, c.type, c.title, c.photo, c.updated_at, m.last_read_at, m.muted, m.cleared_at,
+    `SELECT c.id, c.type, c.title, c.photo, c.updated_at, c.disappearing_seconds, m.last_read_at, m.muted, m.cleared_at, m.archived, m.pinned, m.locked, m.deleted_at, m.role AS my_role,
             ou.id AS other_id, ou.name AS other_name, ou.photo AS other_photo, ou.photo_video AS other_photo_video,
             ou.phone AS other_phone, ou.last_seen AS other_last_seen,
             ou.privacy_last_seen AS other_privacy_last_seen,
@@ -612,20 +686,26 @@ async function listConversations(me) {
   const out = [];
   for (const r of rows) {
     const lm = (await L.q(
-      `SELECT body, image, audio, deleted_everyone, created_at, sender_id FROM chat_messages
-       WHERE conversation_id=$1 AND ($2::timestamptz IS NULL OR created_at > $2)
+      `SELECT body, image, audio, meta, deleted_everyone, created_at, sender_id FROM chat_messages
+       WHERE conversation_id=$1 AND (expires_at IS NULL OR expires_at > now())
+         AND ($2::timestamptz IS NULL OR created_at > $2)
          AND id NOT IN (SELECT message_id FROM chat_message_hidden WHERE user_id=$3)
        ORDER BY created_at DESC LIMIT 1`,
       [r.id, r.cleared_at ? new Date(r.cleared_at).toISOString() : null, me.id])).rows[0] || {};
     const unreadRow = (await L.q(
       `SELECT COUNT(*)::int AS n FROM chat_messages
-       WHERE conversation_id=$1 AND sender_id<>$2
+       WHERE conversation_id=$1 AND sender_id<>$2 AND (expires_at IS NULL OR expires_at > now())
          AND ($3::timestamptz IS NULL OR created_at > $3)
          AND ($4::timestamptz IS NULL OR created_at > $4)`,
       [r.id, me.id, r.last_read_at ? new Date(r.last_read_at).toISOString() : null,
        r.cleared_at ? new Date(r.cleared_at).toISOString() : null])).rows[0] || {};
     const mc = (await L.q(
       'SELECT COUNT(*)::int AS n FROM chat_members WHERE conversation_id=$1', [r.id])).rows[0] || {};
+    if (r.deleted_at && (!lm.created_at || new Date(lm.created_at) <= new Date(r.deleted_at))) continue;
+    const typingRows = (await L.q(
+      `SELECT u.name FROM chat_members mm JOIN chat_users u ON u.id=mm.user_id
+       WHERE mm.conversation_id=$1 AND mm.user_id<>$2 AND mm.typing_at > now() - interval '7 seconds'`,
+      [r.id, me.id])).rows;
     const seeLast = privacyAllows(r.other_privacy_last_seen, r.other_saved, 'everyone');
     const seePhoto = privacyAllows(r.other_privacy_photo, r.other_saved, 'everyone');
     out.push({
@@ -635,9 +715,10 @@ async function listConversations(me) {
       photo: r.type === 'group' ? (r.photo || null) : (seePhoto ? (r.other_photo || null) : null),
       photoVideo: r.type === 'group' ? null : (seePhoto ? (r.other_photo_video || null) : null),
       lastMessage: lm.deleted_everyone ? '🚫 This message was deleted'
-        : lm.body ? String(lm.body).slice(0, 120)
-        : (lm.audio ? '🎤 Voice message' : (lm.image ? '📷 Photo' : '')),
-      muted: !!r.muted,
+        : metaPreview(lm.meta, lm.body, lm.image, lm.audio),
+      muted: !!r.muted, archived: !!r.archived, pinned: !!r.pinned, locked: !!r.locked,
+      disappearingSeconds: r.disappearing_seconds || 0, myRole: r.my_role || 'member',
+      typing: typingRows.map((t) => t.name),
       lastSenderId: lm.sender_id || null,
       lastAt: L.iso(lm.created_at || r.updated_at),
       unread: unreadRow.n || 0,
@@ -650,7 +731,7 @@ async function listConversations(me) {
       _sort: new Date(lm.created_at || r.updated_at).getTime(),
     });
   }
-  out.sort((a, b) => b._sort - a._sort);
+  out.sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || (b._sort - a._sort));
   out.forEach((x) => delete x._sort);
   return { status: 200, body: { conversations: out } };
 }
@@ -702,15 +783,17 @@ async function createGroup(me, body) {
   const all = [me.id, ...memberIds];
   for (const uid of all) {
     await L.q(
-      'INSERT INTO chat_members (conversation_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',
-      [id, uid]);
+      'INSERT INTO chat_members (conversation_id, user_id, role) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+      [id, uid, uid === me.id ? 'admin' : 'member']);
   }
   return { status: 200, body: { ok: true, id } };
 }
 
 async function memberRow(me, convId) {
   const row = (await L.q(
-    'SELECT * FROM chat_members WHERE conversation_id=$1 AND user_id=$2',
+    `SELECT m.*, c.disappearing_seconds, c.type AS conv_type, c.invite_code
+     FROM chat_members m JOIN chat_conversations c ON c.id=m.conversation_id
+     WHERE m.conversation_id=$1 AND m.user_id=$2`,
     [convId, me.id])).rows[0];
   if (!row) throw L.httpError(404, 'Conversation nahi mili.');
   return row;
@@ -732,7 +815,8 @@ async function listMessages(me, convId, query) {
   params.push(limit);
   const rows = (await L.q(
     `SELECT msg.id, msg.sender_id, msg.body, msg.image, msg.audio,
-            msg.audio_duration, msg.reply_to, msg.forwarded,
+            msg.audio_duration, msg.reply_to, msg.forwarded, msg.meta,
+            msg.edited_at, msg.expires_at,
             msg.deleted_everyone, msg.created_at, msg.client_id,
             u.name AS sender_name, u.photo AS sender_photo,
             u.email AS sender_email, u.badge_verified AS sender_badge,
@@ -742,13 +826,30 @@ async function listMessages(me, convId, query) {
      FROM chat_messages msg JOIN chat_users u ON u.id=msg.sender_id
      LEFT JOIN chat_messages q ON q.id=msg.reply_to
      LEFT JOIN chat_users qu ON qu.id=q.sender_id
-     WHERE msg.conversation_id=$1
+     WHERE msg.conversation_id=$1 AND (msg.expires_at IS NULL OR msg.expires_at > now())
        AND ($3::timestamptz IS NULL OR msg.created_at > $3)
        AND msg.id NOT IN (SELECT message_id FROM chat_message_hidden WHERE user_id=$2)
        ${beforeSql}
      ORDER BY msg.created_at DESC LIMIT $${params.length}`, params)).rows.reverse();
   const members = (await L.q(
-    'SELECT user_id, last_read_at FROM chat_members WHERE conversation_id=$1', [convId])).rows;
+    `SELECT m.user_id, m.last_read_at, m.typing_at, u.name, u.read_receipts
+     FROM chat_members m JOIN chat_users u ON u.id=m.user_id WHERE m.conversation_id=$1`, [convId])).rows;
+  const typing = members.filter((m) => m.user_id !== me.id && m.typing_at
+    && Date.now() - new Date(m.typing_at).getTime() < 7000).map((m) => m.name);
+  const myReceipts = me.read_receipts !== false;
+  const pollIds = rows.filter((r) => r.meta && r.meta.kind === 'poll').map((r) => r.id);
+  const votesByMsg = await pollVotesFor(pollIds, me.id);
+  const viewOnceIds = rows.filter((r) => r.meta && r.meta.kind === 'viewonce').map((r) => r.id);
+  const viewedByMe = {}; const openedCount = {};
+  if (viewOnceIds.length) {
+    const ph2 = viewOnceIds.map((_, i) => '$' + (i + 1)).join(',');
+    const vrows = (await L.q(
+      `SELECT message_id, user_id FROM chat_message_views WHERE message_id IN (${ph2})`, viewOnceIds)).rows;
+    for (const v of vrows) {
+      openedCount[v.message_id] = (openedCount[v.message_id] || 0) + 1;
+      if (v.user_id === me.id) viewedByMe[v.message_id] = true;
+    }
+  }
   const readAt = {};
   for (const m of members) readAt[m.user_id] = m.last_read_at ? new Date(m.last_read_at).getTime() : 0;
   // Reactions for the returned messages.
@@ -767,6 +868,8 @@ async function listMessages(me, convId, query) {
   return {
     status: 200,
     body: {
+      typing,
+      disappearingSeconds: mine.disappearing_seconds || 0,
       messages: rows.map((r) => {
         const t = new Date(r.created_at).getTime();
         const others = members.filter((m) => m.user_id !== r.sender_id);
@@ -779,7 +882,12 @@ async function listMessages(me, convId, query) {
           senderPhoto: r.sender_photo || null,
           senderVerifiedBadge: badgeOf(r.sender_email, r.sender_badge),
           body: deleted ? '' : (r.body || ''),
-          image: deleted ? null : (r.image || null),
+          meta: deleted ? {} : pollShape(r.meta || {}, votesByMsg[r.id]),
+          edited: !!r.edited_at,
+          expiresAt: L.iso(r.expires_at),
+          viewOnceOpened: !!(r.meta && r.meta.kind === 'viewonce' && viewedByMe[r.id]),
+          viewOnceOpenedCount: openedCount[r.id] || 0,
+          image: (deleted || (r.meta && r.meta.kind === 'viewonce')) ? null : (r.image || null),
           audio: deleted ? null : (r.audio || null),
           audioDuration: deleted ? null : (r.audio_duration || null),
           forwarded: !!r.forwarded,
@@ -796,7 +904,7 @@ async function listMessages(me, convId, query) {
           createdAt: L.iso(r.created_at),
           readByMe: !!(r.sender_id === me.id
             || (mine.last_read_at && new Date(mine.last_read_at).getTime() >= t)),
-          readByOther: others.length > 0 && others.every((m) => (readAt[m.user_id] || 0) >= t),
+          readByOther: myReceipts && others.length > 0 && others.every((m) => m.read_receipts === false || (readAt[m.user_id] || 0) >= t) && others.some((m) => m.read_receipts !== false && (readAt[m.user_id] || 0) >= t),
         };
       }),
     },
@@ -820,12 +928,14 @@ async function sendMessage(me, convId, body) {
     }
   }
   const text = String(body.body || '').trim().slice(0, 4000);
+  const meta = cleanMeta(body);
   const image = L.cleanImage(body.image, L.CAPS.messageImage, 'Photo');
   const audio = L.cleanAudio(body.audio, L.CAPS.voiceMessage);
   let audioDuration = Number(body.audioDuration || 0);
   if (!Number.isFinite(audioDuration) || audioDuration < 0) audioDuration = 0;
   audioDuration = Math.min(600, Math.round(audioDuration));
-  if (!text && !image && !audio) throw L.httpError(400, 'Message, photo ya voice bhejein.');
+  if (!text && !image && !audio && !meta.kind) throw L.httpError(400, 'Message, photo ya voice bhejein.');
+  if (meta.kind === 'viewonce' && !image) throw L.httpError(400, 'View once ke liye photo bhejein.');
   let replyTo = body.replyTo ? String(body.replyTo) : null;
   if (replyTo) {
     const q = (await L.q(
@@ -854,9 +964,11 @@ async function sendMessage(me, convId, body) {
   try {
     row = (await L.q(
       `INSERT INTO chat_messages
-         (id, conversation_id, sender_id, body, image, audio, audio_duration, reply_to, forwarded, client_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [id, convId, me.id, text, image, audio, audio ? audioDuration : null, replyTo, forwarded, clientId])).rows[0];
+         (id, conversation_id, sender_id, body, image, audio, audio_duration, reply_to, forwarded, client_id, meta, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,
+         CASE WHEN $12::int > 0 THEN now() + ($12::int || ' seconds')::interval ELSE NULL END) RETURNING *`,
+      [id, convId, me.id, text, image, audio, audio ? audioDuration : null, replyTo, forwarded, clientId,
+       JSON.stringify(meta), Number((await memberRow(me, convId)).disappearing_seconds) || 0])).rows[0];
   } catch (e) {
     if (clientId && /unique|duplicate/i.test(String(e && e.message))) {
       const existing = (await L.q(
@@ -867,6 +979,7 @@ async function sendMessage(me, convId, body) {
     throw e;
   }
   await L.q('UPDATE chat_conversations SET updated_at=now() WHERE id=$1', [convId]);
+  await L.q('UPDATE chat_members SET archived=false, deleted_at=NULL WHERE conversation_id=$1', [convId]);
   await L.q(
     'UPDATE chat_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2',
     [convId, me.id]);
@@ -877,7 +990,8 @@ async function sendMessage(me, convId, body) {
       message: {
         id, clientId, senderId: me.id, senderName: me.name, senderPhoto: me.photo || null,
         senderVerifiedBadge: L.hasVerifiedBadge(me),
-        body: text, image, audio, audioDuration: audio ? audioDuration : null,
+        body: text, image: meta.kind === 'viewonce' ? null : image, audio, audioDuration: audio ? audioDuration : null,
+        meta: pollShape(meta, null), edited: false,
         forwarded, deleted: false, replyTo: null, reactions: [],
         createdAt: L.iso(row.created_at),
         readByMe: true, readByOther: false,
@@ -925,7 +1039,7 @@ async function deleteMessage(me, convId, messageId, body) {
       throw L.httpError(400, '48 ghante se purana message sab ke liye delete nahi hota.');
     }
     await L.q(
-      `UPDATE chat_messages SET deleted_everyone=true, body='', image=NULL, audio=NULL
+      `UPDATE chat_messages SET deleted_everyone=true, body='', image=NULL, audio=NULL, meta='{}'::jsonb
        WHERE id=$1`, [messageId]);
     await L.q('DELETE FROM chat_message_reactions WHERE message_id=$1', [messageId]);
     return { status: 200, body: { ok: true, scope } };
@@ -943,7 +1057,7 @@ async function conversationInfo(me, convId) {
     [convId])).rows[0];
   if (!conv) throw L.httpError(404, 'Conversation nahi mili.');
   const members = (await L.q(
-    `SELECT u.id, u.name, u.phone, u.photo, u.photo_video, u.about, u.last_seen,
+    `SELECT u.id, u.name, u.phone, u.photo, u.photo_video, u.about, u.last_seen, m.role,
             u.privacy_photo, u.privacy_last_seen, u.email, u.badge_verified,
             (ct.contact_id IS NOT NULL) AS saved
      FROM chat_members m JOIN chat_users u ON u.id=m.user_id
@@ -965,7 +1079,7 @@ async function conversationInfo(me, convId) {
       ? (m.photo_video || null) : null,
     online: privacyAllows(m.privacy_last_seen, m.saved, 'everyone')
       ? L.isOnline(m.last_seen) : false,
-    saved: !!m.saved,
+    saved: !!m.saved, role: m.role || 'member',
     verifiedBadge: badgeOf(m.email, m.badge_verified),
   });
   return {
@@ -978,7 +1092,10 @@ async function conversationInfo(me, convId) {
         : (other ? shape(other).photo : null),
     photoVideo: conv.type === 'group' ? null
         : (other ? shape(other).photoVideo : null),
-      muted: !!mine.muted,
+      muted: !!mine.muted, archived: !!mine.archived, pinned: !!mine.pinned,
+      locked: !!mine.locked, myRole: mine.role || 'member',
+      disappearingSeconds: mine.disappearing_seconds || 0,
+      inviteCode: conv.type === 'group' ? (mine.invite_code || null) : null,
       blockedByMe,
       memberCount: members.length,
       members: members.map(shape),
@@ -1038,6 +1155,231 @@ async function reportConversation(me, convId, body) {
      VALUES ($1,$2,$3,$4,$5)`,
     [crypto.randomUUID(), me.id, other ? other.user_id : null, convId, reason]);
   return { status: 200, body: { ok: true } };
+}
+
+
+/* ---- chat prefs / typing / disappearing / edit / poll / view-once ---- */
+async function chatPrefs(me, convId, body) {
+  await memberRow(me, convId);
+  const sets = []; const params = [];
+  for (const k of ['archived', 'pinned', 'locked', 'muted']) {
+    if (body[k] !== undefined) { params.push(!!body[k]); sets.push(k + '=$' + params.length); }
+  }
+  if (!sets.length) throw L.httpError(400, 'Kuch change nahi bheja.');
+  params.push(convId, me.id);
+  const row = (await L.q(
+    `UPDATE chat_members SET ${sets.join(', ')} WHERE conversation_id=$${params.length - 1} AND user_id=$${params.length}
+     RETURNING archived, pinned, locked, muted`, params)).rows[0];
+  return { status: 200, body: { ok: true, archived: !!row.archived, pinned: !!row.pinned, locked: !!row.locked, muted: !!row.muted } };
+}
+async function deleteChat(me, convId) {
+  await memberRow(me, convId);
+  await L.q(`UPDATE chat_members SET deleted_at=now(), cleared_at=now(), last_read_at=now(), archived=false, pinned=false
+             WHERE conversation_id=$1 AND user_id=$2`, [convId, me.id]);
+  return { status: 200, body: { ok: true } };
+}
+async function typingPing(me, convId) {
+  await memberRow(me, convId);
+  await L.q('UPDATE chat_members SET typing_at=now() WHERE conversation_id=$1 AND user_id=$2', [convId, me.id]);
+  return { status: 200, body: { ok: true } };
+}
+async function setDisappearing(me, convId, body) {
+  await memberRow(me, convId);
+  const allowed = [0, 86400, 604800, 7776000];
+  const sec = Number(body.seconds);
+  if (!allowed.includes(sec)) throw L.httpError(400, 'Sirf off, 24 hours, 7 days ya 90 days.');
+  await L.q('UPDATE chat_conversations SET disappearing_seconds=$1 WHERE id=$2', [sec, convId]);
+  return { status: 200, body: { ok: true, disappearingSeconds: sec } };
+}
+async function editMessage(me, convId, messageId, body) {
+  await memberRow(me, convId);
+  const text = String(body.body || '').trim().slice(0, 4000);
+  if (!text) throw L.httpError(400, 'Message likhein.');
+  const msg = (await L.q(
+    'SELECT sender_id, created_at, deleted_everyone, meta FROM chat_messages WHERE id=$1 AND conversation_id=$2',
+    [messageId, convId])).rows[0];
+  if (!msg || msg.deleted_everyone) throw L.httpError(404, 'Message nahi mila.');
+  if (msg.sender_id !== me.id) throw L.httpError(403, 'Sirf apna message edit kar sakte hain.');
+  if (msg.meta && msg.meta.kind) throw L.httpError(400, 'Ye message edit nahi hota.');
+  if (Date.now() - new Date(msg.created_at).getTime() > 15 * 60 * 1000)
+    throw L.httpError(400, '15 minute se purana message edit nahi hota.');
+  await L.q('UPDATE chat_messages SET body=$1, edited_at=now() WHERE id=$2', [text, messageId]);
+  return { status: 200, body: { ok: true, body: text, edited: true } };
+}
+async function votePoll(me, targetId, body, convId, channelId) {
+  const idx = Number(body.optionIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx > 11) throw L.httpError(400, 'Option chunein.');
+  let meta;
+  if (convId) {
+    await memberRow(me, convId);
+    const msg = (await L.q('SELECT meta FROM chat_messages WHERE id=$1 AND conversation_id=$2', [targetId, convId])).rows[0];
+    if (!msg) throw L.httpError(404, 'Poll nahi mila.');
+    meta = msg.meta;
+  } else {
+    const post = (await L.q('SELECT meta FROM chat_channel_posts WHERE id=$1 AND channel_id=$2', [targetId, channelId])).rows[0];
+    if (!post) throw L.httpError(404, 'Poll nahi mila.');
+    meta = post.meta;
+  }
+  if (!meta || meta.kind !== 'poll' || idx >= (meta.options || []).length)
+    throw L.httpError(400, 'Ye poll option nahi hai.');
+  await L.q(`INSERT INTO chat_poll_votes (target_id, user_id, option_index) VALUES ($1,$2,$3)
+             ON CONFLICT (target_id, user_id) DO UPDATE SET option_index=EXCLUDED.option_index`,
+    [targetId, me.id, idx]);
+  const votes = await pollVotesFor([targetId], me.id);
+  return { status: 200, body: { ok: true, meta: pollShape(meta, votes[targetId]) } };
+}
+async function openViewOnce(me, convId, messageId) {
+  await memberRow(me, convId);
+  const msg = (await L.q(
+    'SELECT sender_id, image, meta, deleted_everyone FROM chat_messages WHERE id=$1 AND conversation_id=$2',
+    [messageId, convId])).rows[0];
+  if (!msg || msg.deleted_everyone || !msg.meta || msg.meta.kind !== 'viewonce')
+    throw L.httpError(404, 'Photo nahi mili.');
+  if (msg.sender_id === me.id) return { status: 200, body: { ok: true, image: msg.image, own: true } };
+  const seen = (await L.q(
+    'SELECT 1 FROM chat_message_views WHERE message_id=$1 AND user_id=$2', [messageId, me.id])).rows[0];
+  if (seen) throw L.httpError(410, 'Ye photo ek baar dekhi ja chuki hai.');
+  await L.q('INSERT INTO chat_message_views (message_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+    [messageId, me.id]);
+  return { status: 200, body: { ok: true, image: msg.image } };
+}
+async function messageInfo(me, convId, messageId) {
+  await memberRow(me, convId);
+  const msg = (await L.q(
+    'SELECT sender_id, created_at FROM chat_messages WHERE id=$1 AND conversation_id=$2',
+    [messageId, convId])).rows[0];
+  if (!msg) throw L.httpError(404, 'Message nahi mila.');
+  const members = (await L.q(
+    `SELECT u.id, u.name, u.photo, u.email, u.badge_verified, m.last_read_at
+     FROM chat_members m JOIN chat_users u ON u.id=m.user_id
+     WHERE m.conversation_id=$1 AND m.user_id<>$2 ORDER BY u.name`, [convId, msg.sender_id])).rows;
+  const t = new Date(msg.created_at).getTime();
+  return { status: 200, body: {
+    sentAt: L.iso(msg.created_at),
+    readBy: members.filter((m) => m.last_read_at && new Date(m.last_read_at).getTime() >= t)
+      .map((m) => ({ id: m.id, name: m.name, photo: m.photo || null, verifiedBadge: badgeOf(m.email, m.badge_verified), readAt: L.iso(m.last_read_at) })),
+    deliveredTo: members.filter((m) => !(m.last_read_at && new Date(m.last_read_at).getTime() >= t))
+      .map((m) => ({ id: m.id, name: m.name, photo: m.photo || null, verifiedBadge: badgeOf(m.email, m.badge_verified) })),
+  } };
+}
+async function toggleStarred(me, body) {
+  const messageId = String(body.messageId || ''); const convId = String(body.conversationId || '');
+  await memberRow(me, convId);
+  const msg = (await L.q('SELECT id FROM chat_messages WHERE id=$1 AND conversation_id=$2', [messageId, convId])).rows[0];
+  if (!msg) throw L.httpError(404, 'Message nahi mila.');
+  if (body.starred) {
+    await L.q(`INSERT INTO chat_starred (user_id, message_id, conversation_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
+      [me.id, messageId, convId]);
+  } else {
+    await L.q('DELETE FROM chat_starred WHERE user_id=$1 AND message_id=$2', [me.id, messageId]);
+  }
+  return { status: 200, body: { ok: true, starred: !!body.starred } };
+}
+async function listStarred(me) {
+  const rows = (await L.q(
+    `SELECT st.message_id, st.conversation_id, msg.body, msg.image, msg.audio, msg.meta, msg.created_at,
+            u.name AS sender_name, c.type, c.title
+     FROM chat_starred st
+     JOIN chat_messages msg ON msg.id=st.message_id
+     JOIN chat_users u ON u.id=msg.sender_id
+     JOIN chat_conversations c ON c.id=st.conversation_id
+     WHERE st.user_id=$1 AND msg.deleted_everyone=false
+     ORDER BY st.created_at DESC LIMIT 200`, [me.id])).rows;
+  const otherNames = {};
+  for (const r of rows) {
+    if (r.type !== 'group' && !otherNames[r.conversation_id]) {
+      const o = (await L.q(
+        `SELECT ou.name FROM chat_members om JOIN chat_users ou ON ou.id=om.user_id
+         WHERE om.conversation_id=$1 AND om.user_id<>$2 LIMIT 1`, [r.conversation_id, me.id])).rows[0];
+      otherNames[r.conversation_id] = o ? o.name : 'Chat';
+    }
+  }
+  return { status: 200, body: { starred: rows.map((r) => ({
+    convId: r.conversation_id, msgId: r.message_id,
+    chatTitle: r.type === 'group' ? (r.title || 'Group') : (otherNames[r.conversation_id] || 'Chat'),
+    senderName: r.sender_name,
+    body: metaPreview(r.meta, r.body, r.image, r.audio),
+    at: L.iso(r.created_at),
+  })) } };
+}
+async function statusMute(me, body) {
+  const userId = String(body.userId || '');
+  if (!userId || userId === me.id) throw L.httpError(400, 'Sahi user chunein.');
+  if (body.muted) {
+    await L.q('INSERT INTO chat_status_mutes (owner_id, muted_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [me.id, userId]);
+  } else {
+    await L.q('DELETE FROM chat_status_mutes WHERE owner_id=$1 AND muted_id=$2', [me.id, userId]);
+  }
+  return { status: 200, body: { ok: true, muted: !!body.muted } };
+}
+/* ---- group admin controls + invite link ---- */
+async function requireGroupAdmin(me, convId) {
+  const mine = await memberRow(me, convId);
+  if (mine.conv_type !== 'group') throw L.httpError(400, 'Ye group nahi hai.');
+  if (mine.role !== 'admin') throw L.httpError(403, 'Sirf group admin ye kar sakta hai.');
+  return mine;
+}
+async function groupUpdate(me, convId, body) {
+  await requireGroupAdmin(me, convId);
+  const sets = []; const params = [];
+  if (body.title !== undefined) {
+    const title = String(body.title || '').trim().slice(0, 80);
+    if (title.length < 2) throw L.httpError(400, 'Group ka naam likhein.');
+    params.push(title); sets.push('title=$' + params.length);
+  }
+  if (body.photo !== undefined) {
+    params.push(L.cleanImage(body.photo, L.CAPS.groupPhoto, 'Group photo'));
+    sets.push('photo=$' + params.length);
+  }
+  if (!sets.length) throw L.httpError(400, 'Kuch change nahi bheja.');
+  params.push(convId);
+  await L.q(`UPDATE chat_conversations SET ${sets.join(', ')}, updated_at=now() WHERE id=$${params.length}`, params);
+  return { status: 200, body: { ok: true } };
+}
+async function groupMembersAdmin(me, convId, body) {
+  await requireGroupAdmin(me, convId);
+  const action = String(body.action || ''); const userId = String(body.userId || '');
+  if (!userId) throw L.httpError(400, 'User chunein.');
+  if (action === 'add') {
+    const target = (await L.q('SELECT id FROM chat_users WHERE id=$1 AND verified=true AND disabled=false', [userId])).rows[0];
+    if (!target) throw L.httpError(404, 'User nahi mila.');
+    await L.q(`INSERT INTO chat_members (conversation_id, user_id, role) VALUES ($1,$2,'member')
+               ON CONFLICT DO NOTHING`, [convId, userId]);
+  } else if (action === 'remove') {
+    if (userId === me.id) throw L.httpError(400, 'Apne aap ko remove nahi kar sakte.');
+    await L.q('DELETE FROM chat_members WHERE conversation_id=$1 AND user_id=$2', [convId, userId]);
+  } else if (action === 'admin' || action === 'member') {
+    await L.q('UPDATE chat_members SET role=$1 WHERE conversation_id=$2 AND user_id=$3',
+      [action, convId, userId]);
+  } else throw L.httpError(400, 'Action sahi nahi hai.');
+  return { status: 200, body: { ok: true } };
+}
+async function groupInvite(me, convId, body) {
+  const mine = await requireGroupAdmin(me, convId);
+  if (body.reset || !mine.invite_code) {
+    const code = crypto.randomBytes(9).toString('base64url');
+    await L.q('UPDATE chat_conversations SET invite_code=$1 WHERE id=$2', [code, convId]);
+    return { status: 200, body: { ok: true, inviteCode: code } };
+  }
+  return { status: 200, body: { ok: true, inviteCode: mine.invite_code } };
+}
+async function joinByInvite(me, body) {
+  const code = String(body.code || '').trim();
+  if (!code) throw L.httpError(400, 'Invite code likhein.');
+  const conv = (await L.q(
+    "SELECT id, title FROM chat_conversations WHERE invite_code=$1 AND type='group'", [code])).rows[0];
+  if (!conv) throw L.httpError(404, 'Invite link sahi nahi hai.');
+  await L.q(`INSERT INTO chat_members (conversation_id, user_id, role) VALUES ($1,$2,'member')
+             ON CONFLICT DO NOTHING`, [conv.id, me.id]);
+  return { status: 200, body: { ok: true, id: conv.id, title: conv.title } };
+}
+async function profileQr(me) {
+  let svg = '';
+  try {
+    const QRCode = require('qrcode');
+    svg = await QRCode.toString('RONAQ Chat\n' + me.name + '\n' + me.phone, { type: 'svg', margin: 1, width: 260 });
+  } catch (e) { svg = ''; }
+  return { status: 200, body: { ok: true, svg, name: me.name, phone: me.phone } };
 }
 
 /* ---------------- communities ---------------- */
@@ -1232,17 +1574,21 @@ async function listStatus(me) {
             u.name, u.photo, u.photo_video, u.phone, u.email AS poster_email, u.privacy_photo,
             u.badge_verified AS poster_badge,
             (ct.contact_id IS NOT NULL) AS poster_saved,
+            (mv.status_id IS NOT NULL) AS viewed_by_me,
+            (sm.muted_id IS NOT NULL) AS muted_by_me,
             COUNT(v.status_id)::int AS viewer_count
      FROM chat_status s JOIN chat_users u ON u.id=s.user_id
      LEFT JOIN chat_status_views v ON v.status_id=s.id
      LEFT JOIN chat_contacts ct ON ct.owner_id=$1 AND ct.contact_id=s.user_id
      LEFT JOIN chat_contacts ct2 ON ct2.owner_id=s.user_id AND ct2.contact_id=$1
+     LEFT JOIN chat_status_views mv ON mv.status_id=s.id AND mv.viewer_id=$1
+     LEFT JOIN chat_status_mutes sm ON sm.owner_id=$1 AND sm.muted_id=s.user_id
      WHERE s.expires_at > now() AND u.disabled=false AND (
        s.user_id=$1 OR ($2<>'' AND lower(u.email)=$2)
        OR COALESCE(u.privacy_status, 'contacts')='everyone'
        OR (COALESCE(u.privacy_status, 'contacts')='contacts'
            AND ct.contact_id IS NOT NULL AND ct2.contact_id IS NOT NULL))
-     GROUP BY s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at, u.name, u.photo, u.phone, u.email, u.privacy_photo, u.badge_verified, ct.contact_id, ct2.contact_id
+     GROUP BY s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at, u.name, u.photo, u.phone, u.email, u.privacy_photo, u.badge_verified, ct.contact_id, ct2.contact_id, mv.status_id, sm.muted_id
      ORDER BY s.created_at DESC LIMIT 200`, [me.id, L.adminEmail()])).rows;
   // Viewers list only for my own statuses.
   const myIds = rows.filter((r) => r.user_id === me.id).map((r) => r.id);
@@ -1278,6 +1624,7 @@ async function listStatus(me) {
         viewers: viewersByStatus[r.id] || [],
         viewerCount: r.viewer_count || 0,
         mine: r.user_id === me.id,
+        viewedByMe: !!r.viewed_by_me, mutedByMe: !!r.muted_by_me,
         admin: L.isAdminEmail(r.poster_email), // boolean only, never the email
         verifiedBadge: badgeOf(r.poster_email, r.poster_badge),
       })),
@@ -1311,10 +1658,19 @@ async function postStatus(me, body) {
 
 async function viewStatus(me, statusId) {
   const row = (await L.q(
-    `SELECT s.id, s.user_id FROM chat_status s JOIN chat_users u ON u.id=s.user_id
-     WHERE s.id=$3 AND s.expires_at > now() AND u.disabled=false AND ${STATUS_VISIBLE}`,
-    [me.id, L.adminEmail(), statusId])).rows[0];
+    `SELECT s.id, s.user_id, u.email AS poster_email, u.privacy_status
+     FROM chat_status s JOIN chat_users u ON u.id=s.user_id
+     WHERE s.id=$1 AND s.expires_at > now() AND u.disabled=false`,
+    [statusId])).rows[0];
   if (!row) throw L.httpError(404, 'Status nahi mila.');
+  const privacy = row.privacy_status || 'contacts';
+  let visible = row.user_id === me.id || L.isAdminEmail(row.poster_email) || privacy === 'everyone';
+  if (!visible && privacy === 'contacts') {
+    const a = (await L.q('SELECT 1 FROM chat_contacts WHERE owner_id=$1 AND contact_id=$2', [me.id, row.user_id])).rows[0];
+    const b = (await L.q('SELECT 1 FROM chat_contacts WHERE owner_id=$1 AND contact_id=$2', [row.user_id, me.id])).rows[0];
+    visible = !!(a && b);
+  }
+  if (!visible) throw L.httpError(404, 'Status nahi mila.');
   if (row.user_id !== me.id) {
     await L.q(
       `INSERT INTO chat_status_views (status_id, viewer_id) VALUES ($1,$2)
@@ -1517,6 +1873,13 @@ async function listChannels(me) {
     const lp = (await L.q(
       `SELECT body, image, created_at FROM chat_channel_posts
        WHERE channel_id=$1 ORDER BY created_at DESC LIMIT 1`, [r.id])).rows[0] || {};
+    const fr = (await L.q(
+      'SELECT created_at, last_read_at FROM chat_channel_followers WHERE channel_id=$1 AND user_id=$2',
+      [r.id, me.id])).rows[0];
+    const since = fr ? (fr.last_read_at || fr.created_at) : null;
+    r.unread = (r.owner_id === me.id || !since) ? 0 : ((await L.q(
+      'SELECT COUNT(*)::int AS n FROM chat_channel_posts WHERE channel_id=$1 AND created_at > $2',
+      [r.id, new Date(since).toISOString()])).rows[0] || {}).n || 0;
     r.last_body = lp.body || null;
     r.last_image = lp.image || null;
     r.last_at = lp.created_at || null;
@@ -1538,6 +1901,7 @@ async function listChannels(me) {
         // Admin channels reach everyone: following is forced true.
         following: !!r.is_admin || r.owner_id === me.id || !!r.following,
         followerCount: r.follower_count || 0,
+        unread: r.unread || 0,
         lastPost: r.last_body ? String(r.last_body).slice(0, 120)
           : (r.last_image ? '📷 Photo' : null),
         lastAt: L.iso(r.last_at),
@@ -1596,13 +1960,27 @@ async function listChannelPosts(me, channelId) {
     if (!follow) throw L.httpError(403, 'Pehle is channel ko follow karein.');
   }
   const rows = (await L.q(
-    `SELECT id, body, image, created_at FROM chat_channel_posts
+    `SELECT id, body, image, meta, created_at FROM chat_channel_posts
      WHERE channel_id=$1 ORDER BY created_at DESC LIMIT 200`, [channelId])).rows;
+  const votes = await pollVotesFor(rows.filter((r) => r.meta && r.meta.kind === 'poll').map((r) => r.id), me.id);
+  const reactionsByPost = {};
+  if (rows.length) {
+    const ph = rows.map((_, i) => '$' + (i + 1)).join(',');
+    const reacts = (await L.q(
+      `SELECT post_id, user_id, emoji FROM chat_channel_post_reactions WHERE post_id IN (${ph})`,
+      rows.map((r) => r.id))).rows;
+    for (const r of reacts) {
+      (reactionsByPost[r.post_id] = reactionsByPost[r.post_id] || [])
+        .push({ userId: r.user_id, emoji: r.emoji, mine: r.user_id === me.id });
+    }
+  }
   return {
     status: 200,
     body: {
       posts: rows.map((r) => ({
         id: r.id, body: r.body || '', image: r.image || null,
+        meta: pollShape(r.meta || {}, votes[r.id]),
+        reactions: reactionsByPost[r.id] || [],
         createdAt: L.iso(r.created_at),
       })),
     },
@@ -1616,19 +1994,43 @@ async function createChannelPost(me, channelId, body) {
     throw L.httpError(403, 'Sirf channel ka owner post kar sakta hai.');
   }
   const text = String(body.body || '').trim().slice(0, 4000);
+  const meta = cleanMeta(body);
+  if (meta.kind && meta.kind !== 'poll') throw L.httpError(400, 'Channel par sirf poll lag sakta hai.');
   const image = L.cleanImage(body.image, L.CAPS.channelPostImage, 'Photo');
-  if (!text && !image) throw L.httpError(400, 'Post mein text ya photo ho.');
+  if (!text && !image && !meta.kind) throw L.httpError(400, 'Post mein text ya photo ho.');
   const id = crypto.randomUUID();
   const row = (await L.q(
-    `INSERT INTO chat_channel_posts (id, channel_id, body, image)
-     VALUES ($1,$2,$3,$4) RETURNING *`, [id, channelId, text, image])).rows[0];
+    `INSERT INTO chat_channel_posts (id, channel_id, body, image, meta)
+     VALUES ($1,$2,$3,$4,$5::jsonb) RETURNING *`, [id, channelId, text, image, JSON.stringify(meta)])).rows[0];
   return {
     status: 200,
     body: {
       ok: true, id,
-      post: { id, body: text, image, createdAt: L.iso(row.created_at) },
+      post: { id, body: text, image, meta: pollShape(meta, null), reactions: [], createdAt: L.iso(row.created_at) },
     },
   };
+}
+
+async function channelPostReact(me, channelId, postId, body) {
+  await channelRow(channelId);
+  const post = (await L.q('SELECT id FROM chat_channel_posts WHERE id=$1 AND channel_id=$2', [postId, channelId])).rows[0];
+  if (!post) throw L.httpError(404, 'Post nahi mili.');
+  const emoji = String(body.emoji || '');
+  if (!emoji) {
+    await L.q('DELETE FROM chat_channel_post_reactions WHERE post_id=$1 AND user_id=$2', [postId, me.id]);
+    return { status: 200, body: { ok: true, emoji: null } };
+  }
+  if (!REACTION_EMOJIS.has(emoji)) throw L.httpError(400, 'Ye emoji nahi chalega.');
+  await L.q(`INSERT INTO chat_channel_post_reactions (post_id, user_id, emoji) VALUES ($1,$2,$3)
+             ON CONFLICT (post_id, user_id) DO UPDATE SET emoji=EXCLUDED.emoji`,
+    [postId, me.id, emoji]);
+  return { status: 200, body: { ok: true, emoji } };
+}
+async function channelMarkRead(me, channelId) {
+  await channelRow(channelId);
+  await L.q(`INSERT INTO chat_channel_followers (channel_id, user_id, last_read_at) VALUES ($1,$2,now())
+             ON CONFLICT (channel_id, user_id) DO UPDATE SET last_read_at=now()`, [channelId, me.id]);
+  return { status: 200, body: { ok: true } };
 }
 
 /* ---------------- settings ---------------- */
@@ -1642,6 +2044,8 @@ function settingsOf(user) {
     privacyStatus: user.privacy_status || 'contacts',
     notifications: user.notifications === null || user.notifications === undefined
       ? true : !!user.notifications,
+    readReceipts: user.read_receipts === null || user.read_receipts === undefined
+      ? true : !!user.read_receipts,
   };
 }
 
@@ -1669,6 +2073,10 @@ async function updateSettings(me, body) {
       throw L.httpError(400, 'notifications sirf true ya false ho sakta hai.');
     }
     add('notifications', body.notifications);
+  }
+  if (body.readReceipts !== undefined) {
+    if (typeof body.readReceipts !== 'boolean') throw L.httpError(400, 'readReceipts sirf true ya false ho sakta hai.');
+    add('read_receipts', body.readReceipts);
   }
   if (!sets.length) throw L.httpError(400, 'Kuch change nahi bheja.');
   params.push(me.id);
@@ -2273,6 +2681,41 @@ module.exports = async function handler(req, res) {
         result = await blockUser(me, b, await readBody(req));
       } else if (a === 'conversations' && segments.length === 3 && c === 'report' && method === 'POST') {
         result = await reportConversation(me, b, await readBody(req));
+      } else if (a === 'conversations' && segments.length === 3 && c === 'prefs' && method === 'POST') {
+        result = await chatPrefs(me, b, await readBody(req));
+      } else if (a === 'conversations' && segments.length === 3 && c === 'delete-chat' && method === 'POST') {
+        await readBody(req).catch(() => ({}));
+        result = await deleteChat(me, b);
+      } else if (a === 'conversations' && segments.length === 3 && c === 'typing' && method === 'POST') {
+        await readBody(req).catch(() => ({}));
+        result = await typingPing(me, b);
+      } else if (a === 'conversations' && segments.length === 3 && c === 'disappearing' && method === 'POST') {
+        result = await setDisappearing(me, b, await readBody(req));
+      } else if (a === 'conversations' && segments.length === 5 && c === 'messages' && e === 'edit' && method === 'POST') {
+        result = await editMessage(me, b, d, await readBody(req));
+      } else if (a === 'conversations' && segments.length === 5 && c === 'messages' && e === 'vote' && method === 'POST') {
+        result = await votePoll(me, d, await readBody(req), b, null);
+      } else if (a === 'conversations' && segments.length === 5 && c === 'messages' && e === 'viewonce' && method === 'POST') {
+        await readBody(req).catch(() => ({}));
+        result = await openViewOnce(me, b, d);
+      } else if (a === 'conversations' && segments.length === 5 && c === 'messages' && e === 'info' && method === 'GET') {
+        result = await messageInfo(me, b, d);
+      } else if (a === 'conversations' && segments.length === 3 && c === 'group-update' && method === 'POST') {
+        result = await groupUpdate(me, b, await readBody(req));
+      } else if (a === 'conversations' && segments.length === 3 && c === 'group-members' && method === 'POST') {
+        result = await groupMembersAdmin(me, b, await readBody(req));
+      } else if (a === 'conversations' && segments.length === 3 && c === 'invite' && method === 'POST') {
+        result = await groupInvite(me, b, await readBody(req).catch(() => ({})));
+      } else if (a === 'groups' && b === 'join' && segments.length === 2 && method === 'POST') {
+        result = await joinByInvite(me, await readBody(req));
+      } else if (a === 'starred' && segments.length === 1 && method === 'GET') {
+        result = await listStarred(me);
+      } else if (a === 'starred' && segments.length === 1 && method === 'POST') {
+        result = await toggleStarred(me, await readBody(req));
+      } else if (a === 'status' && b === 'mute' && segments.length === 2 && method === 'POST') {
+        result = await statusMute(me, await readBody(req));
+      } else if (a === 'profile-qr' && segments.length === 1 && method === 'GET') {
+        result = await profileQr(me);
       } else if (a === 'communities' && segments.length === 1 && method === 'GET') {
         result = await listCommunities(me);
       } else if (a === 'communities' && segments.length === 1 && method === 'POST') {
@@ -2318,6 +2761,13 @@ module.exports = async function handler(req, res) {
         result = await listChannelPosts(me, b);
       } else if (a === 'channels' && segments.length === 3 && c === 'posts' && method === 'POST') {
         result = await createChannelPost(me, b, await readBody(req));
+      } else if (a === 'channels' && segments.length === 5 && c === 'posts' && e === 'react' && method === 'POST') {
+        result = await channelPostReact(me, b, d, await readBody(req));
+      } else if (a === 'channels' && segments.length === 5 && c === 'posts' && e === 'vote' && method === 'POST') {
+        result = await votePoll(me, d, await readBody(req), null, b);
+      } else if (a === 'channels' && segments.length === 3 && c === 'read' && method === 'POST') {
+        await readBody(req).catch(() => ({}));
+        result = await channelMarkRead(me, b);
       } else if (a === 'settings' && segments.length === 1 && method === 'GET') {
         result = await getSettings(me);
       } else if (a === 'settings' && segments.length === 1 && method === 'POST') {

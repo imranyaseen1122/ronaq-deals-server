@@ -310,6 +310,57 @@ const SCHEMA = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
      sent_at TIMESTAMPTZ
    )`,
+  // Missing-features pack 2027-01-01: archive/pin/lock, typing,
+  // disappearing, view-once, polls, documents, channel reactions,
+  // status mute/viewed, starred sync, group roles/invite, read receipts.
+  `ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS locked BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS typing_at TIMESTAMPTZ`,
+  `ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`,
+  `ALTER TABLE chat_members ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'member'`,
+  `ALTER TABLE chat_conversations ADD COLUMN IF NOT EXISTS disappearing_seconds INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE chat_conversations ADD COLUMN IF NOT EXISTS invite_code TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS chat_conv_invite_idx ON chat_conversations (invite_code)`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS meta JSONB NOT NULL DEFAULT '{}'::jsonb`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ`,
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`,
+  `ALTER TABLE chat_channel_posts ADD COLUMN IF NOT EXISTS meta JSONB NOT NULL DEFAULT '{}'::jsonb`,
+  `ALTER TABLE chat_channel_followers ADD COLUMN IF NOT EXISTS last_read_at TIMESTAMPTZ`,
+  `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS read_receipts BOOLEAN NOT NULL DEFAULT true`,
+  `CREATE TABLE IF NOT EXISTS chat_poll_votes (
+     target_id TEXT NOT NULL,
+     user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     option_index INTEGER NOT NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (target_id, user_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_message_views (
+     message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     viewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (message_id, user_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_channel_post_reactions (
+     post_id TEXT NOT NULL REFERENCES chat_channel_posts(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     emoji TEXT NOT NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (post_id, user_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_status_mutes (
+     owner_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     muted_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (owner_id, muted_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS chat_starred (
+     user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
+     message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+     conversation_id TEXT NOT NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY (user_id, message_id)
+   )`,
 ];
 
 async function ensureSchema() {
