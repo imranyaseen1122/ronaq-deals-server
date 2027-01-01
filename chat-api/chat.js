@@ -97,6 +97,24 @@ async function requireUser(req) {
 function requireAdmin(user) {
   if (!L.isAdminEmail(user.email)) throw L.httpError(403, 'Sirf admin ke liye hai.');
 }
+
+/* App-wide settings: only the admin page can read/change these.
+   Defaults keep the app fully open until the admin changes them. */
+const APP_SETTING_DEFAULTS = { signupOpen: true, channelsOpen: true, statusOpen: true, announcement: '' };
+async function getAppSettings() {
+  const rows = (await L.q('SELECT key, value FROM chat_app_settings')).rows;
+  const out = Object.assign({}, APP_SETTING_DEFAULTS);
+  for (const r of rows) {
+    if (r.key === 'announcement') out.announcement = String(r.value || '').slice(0, 300);
+    else if (r.key in out) out[r.key] = r.value !== '0';
+  }
+  return out;
+}
+async function requireAppOpen(key, email, message) {
+  if (L.isAdminEmail(email)) return; // admin is never locked out
+  const st = await getAppSettings();
+  if (!st[key]) throw L.httpError(403, message);
+}
 // Blue verified tick from aliased columns (email used for the check only,
 // never included in any response).
 function badgeOf(email, granted) {
@@ -185,6 +203,7 @@ async function signup(req, body) {
   const phone = L.cleanPhone(body.phone);
   const email = L.cleanEmail(body.email);
   const password = L.cleanPassword(body.password);
+  await requireAppOpen('signupOpen', email, 'New accounts are closed right now. Please try later.');
 
   await checkAdminLock(email, phone);
   const byEmail = (await L.q('SELECT * FROM chat_users WHERE email=$1', [email])).rows[0];
@@ -1634,6 +1653,7 @@ async function listStatus(me) {
 
 async function postStatus(me, body) {
   L.rateLimit('status:' + me.id, 30, 3600 * 1000);
+  await requireAppOpen('statusOpen', me.email, 'Status posting is closed right now.');
   const text = String(body.text || '').trim().slice(0, 500);
   const image = L.cleanImage(body.image, L.CAPS.statusImage, 'Status photo');
   if (!text && !image) throw L.httpError(400, 'Status mein text ya photo ho.');
@@ -1913,6 +1933,7 @@ async function listChannels(me) {
 
 async function createChannel(me, body) {
   L.rateLimit('channel-create:' + me.id, 10, 3600 * 1000);
+  await requireAppOpen('channelsOpen', me.email, 'Creating channels is closed right now.');
   const name = L.cleanName(body.name);
   const description = String(body.description || '').trim().slice(0, 500);
   const photo = L.cleanImage(body.photo, L.CAPS.channelPhoto, 'Channel photo');
@@ -2502,9 +2523,29 @@ async function adminUsers(me) {
      LEFT JOIN chat_users ou ON ou.id=co.owner_id
      LEFT JOIN (SELECT community_id, COUNT(*) AS member_count FROM chat_community_members GROUP BY community_id) mc ON mc.community_id=co.id
      ORDER BY co.updated_at DESC LIMIT 200`)).rows;
+  const statsRow = (await L.q(
+    `SELECT (SELECT COUNT(*) FROM chat_users)::int AS people,
+            (SELECT COUNT(*) FROM chat_users WHERE verified=true)::int AS verified_people,
+            (SELECT COUNT(*) FROM chat_users WHERE disabled=true)::int AS disabled_people,
+            (SELECT COUNT(*) FROM chat_conversations)::int AS chats,
+            (SELECT COUNT(*) FROM chat_conversations WHERE type='group')::int AS groups,
+            (SELECT COUNT(*) FROM chat_messages)::int AS messages,
+            (SELECT COUNT(*) FROM chat_channels)::int AS channels,
+            (SELECT COUNT(*) FROM chat_communities)::int AS communities,
+            (SELECT COUNT(*) FROM chat_status WHERE expires_at > now())::int AS live_status`)).rows[0] || {};
+  const appSettings = await getAppSettings();
   return {
     status: 200,
     body: {
+      settings: appSettings,
+      stats: {
+        people: statsRow.people || 0, verifiedPeople: statsRow.verified_people || 0,
+        disabledPeople: statsRow.disabled_people || 0, chats: statsRow.chats || 0,
+        groups: statsRow.groups || 0, messages: statsRow.messages || 0,
+        channels: statsRow.channels || 0, communities: statsRow.communities || 0,
+        liveStatus: statsRow.live_status || 0,
+        onlineNow: users.filter((r) => L.isOnline(r.last_seen)).length,
+      },
       users: users.map((r) => {
         const admin = L.isAdminEmail(r.email);
         return {
@@ -2538,6 +2579,23 @@ async function adminUsers(me) {
       })),
     },
   };
+}
+
+async function adminSettings(me, body) {
+  requireAdmin(me);
+  const next = {
+    signupOpen: body.signupOpen !== false,
+    channelsOpen: body.channelsOpen !== false,
+    statusOpen: body.statusOpen !== false,
+    announcement: String(body.announcement || '').trim().slice(0, 300),
+  };
+  for (const [key, value] of Object.entries(next)) {
+    await L.q(
+      `INSERT INTO chat_app_settings (key, value) VALUES ($1,$2)
+       ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+      [key, key === 'announcement' ? value : (value ? '1' : '0')]);
+  }
+  return { status: 200, body: { ok: true, settings: await getAppSettings() } };
 }
 
 async function adminDisable(me, body) {
@@ -2782,6 +2840,8 @@ module.exports = async function handler(req, res) {
         result = await adminVerifiedBadge(me, await readBody(req));
       } else if (a === 'admin' && b === 'broadcast' && segments.length === 2 && method === 'POST') {
         result = await adminBroadcast(me, await readBody(req));
+      } else if (a === 'admin' && b === 'settings' && segments.length === 2 && method === 'POST') {
+        result = await adminSettings(me, await readBody(req));
       } else {
         throw L.httpError(404, 'Route nahi mila.');
       }

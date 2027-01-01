@@ -354,6 +354,12 @@ const SCHEMA = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
      PRIMARY KEY (owner_id, muted_id)
    )`,
+  // App-wide settings controlled only from the admin page.
+  `CREATE TABLE IF NOT EXISTS chat_app_settings (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL,
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
   `CREATE TABLE IF NOT EXISTS chat_starred (
      user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,
      message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,

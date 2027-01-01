@@ -2746,9 +2746,19 @@ function openSettings(){
     row("setRowHelp","❓","Help","Ask RONAQ AI")+
     row("setRowSwitch","⇄","Switch account","Log out and use another account")+
     '</div>'+
-    '<p class="hint" style="text-align:center;margin-top:16px">RONAQ Chat</p>'+
+    '<p class="hint" id="settingsBrandHint" style="text-align:center;margin-top:16px">RONAQ Chat</p>'+
     '<button class="btn alt" id="closeSettingsBtn">Close</button>');
-  $("#settingsProfileHead").onclick=openProfile;
+  /* Hidden owner access on mobile too: long-press own photo/name here,
+     or 5 quick taps on "RONAQ Chat" below. Nothing visible, owner only. */
+  (function(){
+    const head=$("#settingsProfileHead");let timer=null,suppress=false;
+    head.addEventListener("pointerdown",()=>{timer=setTimeout(()=>{suppress=true;if(me&&me.isAdmin)openAdminPage();},800);});
+    ["pointerup","pointerleave","pointercancel"].forEach(ev=>head.addEventListener(ev,()=>clearTimeout(timer)));
+    head.onclick=()=>{if(suppress){suppress=false;return;}openProfile();};
+    const hint=$("#settingsBrandHint");let taps=0,tt=null;
+    if(hint)hint.onclick=()=>{taps++;clearTimeout(tt);tt=setTimeout(()=>{taps=0;},1600);
+      if(taps>=5){taps=0;if(me&&me.isAdmin)openAdminPage();}};
+  })();
   $("#setRowLinked").onclick=openLinkedDevices;
   $("#setRowAccount").onclick=openAccountSettings;
   $("#setRowPrivacy").onclick=openPrivacySettings;
@@ -3391,10 +3401,20 @@ $("#chatsMenuBtn").onclick=openChatsMenu;
 /* ---------- Admin ---------- */
 async function openAdminPage(){
   if(!me||!me.isAdmin)return;
-  openSheet('<h3>Admin</h3><p class="hint">You can see people and chats list. You cannot read private messages here.</p>'+
-    '<label>Send status to everyone</label><textarea id="bcText" rows="3" maxlength="300"></textarea>'+
+  const hr='<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef">';
+  openSheet('<h3>Admin</h3><p class="hint">Only you can see this page. People and chats list is here. Private messages are not shown here.</p>'+
+    hr+'<h3>Settings</h3><div id="adminStats" class="hint">Loading…</div>'+
+    '<label class="checkrow"><input type="checkbox" id="admSignupOpen" checked><span style="flex:1">New accounts open</span></label>'+
+    '<label class="checkrow"><input type="checkbox" id="admChannelsOpen" checked><span style="flex:1">People can make channels</span></label>'+
+    '<label class="checkrow"><input type="checkbox" id="admStatusOpen" checked><span style="flex:1">People can post status</span></label>'+
+    '<label>Announcement note (only saved here)</label><input id="admAnnouncement" maxlength="300" placeholder="Write a note">'+
+    '<button class="btn" id="admSaveSettings">Save settings</button>'+
+    hr+'<h3>Send to everyone</h3><label>Send status to everyone</label><textarea id="bcText" rows="3" maxlength="300"></textarea>'+
     '<button class="btn" id="bcBtn">Send to everyone</button>'+
-    '<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>People</h3><div id="adminUsers">Loading…</div>'+'<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>All chats</h3><div id="adminChats">Loading…</div>'+'<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>Channels</h3><div id="adminChannels">Loading…</div>'+'<hr style="margin:20px 0;border:0;border-top:1px solid #e9edef"><h3>Communities</h3><div id="adminCommunities">Loading…</div>'+
+    hr+'<h3>People</h3><input id="adminPeopleSearch" placeholder="Search name, number or email"><div id="adminUsers">Loading…</div>'+
+    hr+'<h3>All chats</h3><input id="adminChatsSearch" placeholder="Search chat or person"><div id="adminChats">Loading…</div>'+
+    hr+'<h3>Channels</h3><div id="adminChannels">Loading…</div>'+
+    hr+'<h3>Communities</h3><div id="adminCommunities">Loading…</div>'+
     '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
     '<button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#bcBtn").onclick=async()=>{
@@ -3402,64 +3422,94 @@ async function openAdminPage(){
     try{await api("/api/chat/admin/broadcast",{method:"POST",body:{text:text}});$("#bcText").value="";$("#sheetOk").textContent="Sent to everyone ✓";}
     catch(e){sheetErr(e.message);}
   };
+  $("#admSaveSettings").onclick=async()=>{
+    try{
+      await api("/api/chat/admin/settings",{method:"POST",body:{
+        signupOpen:$("#admSignupOpen").checked,
+        channelsOpen:$("#admChannelsOpen").checked,
+        statusOpen:$("#admStatusOpen").checked,
+        announcement:$("#admAnnouncement").value.trim()}});
+      $("#sheetOk").textContent="Settings saved ✓";
+    }catch(e){sheetErr(e.message);}
+  };
   try{
     const d=await api("/api/chat/admin/users");
-    const users=d.users||[];
+    const users=d.users||[], convs=d.conversations||[];
+    const st=d.settings||{}, stats=d.stats||{};
+    $("#admSignupOpen").checked=st.signupOpen!==false;
+    $("#admChannelsOpen").checked=st.channelsOpen!==false;
+    $("#admStatusOpen").checked=st.statusOpen!==false;
+    $("#admAnnouncement").value=st.announcement||"";
+    $("#adminStats").innerHTML=
+      "<b>"+esc(stats.people||0)+"</b> people · <b>"+esc(stats.onlineNow||0)+"</b> online now · <b>"+
+      esc(stats.chats||0)+"</b> chats ("+esc(stats.groups||0)+" groups) · <b>"+esc(stats.messages||0)+"</b> messages<br>"+
+      "<b>"+esc(stats.channels||0)+"</b> channels · <b>"+esc(stats.communities||0)+"</b> communities · <b>"+
+      esc(stats.liveStatus||0)+"</b> live status · "+esc(stats.disabledPeople||0)+" turned off";
     const box=$("#adminUsers");
-    box.innerHTML=users.length?users.map(u=>
-      '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+
-      '<span style="flex:1;min-width:0"><b>'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(u.phone||"")+" · "+esc(u.email||"")+(u.online?" · online":"")+(u.disabled?" · off":"")+"</small></span>"+
-      (u.isAdmin?"":'<button class="smallbtn" data-adminmsg="'+esc(u.id)+'">Message</button>')+
-      (u.isAdmin?"":'<button class="smallbtn" data-badge="'+esc(u.id)+'" data-state="'+(u.badgeGranted?"1":"0")+'">'+(u.badgeGranted?"Remove tick":"Give blue tick")+"</button>")+
-      '<button class="smallbtn'+(u.disabled?"":" danger")+'" data-disable="'+esc(u.id)+'" data-state="'+(u.disabled?"1":"0")+'">'+(u.disabled?"Turn on":"Turn off")+"</button></div>").join("")
-      :'<div class="empty">No people yet.</div>';
+    const renderPeople=()=>{
+      const q=($("#adminPeopleSearch").value||"").toLowerCase();
+      const list=users.filter(u=>!q||(u.name+" "+(u.phone||"")+" "+(u.email||"")).toLowerCase().includes(q));
+      box.innerHTML=list.length?list.map(u=>
+        '<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+
+        '<span style="flex:1;min-width:0"><b>'+esc(u.name)+badgeHTML(u.verifiedBadge)+'</b><br><small style="color:#667781">'+
+        esc(u.phone||"")+(u.email?" · "+esc(u.email):"")+
+        (u.online?" · online":(u.lastSeen?" · last seen "+esc(fmtTime(u.lastSeen)):""))+
+        "<br>"+(u.verified?"Verified":"Not verified yet")+(u.disabled?" · turned off":"")+
+        " · "+esc(u.conversationCount||0)+" chats"+
+        (u.createdAt?" · joined "+esc(fmtTime(u.createdAt)):"")+
+        (u.about?"<br>"+esc(u.about):"")+"</small></span>"+
+        (u.isAdmin?"":'<button class="smallbtn" data-adminmsg="'+esc(u.id)+'">Message</button>')+
+        (u.isAdmin?"":'<button class="smallbtn" data-badge="'+esc(u.id)+'" data-state="'+(u.badgeGranted?"1":"0")+'">'+(u.badgeGranted?"Remove tick":"Give blue tick")+"</button>")+
+        (u.isAdmin?"":'<button class="smallbtn'+(u.disabled?"":" danger")+'" data-disable="'+esc(u.id)+'" data-state="'+(u.disabled?"1":"0")+'">'+(u.disabled?"Turn on":"Turn off")+"</button>")+"</div>").join("")
+        :'<div class="empty">No people found.</div>';
+      box.querySelectorAll("[data-adminmsg]").forEach(b=>b.onclick=async()=>{
+        const target=users.find(u=>String(u.id)===b.dataset.adminmsg);
+        try{
+          const dd=await api("/api/chat/conversations",{method:"POST",body:{userId:b.dataset.adminmsg}});
+          closeSheetRaw();await loadConversations(true);
+          let conv=conversations.find(c=>String(c.id)===String(dd.id));
+          if(!conv)conv={id:dd.id,type:"dm",title:target?target.name:"Chat",photo:target?target.photo:null,otherId:b.dataset.adminmsg,online:target?target.online:false,verifiedBadge:target?target.verifiedBadge:false};
+          openChat(conv,{replace:"sheet"});
+        }catch(err){sheetErr(err.message);}
+      });
+      box.querySelectorAll("[data-badge]").forEach(b=>b.onclick=async()=>{
+        try{
+          await api("/api/chat/admin/verified",{method:"POST",body:{userId:b.dataset.badge,verified:b.dataset.state!=="1"}});
+          openAdminPage();
+        }catch(e){sheetErr(e.message);}
+      });
+      box.querySelectorAll("[data-disable]").forEach(b=>b.onclick=async()=>{
+        try{
+          await api("/api/chat/admin/disable",{method:"POST",body:{userId:b.dataset.disable,disabled:b.dataset.state!=="1"}});
+          openAdminPage();
+        }catch(e){sheetErr(e.message);}
+      });
+    };
+    renderPeople();
+    $("#adminPeopleSearch").oninput=renderPeople;
     const chatsBox=$("#adminChats");
-    if(chatsBox){
-      const convs=d.conversations||[];
-      chatsBox.innerHTML=convs.length?convs.map(c=>
-        '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(c.title||(c.members||[]).join(" + ")||"Chat")+'</b><br><small style="color:#667781">'+esc(c.type==="group"?"Group":"Chat")+" · "+esc(c.memberCount)+" people · "+esc(c.messageCount)+" messages"+(c.lastAt?" · last "+esc(fmtTime(c.lastAt)):"")+"</small></span></div>").join("")
-        :'<div class="empty">No chats yet.</div>';
-    }
-    const chanBox=$("#adminChannels");
-    if(chanBox){
-      const chans=d.channels||[];
-      chanBox.innerHTML=chans.length?chans.map(c=>
-        '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><br><small style="color:#667781">by '+esc(c.ownerName||"")+" · "+esc(c.followerCount)+" followers · "+esc(c.postCount)+" posts"+(c.lastAt?" · last "+esc(fmtTime(c.lastAt)):"")+"</small></span></div>").join("")
-        :'<div class="empty">No channels yet.</div>';
-    }
-    const commBox=$("#adminCommunities");
-    if(commBox){
-      const comms=d.communities||[];
-      commBox.innerHTML=comms.length?comms.map(c=>
-        '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><br><small style="color:#667781">by '+esc(c.ownerName||"")+" · "+esc(c.memberCount)+" members</small></span></div>").join("")
-        :'<div class="empty">No communities yet.</div>';
-    }
-    box.querySelectorAll("[data-adminmsg]").forEach(b=>b.onclick=async()=>{
-      const target=users.find(u=>String(u.id)===b.dataset.adminmsg);
-      try{
-        const d=await api("/api/chat/conversations",{method:"POST",body:{userId:b.dataset.adminmsg}});
-        closeSheetRaw();await loadConversations(true);
-        let conv=conversations.find(c=>String(c.id)===String(d.id));
-        if(!conv)conv={id:d.id,type:"dm",title:target?target.name:"Chat",photo:target?target.photo:null,otherId:b.dataset.adminmsg,online:target?target.online:false,verifiedBadge:target?target.verifiedBadge:false};
-        openChat(conv,{replace:"sheet"});
-      }catch(err){sheetErr(err.message);}
-    });
-    box.querySelectorAll("[data-badge]").forEach(b=>b.onclick=async()=>{
-      try{
-        const target=users.find(u=>String(u.id)===b.dataset.badge);
-        await api("/api/chat/admin/verified",{method:"POST",body:{userId:target?target.id:b.dataset.badge,verified:b.dataset.state!=="1"}});
-        openAdminPage();
-      }catch(e){sheetErr(e.message);}
-    });
-    box.querySelectorAll("[data-disable]").forEach(b=>b.onclick=async()=>{
-      try{
-        const target=users.find(u=>String(u.id)===b.dataset.disable);
-        await api("/api/chat/admin/disable",{method:"POST",body:{userId:target?target.id:b.dataset.disable,disabled:b.dataset.state!=="1"}});
-        openAdminPage();
-      }catch(e){sheetErr(e.message);}
-    });
+    const renderChats=()=>{
+      const q=($("#adminChatsSearch").value||"").toLowerCase();
+      const list=convs.filter(c=>!q||((c.title||"")+" "+(c.members||[]).join(" ")).toLowerCase().includes(q));
+      chatsBox.innerHTML=list.length?list.map(c=>
+        '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(c.title||(c.members||[]).join(" + ")||"Chat")+'</b><br><small style="color:#667781">'+
+        esc(c.type==="group"?"Group":"Chat")+" · "+esc(c.memberCount)+" people · "+esc(c.messageCount)+" messages"+
+        (c.lastAt?" · last "+esc(fmtTime(c.lastAt)):"")+
+        ((c.members||[]).length?"<br>"+esc((c.members||[]).join(", ")):"")+"</small></span></div>").join("")
+        :'<div class="empty">No chats found.</div>';
+    };
+    renderChats();
+    $("#adminChatsSearch").oninput=renderChats;
+    const chans=d.channels||[];
+    $("#adminChannels").innerHTML=chans.length?chans.map(c=>
+      '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><br><small style="color:#667781">by '+esc(c.ownerName||"")+" · "+esc(c.followerCount)+" followers · "+esc(c.postCount)+" posts"+(c.lastAt?" · last "+esc(fmtTime(c.lastAt)):"")+"</small></span></div>").join("")
+      :'<div class="empty">No channels yet.</div>';
+    const comms=d.communities||[];
+    $("#adminCommunities").innerHTML=comms.length?comms.map(c=>
+      '<div class="checkrow"><span style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><br><small style="color:#667781">by '+esc(c.ownerName||"")+" · "+esc(c.memberCount)+" members</small></span></div>").join("")
+      :'<div class="empty">No communities yet.</div>';
   }catch(e){sheetErr(e.message);}
-};
+}
 
 /* Hidden owner access: 5 quick taps on the header logo, or long-press
    the profile button. Nothing visible; only works for the owner account. */
