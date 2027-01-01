@@ -505,6 +505,7 @@ header.bar .iconbtn svg{fill:#111b21}
 .docbox .dic{font-size:30px}
 .contactcard{display:flex;gap:11px;align-items:center;min-width:min(250px,70vw)}
 .locbox{display:block;background:rgba(0,0,0,.06);border-radius:9px;padding:12px;color:inherit;text-decoration:none;min-width:min(250px,70vw)}
+.mediaload{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.06);border:0;border-radius:9px;padding:16px 14px;font-weight:600;color:#075e54;min-width:min(250px,70vw);cursor:pointer;font-size:15px}
 .viewoncebtn{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.06);border-radius:9px;padding:12px 14px;font-weight:600;color:#075e54}
 .editedtag{font-size:11px;color:#8696a0}
 #chatSearchBar{display:none;background:#fff;padding:8px 12px;gap:8px;align-items:center;box-shadow:0 1px 3px rgba(0,0,0,.1);z-index:3}
@@ -798,6 +799,18 @@ let userSettings=null, assistantMsgs=[], assistantBusy=false;
 let chatPageOpen=false, callsContacts=[];
 let chatFilter="all", showArchived=false, unlockedChats=new Set(), pendingViewOnce=false, chatSearchHits=[], chatSearchIdx=0;
 let enterToSend=localStorage.getItem("rc_enter_to_send")!=="0";
+/* Data saver (kam data): ON by default. Polls are lite (no photo/video
+   data re-downloaded), media loads on tap, moving DP stays still,
+   uploads are smaller. Toggle: Settings > Storage and data. */
+let dataSaver=localStorage.getItem("rc_data_saver")!=="0";
+let convPhotoCache={}, loadedMedia={}, msgsConvId=null, convsFullLoaded=false;
+function setDataSaver(on){
+  dataSaver=!!on;
+  localStorage.setItem("rc_data_saver",dataSaver?"1":"0");
+  restartPolling();
+  try{renderList();}catch(e){}
+  try{if(current)renderMessages(false);}catch(e){}
+}
 let pendingEmail="", pollTimer=null, callPollTimer=null, deferredInstall=null;
 
 function showBanner(on,msg){const b=$("#banner");if(msg)b.textContent=msg;b.classList.toggle("show",!!on);document.body.classList.toggle("hasbanner",!!on);}
@@ -875,10 +888,10 @@ async function api(path,opts){
   if(!res.ok)throw new Error(data.error||"Something went wrong. Please try again.");
   return data;
 }
-setInterval(()=>{document.querySelectorAll(".avatar video").forEach(v=>{if(v.paused)v.play().catch(()=>{});});},1500);
+setInterval(()=>{if(dataSaver&&!document.querySelector(".avatar.bigava video"))return;document.querySelectorAll(".avatar video").forEach(v=>{if(v.paused)v.play().catch(()=>{});});},1500);
 function avatarHTML(name,photo,cls,video){
   cls=cls||"";
-  if(video)return '<span class="avatar '+cls+'"><video autoplay muted loop playsinline preload="metadata"'+(photo?' poster="'+esc(photo)+'"':"")+' src="'+esc(video)+'"></video></span>';
+  if(video&&(!dataSaver||cls==="bigava"))return '<span class="avatar '+cls+'"><video autoplay muted loop playsinline preload="metadata"'+(photo?' poster="'+esc(photo)+'"':"")+' src="'+esc(video)+'"></video></span>';
   if(photo)return '<span class="avatar '+cls+'"><img alt="" src="'+esc(photo)+'"></span>';
   const letter=(name||"?").trim().charAt(0).toUpperCase()||"?";
   let hue=0;const nm=String(name||"");for(let i=0;i<nm.length;i++)hue=(hue*31+nm.charCodeAt(i))%360;
@@ -1263,16 +1276,20 @@ async function enterApp(){
   }
   if(isOffline())showBanner(true,"No internet. Showing saved chats.");
   saveOfflineCache();
-  try{await loadStatuses(false);}catch(e){}
+  if(!dataSaver){try{await loadStatuses(false);}catch(e){}}
   await refreshAll();
   flushOutbox();
   checkInviteLink();
+  restartPolling();
+}
+function restartPolling(){
   clearInterval(pollTimer);clearInterval(callPollTimer);
-  pollTimer=setInterval(pollTick,3000);
-  callPollTimer=setInterval(pollSignals,2000);
+  if(!me)return;
+  pollTimer=setInterval(pollTick,dataSaver?10000:3000);
+  callPollTimer=setInterval(pollSignals,dataSaver?5000:2000);
 }
 async function pollTick(){
-  if(!me)return;
+  if(!me||document.hidden)return; /* no data use while app is in background */
   flushOutbox();
   try{
     await loadConversations(false);
@@ -1319,8 +1336,14 @@ $("#searchInput").oninput=()=>renderList();
 
 async function loadConversations(render){
   try{
-    const d=await api("/api/chat/conversations");
+    const lite=convsFullLoaded;
+    const d=await api("/api/chat/conversations"+(lite?"?lite=1":""));
     conversations=d.conversations||[];
+    conversations.forEach(c=>{
+      if(c.photo||c.photoVideo)convPhotoCache[c.id]={photo:c.photo||null,photoVideo:c.photoVideo||null};
+      else if(convPhotoCache[c.id]){c.photo=convPhotoCache[c.id].photo;c.photoVideo=convPhotoCache[c.id].photoVideo;}
+    });
+    if(!lite)convsFullLoaded=true;
     saveOfflineCache();
   }catch(e){
     if(offlineCache.conversations&&offlineCache.conversations.length){
@@ -1331,8 +1354,17 @@ async function loadConversations(render){
   if(render&&tab==="chats")renderList();
 }
 async function loadStatuses(render){
-  const d=await api("/api/chat/status");
-  statuses=d.statuses||[];
+  const d=await api("/api/chat/status?lite=1");
+  const old={};statuses.forEach(x=>{old[x.id]=x;});
+  statuses=(d.statuses||[]).map(x=>{
+    const o=old[x.id];
+    if(o){x.photo=x.photo||o.photo;x.photoVideo=o.photoVideo||null;
+      if(o.image)x.image=o.image;if(o.video)x.video=o.video;}
+    if(!x.photo){const c=conversations.find(c=>String(c.otherId)===String(x.userId));
+      if(c){x.photo=c.photo;x.photoVideo=c.photoVideo;}}
+    if(!x.photo&&me&&String(x.userId)===String(me.id)){x.photo=me.photo;x.photoVideo=me.photoVideo;}
+    return x;
+  });
   if(render&&tab==="updates")renderList();
 }
 async function loadCalls(render){
@@ -1818,7 +1850,7 @@ $("#msgInput").addEventListener("input",()=>{
   syncSendBtn();
   if(current&&$("#msgInput").value.trim()){
     const now=Date.now();
-    if(!window._lastTypingPing||now-window._lastTypingPing>3000){
+    if(!window._lastTypingPing||now-window._lastTypingPing>(dataSaver?6000:3000)){
       window._lastTypingPing=now;
       api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/typing",{method:"POST",body:{}}).catch(()=>{});
     }
@@ -1828,7 +1860,17 @@ $("#msgInput").addEventListener("input",()=>{
 async function loadMessages(scroll){
   if(!current)return;
   try{
-    const d=await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/messages");
+    const firstOpen=msgsConvId!==current.id;
+    const lite=dataSaver||!firstOpen;
+    const d=await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/messages"+(lite?"?lite=1":""));
+    msgsConvId=current.id;
+    (d.messages||[]).forEach(m=>{
+      const c=loadedMedia[m.id];
+      if(c){if(c.image)m.image=c.image;if(c.audio)m.audio=c.audio;if(c.video)m.video=c.video;
+        if(c.data&&m.meta)m.meta.data=c.data;}
+      else if(m.image||m.audio||m.video||(m.meta&&m.meta.data))
+        loadedMedia[m.id]={image:m.image,audio:m.audio,video:m.video,data:m.meta&&m.meta.data};
+    });
     if(d.typing&&d.typing.length)$("#chatSub").textContent="typing…";
     else if(current)$("#chatSub").textContent=current.type==="group"?"Group":(current.online?"online":"RONAQ Chat");
     if(d.disappearingSeconds!=null&&current)current.disappearingSeconds=d.disappearingSeconds;
@@ -1878,9 +1920,12 @@ function renderMessages(scroll){
       if(m.forwarded)inner+='<span class="fwd">↪ Forwarded</span>';
       if(m.replyTo)inner+='<div class="quote"><b>'+esc(m.replyTo.senderName||"")+badgeHTML(m.replyTo.senderVerifiedBadge)+'</b><span>'+esc(m.replyTo.body||"")+"</span></div>";
       if(!mine&&current&&current.type==="group")inner+='<div class="sender">'+esc(m.senderName||"")+badgeHTML(m.senderVerifiedBadge)+"</div>";
-      if(m.image)inner+='<img alt="Photo" src="'+esc(m.image)+'">';
-      if(m.video)inner+='<video controls playsinline preload="metadata" style="width:100%;max-width:320px;border-radius:10px;display:block" src="'+esc(m.video)+'"></video>';
+      if(m.image)inner+='<img alt="Photo" loading="lazy" src="'+esc(m.image)+'">';
+      else if(m.hasImage)inner+='<button type="button" class="mediaload" data-loadmedia="'+esc(m.id)+'">🖼 Photo — tap to load</button>';
+      if(m.video)inner+='<video controls playsinline preload="none" style="width:100%;max-width:320px;border-radius:10px;display:block" src="'+esc(m.video)+'"></video>';
+      else if(m.hasVideo)inner+='<button type="button" class="mediaload" data-loadmedia="'+esc(m.id)+'">🎬 Video — tap to load</button>';
       if(m.audio)inner+=voiceHTML(m);
+      else if(m.hasAudio)inner+='<button type="button" class="mediaload" data-loadmedia="'+esc(m.id)+'">🎤 Voice message — tap to load</button>';
       inner+=metaHTML(m);
       if(!(m.meta&&["sticker","poll","location","document","contact","viewonce"].includes(m.meta.kind)))
         inner+=linkCardHTML(m.body||"")+esc(m.body||"");
@@ -1895,6 +1940,19 @@ function renderMessages(scroll){
     e.stopPropagation();
     const m=messages.find(x=>String(x.id)===b.dataset.act);
     if(m)openMessageActions(m);
+  });
+  box.querySelectorAll("[data-loadmedia]").forEach(btn=>{
+    btn.onclick=async()=>{
+      const m=messages.find(x=>String(x.id)===btn.dataset.loadmedia);if(!m||!current)return;
+      btn.textContent="Loading…";btn.disabled=true;
+      try{
+        const d=await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/messages/"+encodeURIComponent(m.id)+"/media");
+        if(d.image)m.image=d.image;if(d.audio)m.audio=d.audio;if(d.video)m.video=d.video;
+        if(d.data&&m.meta)m.meta.data=d.data;
+        loadedMedia[m.id]={image:m.image,audio:m.audio,video:m.video,data:m.meta&&m.meta.data};
+        renderMessages(false);
+      }catch(e){btn.disabled=false;btn.textContent="Could not load. Tap to try again.";}
+    };
   });
   box.querySelectorAll("[data-vplay]").forEach(btn=>{
     const audio=btn.parentElement.querySelector("audio");
@@ -2085,8 +2143,10 @@ async function sendMessage(body,image,extra){
     return {queued:true};
   }
   try{
-    await api("/api/chat/conversations/"+encodeURIComponent(convId)+"/messages",
+    const sent=await api("/api/chat/conversations/"+encodeURIComponent(convId)+"/messages",
       {method:"POST",body:Object.assign({},payload,{clientId:clientId})});
+    if(sent&&sent.id)loadedMedia[sent.id]={image:payload.image||null,audio:payload.audio||null,
+      video:payload.video||null,data:payload.meta&&payload.meta.data};
   }catch(e){
     if(e&&e.isNetwork){
       outbox.push({clientId:clientId,convId:convId,payload:payload,createdAt:new Date().toISOString(),senderId:me?me.id:null});
@@ -2193,6 +2253,7 @@ $("#docInput").onchange=async e=>{
   }catch(err){alert(err.message||"Document could not be sent.");}
 };
 function compressImage(file,maxPx){
+  if(dataSaver)maxPx=Math.round(maxPx*0.6); /* smaller photo, less data */
   return new Promise((resolve,reject)=>{
     const url=URL.createObjectURL(file);
     const img=new Image();
@@ -2203,7 +2264,7 @@ function compressImage(file,maxPx){
       w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale));
       const cv=document.createElement("canvas");cv.width=w;cv.height=h;
       cv.getContext("2d").drawImage(img,0,0,w,h);
-      resolve(cv.toDataURL("image/jpeg",0.82));
+      resolve(cv.toDataURL("image/jpeg",dataSaver?0.62:0.82));
     };
     img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("This photo could not be opened."));};
     img.src=url;
@@ -2503,11 +2564,22 @@ async function viewStatus(s){
   openSheet('<div style="display:flex;gap:11px;align-items:center">'+avatarHTML(s.name,s.photo,"",s.photoVideo)+
     '<span><b>'+esc(s.name)+badgeHTML(s.verifiedBadge)+'</b><br><small style="color:#667781">'+esc(ago(s.createdAt))+
     (s.mine&&s.viewers!=null?" · "+esc(s.viewers)+" views":"")+"</small></span></div>"+
-    (s.image?'<img class="statusImg" alt="Status photo" src="'+esc(s.image)+'">':"")+
-    (s.video?'<video controls autoplay playsinline style="width:100%;border-radius:10px;margin:12px 0" src="'+esc(s.video)+'"></video>':"")+
+    (s.image?'<img class="statusImg" alt="Status photo" src="'+esc(s.image)+'">'
+      :(s.hasImage?'<button type="button" class="mediaload" id="statusLoadMedia" style="width:100%;justify-content:center;margin:12px 0">🖼 Photo — tap to load</button>':""))+
+    (s.video?'<video controls '+(dataSaver?"":'autoplay ')+'playsinline preload="none" style="width:100%;border-radius:10px;margin:12px 0" src="'+esc(s.video)+'"></video>'
+      :(s.hasVideo?'<button type="button" class="mediaload" id="statusLoadMedia" style="width:100%;justify-content:center;margin:12px 0">🎬 Video — tap to load</button>':""))+
     (s.text?'<p style="font-size:18px;line-height:1.5;margin:14px 0">'+esc(s.text)+"</p>":"")+
     (s.mine?"":'<button class="btn alt" id="statusMuteBtn">'+(s.mutedByMe?"Unmute this person\'s status":"Mute this person\'s status")+"</button>")+
     '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  const slm=$("#statusLoadMedia");
+  if(slm)slm.onclick=async()=>{
+    slm.textContent="Loading…";slm.disabled=true;
+    try{
+      const d=await api("/api/chat/status/"+encodeURIComponent(s.id)+"/media");
+      if(d.image)s.image=d.image;if(d.video)s.video=d.video;
+      viewStatus(s);
+    }catch(e){slm.disabled=false;slm.textContent="Could not load. Tap to try again.";}
+  };
   const smb=$("#statusMuteBtn");
   if(smb)smb.onclick=async()=>{
     try{
@@ -2632,7 +2704,7 @@ async function loadChannelPosts(c){
   const box=$("#chanPosts");
   if(!box)return;
   try{
-    const d=await api("/api/chat/channels/"+encodeURIComponent(c.id)+"/posts");
+    const d=await api("/api/chat/channels/"+encodeURIComponent(c.id)+"/posts"+(dataSaver?"?lite=1":""));
     if(currentChannel!==c||!document.contains(box))return;
     channelPosts=d.posts||[];
     renderChannelPosts(c);
@@ -2659,12 +2731,22 @@ function renderChannelPosts(c){
     const reacts=p.reactions||[];const by={};
     reacts.forEach(r=>{by[r.emoji]=by[r.emoji]||{n:0,mine:false};by[r.emoji].n++;if(r.mine)by[r.emoji].mine=true;});
     return '<div class="postcard" data-post="'+esc(p.id)+'">'+
-    (p.image?'<img alt="Post photo" src="'+esc(p.image)+'">':"")+
+    (p.image?'<img alt="Post photo" loading="lazy" src="'+esc(p.image)+'">'
+      :(p.hasImage?'<button type="button" class="mediaload" data-loadpost="'+esc(p.id)+'" style="width:100%">🖼 Photo — tap to load</button>':""))+
     (p.meta&&p.meta.kind==="poll"?pollHTML(p.meta,p.id,true):"")+
     (p.body?'<div class="postbody">'+esc(p.body)+"</div>":"")+
     '<div class="postreact">'+REACT_EMOJIS.map(e=>'<button type="button" data-postreact="'+e+'" data-postid="'+esc(p.id)+'" class="'+(by[e]&&by[e].mine?"mine":"")+'">'+e+(by[e]&&by[e].n?" "+by[e].n:"")+"</button>").join("")+"</div>"+
     '<div class="posttime">'+esc(fmtTime(p.createdAt))+"</div></div>";
   }).join("");
+  box.querySelectorAll("[data-loadpost]").forEach(btn=>btn.onclick=async()=>{
+    const p=channelPosts.find(x=>String(x.id)===btn.dataset.loadpost);if(!p)return;
+    btn.textContent="Loading…";btn.disabled=true;
+    try{
+      const d=await api("/api/chat/channels/"+encodeURIComponent(c.id)+"/posts/"+encodeURIComponent(p.id)+"/media");
+      if(d.image)p.image=d.image;
+      renderChannelPosts(c);
+    }catch(e){btn.disabled=false;btn.textContent="Could not load. Tap to try again.";}
+  });
   box.querySelectorAll("[data-postreact]").forEach(btn=>btn.onclick=async()=>{
     const p=channelPosts.find(x=>String(x.id)===btn.dataset.postid);if(!p)return;
     const mine=(p.reactions||[]).find(r=>r.mine);
@@ -2872,7 +2954,7 @@ function openSettings(){
     row("setRowLists","📋","Lists","Broadcast lists")+
     row("setRowChats","💬","Chats","Theme, wallpapers, chat history")+
     row("setRowNotif","🔔","Notifications","Message, group and call tones")+
-    row("setRowStorage","💾","Storage and data","Saved chats on this device")+
+    row("setRowStorage","💾","Storage and data",dataSaver?"Data saver is on":"Data saver is off")+
     row("setRowHelp","❓","Help","Ask RONAQ AI")+
     row("setRowInvite","👥","Invite a friend","Share RONAQ Chat")+
     row("setRowSwitch","⇄","Switch account","Log out and use another account")+
@@ -3044,12 +3126,21 @@ function openStorageSettings(){
   const cache=localStorage.getItem("rc_cache_v1")||"";
   const kb=Math.round(cache.length/1024);
   openSheet('<h3>Storage and data</h3>'+
+    '<div class="setrow"><span class="grow"><span class="setname">Data saver</span>'+
+    '<span class="sethint" style="display:block">Use less internet data. Photos, videos and voice load only when you tap them, moving profile pictures stay still, and the app checks for new messages less often.</span></span>'+
+    '<input type="checkbox" id="setDataSaver" aria-label="Data saver"'+(dataSaver?" checked":"")+'></div>'+
+    '<p class="hint">Data saver works on any internet package. It cannot make the app work on a WhatsApp-only package — that package is only for WhatsApp.</p>'+
     '<div class="menulist">'+
     '<button type="button" id="storageManage">Manage storage <span style="color:#667781">('+kb+' KB saved chats)</span></button>'+
     '</div>'+
     '<p class="hint">Saved chats let you open the app without internet. Clearing them does not delete chats from the server.</p>'+
     '<p class="okmsg" id="settingsOk"></p>'+
     '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#setDataSaver").onchange=e=>{
+    setDataSaver(!!e.target.checked);
+    const ok=$("#settingsOk");
+    if(ok)ok.textContent=dataSaver?"Data saver on ✓ Less data will be used.":"Data saver off ✓";
+  };
   $("#storageManage").onclick=()=>{
     if(!confirm("Clear saved chats on this device?"))return;
     localStorage.removeItem("rc_cache_v1");
@@ -3793,6 +3884,9 @@ function metaHTML(m){
   }
   if(k==="document"){
     const kb=meta.size?Math.max(1,Math.round(meta.size/1024))+" KB":"";
+    if(!meta.data&&meta.hasData)return '<button type="button" class="docbox" data-loadmedia="'+esc(m.id)+'">'+
+      '<span class="dic">📄</span><span style="flex:1;min-width:0;text-align:left"><b>'+esc(meta.name||"Document")+"</b>"+
+      '<br><small style="color:#667781">'+esc(kb)+" · Tap to load</small></span></button>";
     return '<a class="docbox" href="'+esc(meta.data||"#")+'" download="'+esc(meta.name||"Document")+'">'+
       '<span class="dic">📄</span><span style="flex:1;min-width:0"><b>'+esc(meta.name||"Document")+"</b>"+
       '<br><small style="color:#667781">'+esc(kb)+" · Tap to download</small></span></a>";

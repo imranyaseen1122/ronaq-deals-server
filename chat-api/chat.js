@@ -685,7 +685,8 @@ function pollShape(meta, votes) {
 
 /* ---------------- conversations & messages ---------------- */
 
-async function listConversations(me) {
+async function listConversations(me, query) {
+  const lite = !!(query && query.get('lite') === '1'); // Data saver: no photo data URLs in polls
   const rows = (await L.q(
     `SELECT c.id, c.type, c.title, c.photo, c.updated_at, c.disappearing_seconds, m.last_read_at, m.muted, m.cleared_at, m.archived, m.pinned, m.locked, m.deleted_at, m.role AS my_role,
             ou.id AS other_id, ou.name AS other_name, ou.photo AS other_photo, ou.photo_video AS other_photo_video,
@@ -731,8 +732,10 @@ async function listConversations(me) {
       id: r.id,
       type: r.type,
       title: r.type === 'group' ? (r.title || 'Group') : (r.other_name || 'User'),
-      photo: r.type === 'group' ? (r.photo || null) : (seePhoto ? (r.other_photo || null) : null),
-      photoVideo: r.type === 'group' ? null : (seePhoto ? (r.other_photo_video || null) : null),
+      photo: lite ? null : (r.type === 'group' ? (r.photo || null) : (seePhoto ? (r.other_photo || null) : null)),
+      photoVideo: lite ? null : (r.type === 'group' ? null : (seePhoto ? (r.other_photo_video || null) : null)),
+      hasPhoto: !!(r.type === 'group' ? r.photo : (seePhoto && r.other_photo)),
+      hasPhotoVideo: !!(r.type !== 'group' && seePhoto && r.other_photo_video),
       lastMessage: lm.deleted_everyone ? '🚫 This message was deleted'
         : metaPreview(lm.meta, lm.body, lm.image, lm.audio, lm.video),
       muted: !!r.muted, archived: !!r.archived, pinned: !!r.pinned, locked: !!r.locked,
@@ -824,6 +827,7 @@ async function listMessages(me, convId, query) {
   if (!Number.isFinite(limit)) limit = 100;
   limit = Math.min(200, Math.max(1, Math.floor(limit)));
   const before = query.get('before');
+  const lite = query.get('lite') === '1'; // Data saver: media fetched on tap only
   const params = [convId, me.id,
     mine.cleared_at ? new Date(mine.cleared_at).toISOString() : null];
   let beforeSql = '';
@@ -898,17 +902,21 @@ async function listMessages(me, convId, query) {
           clientId: r.client_id || null,
           senderId: r.sender_id,
           senderName: r.sender_name,
-          senderPhoto: r.sender_photo || null,
+          senderPhoto: lite ? null : (r.sender_photo || null),
           senderVerifiedBadge: badgeOf(r.sender_email, r.sender_badge),
           body: deleted ? '' : (r.body || ''),
-          meta: deleted ? {} : pollShape(r.meta || {}, votesByMsg[r.id]),
+          meta: deleted ? {} : (() => { const mm = pollShape(r.meta || {}, votesByMsg[r.id]);
+            if (lite && mm && mm.data) { const c = Object.assign({}, mm); delete c.data; c.hasData = true; return c; } return mm; })(),
           edited: !!r.edited_at,
           expiresAt: L.iso(r.expires_at),
           viewOnceOpened: !!(r.meta && r.meta.kind === 'viewonce' && viewedByMe[r.id]),
           viewOnceOpenedCount: openedCount[r.id] || 0,
-          image: (deleted || (r.meta && r.meta.kind === 'viewonce')) ? null : (r.image || null),
-          audio: deleted ? null : (r.audio || null),
-          video: deleted ? null : (r.video || null),
+          image: (lite || deleted || (r.meta && r.meta.kind === 'viewonce')) ? null : (r.image || null),
+          audio: (lite || deleted) ? null : (r.audio || null),
+          video: (lite || deleted) ? null : (r.video || null),
+          hasImage: !deleted && !(r.meta && r.meta.kind === 'viewonce') && !!r.image,
+          hasAudio: !deleted && !!r.audio,
+          hasVideo: !deleted && !!r.video,
           audioDuration: deleted ? null : (r.audio_duration || null),
           forwarded: !!r.forwarded,
           deleted,
@@ -1624,7 +1632,8 @@ const STATUS_VISIBLE = `(
                   WHERE ct2.owner_id=s.user_id AND ct2.contact_id=$1))
 )`;
 
-async function listStatus(me) {
+async function listStatus(me, query) {
+  const lite = !!(query && query.get('lite') === '1');
   const rows = (await L.q(
     `SELECT s.id, s.user_id, s.text, s.image, s.video, s.created_at, s.expires_at,
             u.name, u.photo, u.photo_video, u.phone, u.email AS poster_email, u.privacy_photo,
@@ -1658,7 +1667,7 @@ async function listStatus(me) {
        WHERE v.status_id IN (${ph}) ORDER BY v.viewed_at DESC`, myIds)).rows;
     for (const v of views) {
       (viewersByStatus[v.status_id] = viewersByStatus[v.status_id] || []).push({
-        id: v.id, name: v.name, phone: v.phone, photo: v.photo || null,
+        id: v.id, name: v.name, phone: v.phone, photo: lite ? null : (v.photo || null),
         verifiedBadge: badgeOf(v.email, v.badge_verified),
         viewedAt: L.iso(v.viewed_at),
       });
@@ -1669,13 +1678,14 @@ async function listStatus(me) {
     body: {
       statuses: rows.map((r) => ({
         id: r.id, userId: r.user_id, name: r.name, phone: r.phone,
-        photo: (r.user_id === me.id
+        photo: lite ? null : ((r.user_id === me.id
           || privacyAllows(r.privacy_photo, r.poster_saved, 'everyone'))
-          ? (r.photo || null) : null,
-        photoVideo: (r.user_id === me.id
+          ? (r.photo || null) : null),
+        photoVideo: lite ? null : ((r.user_id === me.id
           || privacyAllows(r.privacy_photo, r.poster_saved, 'everyone'))
-          ? (r.photo_video || null) : null,
-        text: r.text || '', image: r.image || null, video: r.video || null,
+          ? (r.photo_video || null) : null),
+        text: r.text || '', image: lite ? null : (r.image || null), video: lite ? null : (r.video || null),
+        hasImage: !!r.image, hasVideo: !!r.video,
         createdAt: L.iso(r.created_at), expiresAt: L.iso(r.expires_at),
         viewers: viewersByStatus[r.id] || [],
         viewerCount: r.viewer_count || 0,
@@ -1735,6 +1745,54 @@ async function viewStatus(me, statusId) {
        ON CONFLICT DO NOTHING`, [statusId, me.id]);
   }
   return { status: 200, body: { ok: true } };
+}
+
+/* Data saver: fetch one item's media only when the person taps it. */
+async function messageMedia(me, convId, msgId) {
+  await memberRow(me, convId);
+  const r = (await L.q(
+    'SELECT image, audio, video, meta, deleted_everyone FROM chat_messages WHERE id=$1 AND conversation_id=$2',
+    [msgId, convId])).rows[0];
+  if (!r || r.deleted_everyone) throw L.httpError(404, 'Message nahi mila.');
+  const viewOnce = r.meta && r.meta.kind === 'viewonce';
+  return { status: 200, body: {
+    image: viewOnce ? null : (r.image || null),
+    audio: r.audio || null, video: r.video || null,
+    data: (r.meta && r.meta.data) || null,
+  } };
+}
+
+async function statusMedia(me, statusId) {
+  const row = (await L.q(
+    `SELECT s.user_id, s.image, s.video, u.email AS poster_email, u.privacy_status
+     FROM chat_status s JOIN chat_users u ON u.id=s.user_id
+     WHERE s.id=$1 AND s.expires_at > now() AND u.disabled=false`,
+    [statusId])).rows[0];
+  if (!row) throw L.httpError(404, 'Status nahi mila.');
+  const privacy = row.privacy_status || 'contacts';
+  let visible = row.user_id === me.id || L.isAdminEmail(row.poster_email) || privacy === 'everyone';
+  if (!visible && privacy === 'contacts') {
+    const a = (await L.q('SELECT 1 FROM chat_contacts WHERE owner_id=$1 AND contact_id=$2', [me.id, row.user_id])).rows[0];
+    const b = (await L.q('SELECT 1 FROM chat_contacts WHERE owner_id=$1 AND contact_id=$2', [row.user_id, me.id])).rows[0];
+    visible = !!(a && b);
+  }
+  if (!visible) throw L.httpError(404, 'Status nahi mila.');
+  return { status: 200, body: { image: row.image || null, video: row.video || null } };
+}
+
+async function channelPostMedia(me, channelId, postId) {
+  const ch = await channelRow(channelId);
+  if (!ch.is_admin && ch.owner_id !== me.id) {
+    const follow = (await L.q(
+      'SELECT 1 FROM chat_channel_followers WHERE channel_id=$1 AND user_id=$2',
+      [channelId, me.id])).rows[0];
+    if (!follow) throw L.httpError(403, 'Pehle is channel ko follow karein.');
+  }
+  const r = (await L.q(
+    'SELECT image FROM chat_channel_posts WHERE id=$1 AND channel_id=$2',
+    [postId, channelId])).rows[0];
+  if (!r) throw L.httpError(404, 'Post nahi mili.');
+  return { status: 200, body: { image: r.image || null } };
 }
 
 async function deleteStatus(me, statusId) {
@@ -2011,7 +2069,8 @@ async function unfollowChannel(me, channelId) {
   return { status: 200, body: { ok: true, following: !!ch.is_admin, isAdmin: !!ch.is_admin } };
 }
 
-async function listChannelPosts(me, channelId) {
+async function listChannelPosts(me, channelId, query) {
+  const lite = !!(query && query.get('lite') === '1');
   const ch = await channelRow(channelId);
   if (!ch.is_admin && ch.owner_id !== me.id) {
     const follow = (await L.q(
@@ -2038,7 +2097,7 @@ async function listChannelPosts(me, channelId) {
     status: 200,
     body: {
       posts: rows.map((r) => ({
-        id: r.id, body: r.body || '', image: r.image || null,
+        id: r.id, body: r.body || '', image: lite ? null : (r.image || null), hasImage: !!r.image,
         meta: pollShape(r.meta || {}, votes[r.id]),
         reactions: reactionsByPost[r.id] || [],
         createdAt: L.iso(r.created_at),
@@ -2754,7 +2813,7 @@ module.exports = async function handler(req, res) {
       } else if (a === 'contacts' && segments.length === 2 && method === 'DELETE') {
         result = await deleteContact(me, b);
       } else if (a === 'conversations' && segments.length === 1 && method === 'GET') {
-        result = await listConversations(me);
+        result = await listConversations(me, query);
       } else if (a === 'conversations' && segments.length === 1 && method === 'POST') {
         result = await createDirect(me, await readBody(req));
       } else if (a === 'conversations' && segments.length === 3 && c === 'messages' && method === 'GET') {
@@ -2796,6 +2855,12 @@ module.exports = async function handler(req, res) {
       } else if (a === 'conversations' && segments.length === 5 && c === 'messages' && e === 'viewonce' && method === 'POST') {
         await readBody(req).catch(() => ({}));
         result = await openViewOnce(me, b, d);
+      } else if (a === 'conversations' && segments.length === 5 && c === 'messages' && e === 'media' && method === 'GET') {
+        result = await messageMedia(me, b, d);
+      } else if (a === 'status' && segments.length === 3 && c === 'media' && method === 'GET') {
+        result = await statusMedia(me, b);
+      } else if (a === 'channels' && segments.length === 5 && c === 'posts' && e === 'media' && method === 'GET') {
+        result = await channelPostMedia(me, b, d);
       } else if (a === 'conversations' && segments.length === 5 && c === 'messages' && e === 'info' && method === 'GET') {
         result = await messageInfo(me, b, d);
       } else if (a === 'conversations' && segments.length === 3 && c === 'group-update' && method === 'POST') {
@@ -2842,7 +2907,7 @@ module.exports = async function handler(req, res) {
       } else if (a === 'groups' && segments.length === 1 && method === 'POST') {
         result = await createGroup(me, await readBody(req));
       } else if (a === 'status' && segments.length === 1 && method === 'GET') {
-        result = await listStatus(me);
+        result = await listStatus(me, query);
       } else if (a === 'status' && segments.length === 1 && method === 'POST') {
         result = await postStatus(me, await readBody(req));
       } else if (a === 'status' && segments.length === 3 && c === 'view' && method === 'POST') {
@@ -2866,7 +2931,7 @@ module.exports = async function handler(req, res) {
       } else if (a === 'channels' && segments.length === 3 && c === 'follow' && method === 'DELETE') {
         result = await unfollowChannel(me, b);
       } else if (a === 'channels' && segments.length === 3 && c === 'posts' && method === 'GET') {
-        result = await listChannelPosts(me, b);
+        result = await listChannelPosts(me, b, query);
       } else if (a === 'channels' && segments.length === 3 && c === 'posts' && method === 'POST') {
         result = await createChannelPost(me, b, await readBody(req));
       } else if (a === 'channels' && segments.length === 5 && c === 'posts' && e === 'react' && method === 'POST') {
