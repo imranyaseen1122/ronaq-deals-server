@@ -328,6 +328,7 @@ const SCHEMA = [
   `ALTER TABLE chat_channel_posts ADD COLUMN IF NOT EXISTS meta JSONB NOT NULL DEFAULT '{}'::jsonb`,
   `ALTER TABLE chat_channel_followers ADD COLUMN IF NOT EXISTS last_read_at TIMESTAMPTZ`,
   `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS read_receipts BOOLEAN NOT NULL DEFAULT true`,
+  `ALTER TABLE chat_users ADD COLUMN IF NOT EXISTS calls_cleared_at TIMESTAMPTZ`,
   `CREATE TABLE IF NOT EXISTS chat_poll_votes (
      target_id TEXT NOT NULL,
      user_id TEXT NOT NULL REFERENCES chat_users(id) ON DELETE CASCADE,

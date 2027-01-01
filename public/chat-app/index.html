@@ -432,12 +432,15 @@ input.bad{border-color:#b3261e!important}
 header.bar{background:#fff;color:#111b21;padding:10px 14px 6px;align-items:center}
 header.bar .title{font-size:25px;font-weight:500;color:#111b21;letter-spacing:-.3px}
 header.bar img.logoimg{width:34px;height:34px;border-radius:9px}
+#side:not([data-tab="chats"]) header.bar img.logoimg{display:none}
 header.bar .iconbtn svg{fill:#111b21}
 #topRings{display:none;flex:1;justify-content:center;gap:0}
 #topRings .tring{width:42px;height:42px;border-radius:50%;border:2.5px solid #25d366;padding:2px;margin-left:-8px;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700;color:#075e54}
 #topRings .tring img,#topRings .tring video{width:100%;height:100%;object-fit:cover;border-radius:50%}
-#side[data-tab="chats"] header.bar .title{display:none}
-#side[data-tab="chats"] #topRings{display:flex}
+#side[data-tab="chats"] header.bar .title{display:block;font-size:23px;font-weight:700;white-space:nowrap}
+#side[data-tab="chats"] #topRings{display:flex;flex:0 1 auto;justify-content:flex-start;margin-left:10px}
+#side[data-tab="chats"] #topRings .tring{width:34px;height:34px}
+@media(max-width:420px){#side[data-tab="chats"] #topRings{display:none}}
 .searchbox{padding:8px 14px 10px}
 .searchbox input{border-radius:26px;padding:13px 18px 13px 44px;font-size:16px}
 #side:not([data-tab="chats"]) .searchbox{display:none}
@@ -657,6 +660,8 @@ body.dark .smallbtn{background:#0a332c;color:#25d366}
     </form>
 
     <form id="verifyForm" class="hidden mobileOnly" novalidate>
+      <p class="center" style="margin:0 0 4px;font-weight:600">Check your email</p>
+      <p class="center" id="verifyEmail" style="margin:0 0 14px;color:#667781;word-break:break-all"></p>
       <div class="codeboxes" id="codeBoxes"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 1" autocomplete="one-time-code"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 2"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 3"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 4"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 5"><input class="codebox" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Code digit 6"></div>
       <button class="btn bigcreate" type="submit">Verify code</button>
       <p class="center"><button type="button" class="linkbtn" id="resendBtn">Send code again</button></p>
@@ -746,6 +751,8 @@ body.dark .smallbtn{background:#0a332c;color:#25d366}
       </div>
       <div id="contactsSearch"><input type="text" id="peopleSearch" placeholder="Search name or number" autocomplete="off"></div>
       <button class="newgrouprow" id="newGroupBtn"><span class="newgroupava"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 0a4 4 0 1 0-1.5-7.8A6 6 0 0 1 8 11zm8 2c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4zm-10.6.4C3.9 13.9 0 15.2 0 17.5V20h6v-3c0-1.5.5-2.7 1.4-3.6z" transform="translate(0,1)"/></svg></span>New group</button>
+      <button class="newgrouprow" id="newContactBtn"><span class="newgroupava"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z"/></svg></span>New contact</button>
+      <button class="newgrouprow" id="newCommunityBtn"><span class="newgroupava"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 0a4 4 0 1 0-1.5-7.8A6 6 0 0 1 8 11zm8 2c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4zm-10.6.4C3.9 13.9 0 15.2 0 17.5V20h6v-3c0-1.5.5-2.7 1.4-3.6z" transform="translate(0,1)"/></svg></span>New community</button>
       <div class="contactslabel" id="contactsLabel">Contacts on RONAQ Chat</div>
       <div id="contactsList"></div>
       <p class="err" id="sheetErr" style="margin:0;padding:0 14px"></p>
@@ -998,6 +1005,7 @@ $("#signupForm").onsubmit=async e=>{
   const btn=e.target.querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Making account…";
   try{
     pendingEmail=$("#suEmail").value.trim();
+    const ve=$("#verifyEmail");if(ve)ve.textContent=pendingEmail;
     await api("/api/chat/signup",{method:"POST",body:{name:$("#suName").value.trim(),phone:$("#suPhone").value.trim(),email:pendingEmail,password:$("#suPass").value}});
     clearCode();showAuthForm("verifyForm");startResendTimer();
   }catch(err){authErr(err.message);}
@@ -1588,25 +1596,30 @@ async function openChatMenu(){
   try{info=await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/info");}
   catch(e){alert(e.message);return;}
   const isGroup=info.type==="group";
-  openSheet('<h3>'+esc(info.title||"Chat")+badgeHTML(info.verifiedBadge)+'</h3>'+
+  openSheet(
     '<div class="menulist">'+
-    '<button type="button" id="menuInfo">ℹ '+(isGroup?"Group info":"View contact")+'</button>'+
-    '<button type="button" id="menuSearch">🔍 Search in chat</button>'+
-    '<button type="button" id="menuDisappear">⏱ Disappearing messages'+(info.disappearingSeconds?" ("+disappearLabel(info.disappearingSeconds)+")":"")+'</button>'+
-    (isGroup&&info.myRole==="admin"?'<button type="button" id="menuGroupAdmin">👑 Group admin</button>':"")+
-    '<button type="button" id="menuArchive">'+(info.archived?"🗄 Unarchive chat":"🗄 Archive chat")+'</button>'+
-    '<button type="button" id="menuPin">'+(info.pinned?"📌 Unpin chat":"📌 Pin chat")+'</button>'+
-    '<button type="button" id="menuLock">'+(info.locked?"🔓 Unlock chat":"🔒 Lock chat")+'</button>'+
-    '<button type="button" id="menuExport">⬇ Export chat</button>'+
-    '<button type="button" id="menuMute">'+(info.muted?"🔔 Unmute notifications":"🔕 Mute notifications")+'</button>'+
-    '<button type="button" id="menuClear">🧹 Clear chat</button>'+
-    (isGroup?"":'<button type="button" class="danger" id="menuBlock">'+(info.blockedByMe?"🚫 Unblock":"🚫 Block")+'</button>')+
-    '<button type="button" class="danger" id="menuReport">⚠ Report</button>'+
-    '<button type="button" class="danger" id="menuDeleteChat">🗑 Delete chat</button>'+
+    '<button type="button" id="menuInfo">'+(isGroup?"Group info":"View contact")+'</button>'+
+    '<button type="button" id="menuMedia">Media, links and docs</button>'+
+    '<button type="button" id="menuSearch">Search</button>'+
+    '<button type="button" id="menuMute">'+(info.muted?"Unmute notifications":"Mute notifications")+'</button>'+
+    '<button type="button" id="menuDisappear">Disappearing messages'+(info.disappearingSeconds?" ("+disappearLabel(info.disappearingSeconds)+")":"")+'</button>'+
+    '<button type="button" id="menuWallpaper">Wallpaper</button>'+
+    '<button type="button" id="menuPin">'+(info.pinned?"Unpin chat":"Pin chat")+'</button>'+
+    '<button type="button" id="menuArchive">'+(info.archived?"Unarchive chat":"Archive chat")+'</button>'+
+    '<button type="button" id="menuLock">'+(info.locked?"Unlock chat":"Chat lock")+'</button>'+
+    (isGroup&&info.myRole==="admin"?'<button type="button" id="menuGroupAdmin">Group settings</button>':"")+
+    '<div class="seclabel" style="padding-left:8px">More</div>'+
+    (isGroup?"":'<button type="button" class="danger" id="menuBlock">'+(info.blockedByMe?"Unblock":"Block")+'</button>')+
+    '<button type="button" id="menuClear">Clear chat</button>'+
+    '<button type="button" id="menuExport">Export chat</button>'+
+    '<button type="button" class="danger" id="menuReport">Report</button>'+
+    '<button type="button" class="danger" id="menuDeleteChat">Delete chat</button>'+
     '</div><p class="err" id="sheetErr"></p>'+
     '<button class="btn alt" id="menuClose">Close</button>');
   $("#menuClose").onclick=closeSheet;
   $("#menuInfo").onclick=()=>openChatInfo(info);
+  $("#menuMedia").onclick=()=>openChatInfo(info);
+  $("#menuWallpaper").onclick=openChatsSettings;
   $("#menuSearch").onclick=()=>{closeSheet();openChatSearch();};
   $("#menuDisappear").onclick=()=>openDisappearing(info);
   const ga=$("#menuGroupAdmin");if(ga)ga.onclick=()=>openGroupAdmin(info);
@@ -1675,12 +1688,36 @@ function openChatInfo(info){
   const members=isGroup?'<label>Members</label><div class="menulist">'+
     (info.members||[]).map(m=>'<button type="button" disabled style="opacity:1">'+
       avatarHTML(m.name,m.photo,"sm",m.photoVideo)+'<span style="flex:1">'+esc(m.name)+badgeHTML(m.verifiedBadge)+
-      '<br><small style="color:#667781">'+esc(m.phone||"")+(m.role==="admin"?" · Group admin":"")+(m.online?" · online":"")+"</small></span></button>").join("")+"</div>":"";
+      '<br><small style="color:#667781">'+esc(m.phone||"")+(m.role==="admin"?" · Admin":"")+(m.online?" · online":"")+"</small></span></button>").join("")+"</div>":"";
   const media=(messages||[]).filter(m=>m.image&&!m.deleted);
   const gallery=media.length?'<label>Media</label><div class="mediagallery">'+
     media.slice(-9).map(m=>'<img alt="Shared photo" src="'+esc(m.image)+'">').join("")+"</div>":"";
-  openSheet(head+gallery+members+'<button class="btn alt" id="infoClose">Close</button>');
+  const rows='<div class="menulist">'+
+    '<button type="button" id="infoMedia">Media, links and docs'+(media.length?' <span style="color:#667781">('+media.length+')</span>':"")+'</button>'+
+    '<button type="button" id="infoMute">'+(info.muted?"Unmute notifications":"Mute notifications")+'</button>'+
+    '<button type="button" id="infoDisappear">Disappearing messages'+(info.disappearingSeconds?" ("+disappearLabel(info.disappearingSeconds)+")":"")+'</button>'+
+    (isGroup&&info.myRole==="admin"?'<button type="button" id="infoGroupSettings">Group settings</button>':"")+
+    (isGroup?"":'<button type="button" class="danger" id="infoBlock">'+(info.blockedByMe?"Unblock":"Block")+'</button>')+
+    '<button type="button" class="danger" id="infoReport">Report</button>'+
+    '</div><p class="err" id="sheetErr"></p>';
+  openSheet(head+gallery+rows+members+'<button class="btn alt" id="infoClose">Close</button>');
   $("#infoClose").onclick=closeSheet;
+  $("#infoMedia").onclick=()=>{const g=document.querySelector(".mediagallery");if(g)g.scrollIntoView({behavior:"smooth"});else alert("No media in this chat yet.");};
+  $("#infoDisappear").onclick=()=>openDisappearing(info);
+  const igs=$("#infoGroupSettings");if(igs)igs.onclick=()=>openGroupAdmin(info);
+  $("#infoMute").onclick=async()=>{
+    try{const d=await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/mute",{method:"POST",body:{muted:!info.muted}});
+      info.muted=d.muted;current.muted=d.muted;openChatInfo(info);
+    }catch(e){sheetErr(e.message);}
+  };
+  const ib=$("#infoBlock");
+  if(ib)ib.onclick=async()=>{
+    if(!info.blockedByMe&&!confirm("Block this person? You will not be able to chat with each other."))return;
+    try{await api("/api/chat/conversations/"+encodeURIComponent(current.id)+"/block",{method:"POST",body:{blocked:!info.blockedByMe}});
+      info.blockedByMe=!info.blockedByMe;openChatInfo(info);
+    }catch(e){sheetErr(e.message);}
+  };
+  $("#infoReport").onclick=()=>{closeSheet();const mb=$("#chatMenuBtn");if(mb)mb.click();};
 }
 /* ---------- Communities ---------- */
 function myGroups(){return conversations.filter(c=>c.type==="group");}
@@ -1919,17 +1956,17 @@ const REACT_EMOJIS=["❤️","😂","😮","😢","🙏","👍"];
 function openMessageActions(m){
   const mine=me&&String(m.senderId)===String(me.id);
   const myReact=(m.reactions||[]).find(r=>r.mine);
-  openSheet('<h3>Message</h3>'+
+  openSheet(
     (m.deleted?"":'<div class="reactpick">'+REACT_EMOJIS.map(e=>
       '<button type="button" data-react="'+e+'" title="React">'+e+"</button>").join("")+"</div>")+
     '<div class="menulist">'+
-    (m.deleted?"":'<button type="button" id="actReply">↩ Reply</button>')+
-    (mine&&!m.deleted&&m.body&&!(m.meta&&m.meta.kind)?'<button type="button" id="actEdit">✏ Edit</button>':"")+
-    (m.body?'<button type="button" id="actCopy">⧉ Copy</button>':"")+
-    '<button type="button" id="actInfo">ℹ Message info</button>'+
-    (m.deleted?"":'<button type="button" id="actForward">↪ Forward</button>')+
-    (m.deleted?"":'<button type="button" id="actStar">'+(isStarred(current.id,m.id)?"★ Unstar":"☆ Star")+'</button>')+
-    (myReact?'<button type="button" id="actUnreact">Remove my reaction</button>':"")+
+    (m.deleted?"":'<button type="button" id="actReply">Reply</button>')+
+    (m.deleted?"":'<button type="button" id="actForward">Forward</button>')+
+    (m.body?'<button type="button" id="actCopy">Copy</button>':"")+
+    '<button type="button" id="actInfo">Message info</button>'+
+    (m.deleted?"":'<button type="button" id="actStar">'+(isStarred(current.id,m.id)?"Unstar":"Star")+'</button>')+
+    (mine&&!m.deleted&&m.body&&!(m.meta&&m.meta.kind)?'<button type="button" id="actEdit">Edit</button>':"")+
+    (myReact?'<button type="button" id="actUnreact">Remove reaction</button>':"")+
     '<button type="button" class="danger" id="actDelMe">Delete for me</button>'+
     (mine&&!m.deleted?'<button type="button" class="danger" id="actDelAll">Delete for everyone</button>':"")+
     '</div><p class="err" id="sheetErr"></p>'+
@@ -2013,7 +2050,7 @@ function openMessageActions(m){
 }
 function openForward(m){
   const targets=conversations.filter(c=>!current||String(c.id)!==String(current.id));
-  openSheet('<h3>Forward to</h3>'+
+  openSheet('<h3>Forward to…</h3>'+
     (targets.length?'<div class="menulist">'+targets.map(c=>
       '<button type="button" data-fwd="'+esc(c.id)+'">'+avatarHTML(c.title,c.photo,"sm")+"<span>"+esc(c.title||"Chat")+"</span></button>").join("")+"</div>"
       :'<div class="empty">No other chat yet.</div>')+
@@ -2308,6 +2345,8 @@ async function openPeople(){
   $("#contactsPane").classList.add("show");
   pushNav({kind:"contacts",name:"contacts"});
   $("#newGroupBtn").onclick=openGroupCreate;
+  const ncb=$("#newContactBtn");if(ncb)ncb.onclick=openNewContact;
+  const nmb=$("#newCommunityBtn");if(nmb)nmb.onclick=openCreateCommunity;
   const input=$("#peopleSearch");
   if(!input.dataset.bound){
     input.dataset.bound="1";
@@ -2363,9 +2402,35 @@ function renderPeople(users,q){
     row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};
   });
 }
+function openNewContact(){
+  nextSheetScreen={name:"newContact",reopen:()=>openNewContact()};
+  openSheet('<h3>New contact</h3><p class="hint">Write the mobile number. If that person is on RONAQ Chat, save them here.</p>'+
+    '<label>Mobile number</label><input type="tel" id="ncPhone" inputmode="tel" placeholder="03xx xxxxxxx">'+
+    '<div id="ncResult" style="margin-top:10px"></div>'+
+    '<p class="err" id="sheetErr"></p>'+
+    '<button class="btn" id="ncFindBtn">Find</button>'+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#ncFindBtn").onclick=async()=>{
+    const q=$("#ncPhone").value.trim();if(!q)return sheetErr("Write a mobile number.");
+    sheetErr("");
+    try{
+      const d=await api("/api/chat/users?search="+encodeURIComponent(q));
+      const users=d.users||[];const box=$("#ncResult");if(!box)return;
+      box.innerHTML=users.length?users.map(u=>'<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+
+        '<span style="flex:1;min-width:0"><b>'+esc(u.name)+'</b>'+badgeHTML(u.verifiedBadge)+'<br><small style="color:#667781">'+esc(u.phone||"")+'</small></span>'+
+        (u.saved?'<span class="hint">Saved</span>':'<button class="smallbtn" data-ncsave="'+esc(u.id)+'">Save</button>')+'</div>').join("")
+        :'<div class="empty">No person found on RONAQ Chat with this number.</div>';
+      box.querySelectorAll("[data-ncsave]").forEach(b=>b.onclick=async()=>{
+        try{await api("/api/chat/contacts",{method:"POST",body:{userId:b.dataset.ncsave}});
+          b.outerHTML='<span class="hint">Saved ✓</span>';loadPeople();
+        }catch(e){sheetErr(e.message);}
+      });
+    }catch(e){sheetErr(e.message);}
+  };
+}
 async function openGroupCreate(){
   nextSheetScreen={name:"groupCreate",reopen:()=>openGroupCreate()};
-  openSheet('<h3>Make a group</h3><p class="hint">Pick people, then give the group a name.</p>'+
+  openSheet('<h3>New group</h3><p class="hint">Pick people, then give the group a name.</p>'+
     '<label>Group name</label><input type="text" id="groupName" maxlength="60">'+
     '<label>Group photo (optional)</label><input type="file" id="groupPhoto" accept="image/*">'+
     '<label>People</label><div id="groupPeople">Loading…</div><p class="err" id="sheetErr"></p>'+
@@ -2677,16 +2742,16 @@ function privacyOptionsHTML(){
 }
 async function loadUserSettings(){
   const status=$("#settingsStatus"),errEl=$("#settingsErr"),retry=$("#settingsRetryBtn");
-  const controls=["#setLastSeen","#setPhoto","#setStatus","#setNotifications","#saveSettingsBtn"];
+  const controls=["#setLastSeen","#setPhoto","#setStatus","#setNotifications","#setReadReceipts"];
   try{
     const d=await api("/api/chat/settings");
     userSettings=d.settings||{};
-    const lastSeen=$("#setLastSeen"),photo=$("#setPhoto"),statusSel=$("#setStatus"),notif=$("#setNotifications");
-    if(!lastSeen)return;
-    if(["everyone","contacts","nobody"].includes(userSettings.privacyLastSeen))lastSeen.value=userSettings.privacyLastSeen;
-    if(["everyone","contacts","nobody"].includes(userSettings.privacyPhoto))photo.value=userSettings.privacyPhoto;
-    if(["everyone","contacts","nobody"].includes(userSettings.privacyStatus))statusSel.value=userSettings.privacyStatus;
-    notif.checked=userSettings.notifications===true||userSettings.notifications===1||userSettings.notifications==="1"||userSettings.notifications==="on"||userSettings.notifications==="true";
+    const lastSeen=$("#setLastSeen"),photo=$("#setPhoto"),statusSel=$("#setStatus"),notif=$("#setNotifications"),rr=$("#setReadReceipts");
+    if(lastSeen&&["everyone","contacts","nobody"].includes(userSettings.privacyLastSeen))lastSeen.value=userSettings.privacyLastSeen;
+    if(photo&&["everyone","contacts","nobody"].includes(userSettings.privacyPhoto))photo.value=userSettings.privacyPhoto;
+    if(statusSel&&["everyone","contacts","nobody"].includes(userSettings.privacyStatus))statusSel.value=userSettings.privacyStatus;
+    if(notif)notif.checked=userSettings.notifications===true||userSettings.notifications===1||userSettings.notifications==="1"||userSettings.notifications==="on"||userSettings.notifications==="true";
+    if(rr)rr.checked=userSettings.readReceipts!==false;
     controls.forEach(sel=>{const el=$(sel);if(el)el.disabled=false;});
     if(status)status.textContent="";
     if(errEl)errEl.textContent="";
@@ -2739,12 +2804,16 @@ function openSettings(){
     '<span class="pabout" style="color:#008069;font-weight:600">Tap to edit profile</span></button>'+
     '<div class="setmenu">'+
     (me.isAdmin?row("setRowAdmin","👑","Admin","People, chats and app settings"):"")+
-    row("setRowLinked","💻","Linked devices","QR code and linked computers")+
-    row("setRowAccount","🔒","Account","Number, email and password")+
-    row("setRowPrivacy","🛡","Privacy","Last seen, photo and status")+
-    row("setRowNotif","🔔","Notifications","Message notifications")+
-    row("setRowChats","💬","Chats","Enter to send and more")+
+    row("setRowLinked","💻","Linked devices","Use RONAQ Chat on other devices")+
+    row("setRowAccount","🔑","Account","Security notifications, change number")+
+    row("setRowPrivacy","🔒","Privacy","Blocked contacts, disappearing messages")+
+    row("setRowAvatar","😊","Avatar","Create, edit, profile photo")+
+    row("setRowLists","📋","Lists","Broadcast lists")+
+    row("setRowChats","💬","Chats","Theme, wallpapers, chat history")+
+    row("setRowNotif","🔔","Notifications","Message, group and call tones")+
+    row("setRowStorage","💾","Storage and data","Saved chats on this device")+
     row("setRowHelp","❓","Help","Ask RONAQ AI")+
+    row("setRowInvite","👥","Invite a friend","Share RONAQ Chat")+
     row("setRowSwitch","⇄","Switch account","Log out and use another account")+
     '</div>'+
     '<p class="hint" id="settingsBrandHint" style="text-align:center;margin-top:16px">RONAQ Chat</p>'+
@@ -2764,7 +2833,11 @@ function openSettings(){
   $("#setRowLinked").onclick=openLinkedDevices;
   $("#setRowAccount").onclick=openAccountSettings;
   $("#setRowPrivacy").onclick=openPrivacySettings;
-  $("#setRowNotif").onclick=openPrivacySettings;
+  $("#setRowAvatar").onclick=openProfile;
+  $("#setRowLists").onclick=openBroadcast;
+  $("#setRowNotif").onclick=openNotificationsSettings;
+  $("#setRowStorage").onclick=openStorageSettings;
+  $("#setRowInvite").onclick=inviteFriend;
   $("#setRowChats").onclick=openChatsSettings;
   $("#setRowHelp").onclick=()=>openAssistant(true);
   $("#setRowSwitch").onclick=openSwitchAccount;
@@ -2779,7 +2852,8 @@ function openProfile(){
     '<span class="pabout">'+esc(me.phone||"")+"</span></div>"+
     '<label>Name</label><input type="text" id="pfName" value="'+esc(me.name||"")+'">'+
     '<label>About</label><input type="text" id="pfAbout" value="'+esc(me.about||"")+'" placeholder="Hello! I am using RONAQ Chat">'+
-    '<label>New photo</label><input type="file" id="pfPhoto" accept="image/*">'+
+    '<label>Phone</label><input type="text" value="'+esc(me.phone||"")+'" disabled>'+
+    '<label>Profile photo</label><input type="file" id="pfPhoto" accept="image/*">'+
     '<p class="hint">Pick a photo and it applies by itself.</p>'+
     '<label>Moving profile picture</label><input type="file" id="pfVideo" accept="video/mp4,video/webm,image/gif,.mp4,.webm,.gif">'+
     '<p class="hint">Short video up to 10 seconds and 2 MB, or a GIF under 500 KB. Pick it and it applies by itself — it plays silently in your profile picture.</p>'+
@@ -2828,48 +2902,112 @@ function openProfile(){
 }
 function openPrivacySettings(){
   nextSheetScreen={name:"privacySettings",reopen:()=>openPrivacySettings()};
+  const selRow=(id,label)=>'<label>'+label+'</label><select id="'+id+'" disabled>'+privacyOptionsHTML()+'</select>';
   openSheet('<h3>Privacy</h3>'+
     '<p class="hint" id="settingsStatus">Loading settings…</p>'+
-    '<label>Last seen</label><select id="setLastSeen" disabled>'+privacyOptionsHTML()+'</select>'+
-    '<label>Profile photo</label><select id="setPhoto" disabled>'+privacyOptionsHTML()+'</select>'+
-    '<label>Status</label><select id="setStatus" disabled>'+privacyOptionsHTML()+'</select>'+
-    '<div class="settings-sec"><h3>Notifications</h3>'+
-    '<div class="setrow"><span class="grow"><span class="setname">Notifications</span>'+
-    '<span class="sethint" style="display:block">Show notifications for new messages.</span></span>'+
-    '<input type="checkbox" id="setNotifications" disabled aria-label="Notifications"></div></div>'+
+    selRow("setLastSeen","Last seen and online")+
+    selRow("setPhoto","Profile photo")+
+    selRow("setStatus","Status")+
+    '<div class="setrow"><span class="grow"><span class="setname">Read receipts</span>'+
+    '<span class="sethint" style="display:block">Blue ticks when people read your messages. If off, you also will not see theirs.</span></span>'+
+    '<input type="checkbox" id="setReadReceipts" aria-label="Read receipts" checked disabled></div>'+
+    '<div class="menulist">'+
+    '<button type="button" id="privBlocked">Blocked contacts</button>'+
+    '<button type="button" id="privDisappearing">Disappearing messages</button>'+
+    '<button type="button" id="privChatLock">Chat lock</button>'+
+    '</div>'+
     '<p class="err" id="settingsErr"></p><p class="okmsg" id="settingsOk"></p>'+
-    '<button class="btn alt hidden" id="settingsRetryBtn">Load settings again</button>'+
-    '<button class="btn" id="saveSettingsBtn" disabled>Save privacy and notifications</button>'+
     '<button class="btn alt" onclick="closeSheet()">Close</button>');
-  $("#settingsRetryBtn").onclick=()=>{
-    $("#settingsStatus").textContent="Loading settings…";
-    $("#settingsErr").textContent="";
-    $("#settingsRetryBtn").classList.add("hidden");
-    loadUserSettings();
+  const save=async body=>{
+    try{const d=await api("/api/chat/settings",{method:"POST",body:body});
+      userSettings=(d&&d.settings)||Object.assign({},userSettings,body);
+      const ok=$("#settingsOk");if(ok)ok.textContent="Saved ✓";
+    }catch(e){const er=$("#settingsErr");if(er)er.textContent="Settings were not saved. "+e.message;}
   };
-  $("#saveSettingsBtn").onclick=async()=>{
-    const btn=$("#saveSettingsBtn");
-    btn.disabled=true;$("#settingsErr").textContent="";$("#settingsOk").textContent="";
-    const body={
-      privacyLastSeen:$("#setLastSeen").value,
-      privacyPhoto:$("#setPhoto").value,
-      privacyStatus:$("#setStatus").value,
-      notifications:$("#setNotifications").checked
-    };
-    try{
-      const d=await api("/api/chat/settings",{method:"POST",body:body});
-      userSettings=(d&&d.settings)||body;
-      const okEl=$("#settingsOk");if(okEl)okEl.textContent="Settings saved ✓";
-    }catch(e){const errEl=$("#settingsErr");if(errEl)errEl.textContent="Settings were not saved. "+e.message;}
-    btn.disabled=false;
+  $("#setLastSeen").onchange=e=>save({privacyLastSeen:e.target.value});
+  $("#setPhoto").onchange=e=>save({privacyPhoto:e.target.value});
+  $("#setStatus").onchange=e=>save({privacyStatus:e.target.value});
+  $("#setReadReceipts").onchange=e=>save({readReceipts:!!e.target.checked});
+  $("#privBlocked").onclick=openBlockedContacts;
+  $("#privDisappearing").onclick=()=>{
+    openSheet('<h3>Disappearing messages</h3><p class="hint">Open a chat, tap ⋮ and choose Disappearing messages to set it for that chat.</p>'+
+      '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  };
+  $("#privChatLock").onclick=()=>{
+    openSheet('<h3>Chat lock</h3><p class="hint">Press and hold a chat in the chat list and choose Chat lock. Locked chats open with your 4-digit PIN on this device.</p>'+
+      '<button class="btn alt" onclick="closeSheet()">Close</button>');
   };
   loadUserSettings();
+}
+async function openBlockedContacts(){
+  nextSheetScreen={name:"blockedContacts",reopen:()=>openBlockedContacts()};
+  openSheet('<h3>Blocked contacts</h3><div id="blockedList">Loading…</div>'+
+    '<p class="err" id="sheetErr"></p><button class="btn alt" onclick="closeSheet()">Close</button>');
+  try{
+    const d=await api("/api/chat/blocked");
+    const list=d.blocked||[];const box=$("#blockedList");if(!box)return;
+    box.innerHTML=list.length?list.map(u=>'<div class="checkrow">'+avatarHTML(u.name,u.photo,"sm",u.photoVideo)+
+      '<span style="flex:1;min-width:0"><b>'+esc(u.name)+'</b>'+badgeHTML(u.verifiedBadge)+'<br><small style="color:#667781">'+esc(u.phone||"")+'</small></span>'+
+      '<button class="smallbtn" data-unblock="'+esc(u.id)+'">Unblock</button></div>').join("")
+      :'<div class="empty">No blocked contacts.</div>';
+    box.querySelectorAll("[data-unblock]").forEach(b=>b.onclick=async()=>{
+      try{await api("/api/chat/blocked",{method:"POST",body:{userId:b.dataset.unblock,blocked:false}});openBlockedContacts();}
+      catch(e){sheetErr(e.message);}
+    });
+  }catch(e){sheetErr(e.message);}
+}
+function openNotificationsSettings(){
+  nextSheetScreen={name:"notificationsSettings",reopen:()=>openNotificationsSettings()};
+  openSheet('<h3>Notifications</h3>'+
+    '<p class="hint" id="settingsStatus">Loading settings…</p>'+
+    '<div class="setrow"><span class="grow"><span class="setname">Message notifications</span>'+
+    '<span class="sethint" style="display:block">Show notifications for new messages while the app is open.</span></span>'+
+    '<input type="checkbox" id="setNotifications" disabled aria-label="Message notifications"></div>'+
+    '<p class="hint">When the app is fully closed, notifications do not come yet.</p>'+
+    '<p class="err" id="settingsErr"></p><p class="okmsg" id="settingsOk"></p>'+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#setNotifications").onchange=async e=>{
+    try{const d=await api("/api/chat/settings",{method:"POST",body:{notifications:!!e.target.checked}});
+      userSettings=(d&&d.settings)||userSettings;
+      const ok=$("#settingsOk");if(ok)ok.textContent="Saved ✓";
+    }catch(err){const er=$("#settingsErr");if(er)er.textContent=err.message;e.target.checked=!e.target.checked;}
+  };
+  loadUserSettings();
+}
+function openStorageSettings(){
+  nextSheetScreen={name:"storageSettings",reopen:()=>openStorageSettings()};
+  const cache=localStorage.getItem("rc_cache_v1")||"";
+  const kb=Math.round(cache.length/1024);
+  openSheet('<h3>Storage and data</h3>'+
+    '<div class="menulist">'+
+    '<button type="button" id="storageManage">Manage storage <span style="color:#667781">('+kb+' KB saved chats)</span></button>'+
+    '</div>'+
+    '<p class="hint">Saved chats let you open the app without internet. Clearing them does not delete chats from the server.</p>'+
+    '<p class="okmsg" id="settingsOk"></p>'+
+    '<button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#storageManage").onclick=()=>{
+    if(!confirm("Clear saved chats on this device?"))return;
+    localStorage.removeItem("rc_cache_v1");
+    const ok=$("#settingsOk");if(ok)ok.textContent="Saved chats cleared ✓";
+  };
+}
+async function inviteFriend(){
+  const url=location.origin+location.pathname;
+  const text="Chat with me on RONAQ Chat: "+url;
+  try{
+    if(navigator.share){await navigator.share({title:"RONAQ Chat",text:text,url:url});return;}
+    throw new Error("no share");
+  }catch(e){
+    try{await navigator.clipboard.writeText(text);alert("Invite link copied ✓");}
+    catch(_){alert(text);}
+  }
 }
 function openAccountSettings(){
   nextSheetScreen={name:"accountSettings",reopen:()=>openAccountSettings()};
   openSheet('<h3>Account</h3>'+
-    '<label>Mobile number</label><input type="text" value="'+esc(me.phone||"")+'" disabled>'+
     '<label>Email</label><input type="text" value="'+esc(me.email||"")+'" disabled>'+
+    '<label>Change number</label><input type="text" value="'+esc(me.phone||"")+'" disabled>'+
+    '<p class="hint">Your number stays the same on this account.</p>'+
     '<h4 style="margin:16px 0 6px">Change password</h4>'+
     '<label>Old password</label><input type="password" id="oldPass" autocomplete="current-password">'+
     '<label>New password</label><input type="password" id="newPass" autocomplete="new-password">'+
@@ -2890,12 +3028,9 @@ function openChatsSettings(){
   const wall=localStorage.getItem("rc_wallpaper")||"default";
   openSheet('<h3>Chats</h3>'+
     '<label>Theme</label><select id="setTheme"><option value="light"'+(theme==="light"?" selected":"")+'>Light</option><option value="dark"'+(theme==="dark"?" selected":"")+'>Dark</option></select>'+
-    '<label>Chat wallpaper</label><div class="wallswatches" id="wallSwatches">'+
+    '<label>Wallpaper</label><div class="wallswatches" id="wallSwatches">'+
     [["default","#ece5dd"],["plain","#f0f2f5"],["green","#d9f5e3"],["blue","#dceefb"],["pink","#fde7f1"],["sand","#f3e5c8"]]
       .map(w=>'<button type="button" data-wall="'+w[0]+'" title="'+w[0]+'" style="background:'+w[1]+'" class="'+(wall===w[0]?"on":"")+'"></button>').join("")+"</div>"+
-    '<div class="setrow"><span class="grow"><span class="setname">Read receipts</span>'+
-    '<span class="sethint" style="display:block">Blue ticks when people read your messages. If off, you also will not see theirs.</span></span>'+
-    '<input type="checkbox" id="setReadReceipts" aria-label="Read receipts" checked></div>'+
     '<p class="hint">New messages are checked every few seconds.</p>'+
     '<div class="setrow"><span class="grow"><span class="setname">Enter to send</span>'+
     '<span class="sethint" style="display:block">On: Enter sends the message. Off: Enter makes a new line. This is saved on this device only.</span></span>'+
@@ -2910,13 +3045,6 @@ function openChatsSettings(){
     localStorage.setItem("rc_wallpaper",b.dataset.wall);applyThemeWallpaper();
     document.querySelectorAll("[data-wall]").forEach(x=>x.classList.toggle("on",x===b));
   });
-  api("/api/chat/settings").then(d=>{
-    const el=$("#setReadReceipts");if(el&&d.settings)el.checked=d.settings.readReceipts!==false;
-  }).catch(()=>{});
-  $("#setReadReceipts").onchange=async e=>{
-    try{await api("/api/chat/settings",{method:"POST",body:{readReceipts:!!e.target.checked}});}
-    catch(err){alert(err.message);e.target.checked=!e.target.checked;}
-  };
 }
 function openLinkedDevices(){
   nextSheetScreen={name:"linkedDevices",reopen:()=>openLinkedDevices()};
@@ -3285,7 +3413,7 @@ async function openStarred(){
 }
 async function openBroadcast(){
   nextSheetScreen={name:"broadcast",reopen:()=>openBroadcast()};
-  openSheet('<h3>Broadcast list</h3><p class="hint">Pick people and write one message. Each person gets it in their own chat with you.</p><div id="bcPeople">Loading…</div>'+
+  openSheet('<h3>Broadcast lists</h3><p class="hint">Pick people and write one message. Each person gets it in their own chat with you.</p><div id="bcPeople">Loading…</div>'+
     '<label>Message</label><textarea id="bcMsg" rows="3" maxlength="2000" placeholder="Write your message"></textarea>'+
     '<p class="err" id="sheetErr"></p><p class="okmsg" id="sheetOk"></p>'+
     '<button class="btn" id="bcSendBtn">Send to picked people</button><button class="btn alt" onclick="closeSheet()">Close</button>');
@@ -3374,18 +3502,47 @@ async function markAllRead(){
 }
 function openChatsMenu(){
   nextSheetScreen={name:"chatsMenu",reopen:()=>openChatsMenu()};
-  const item=(id,icon,label)=>'<button type="button" id="'+id+'"><span class="sic">'+icon+'</span><span class="grow">'+label+"</span></button>";
-  openSheet('<h3>Menu</h3><div class="setmenu">'+
-    item("menuNewGroup","👥","New group")+
-    item("menuNewCommunity","🏘","New community")+
-    item("menuBroadcast","📣","Broadcast lists")+
-    item("menuLinked","💻","Linked devices")+
-    item("menuStarred","★","Starred")+
-    item("menuReadAll","✓✓","Read all")+
-    item("menuStatusPrivacy","⭕","Status privacy")+
-    item("menuEvents","📅","Events")+
-    item("menuSettings","⚙","Settings")+
-    item("menuSwitch","⇄","Switch account")+
+  const item=(id,label)=>'<button type="button" id="'+id+'"><span class="grow">'+label+"</span></button>";
+  if(tab==="updates"){
+    openSheet('<div class="setmenu">'+
+      item("menuStatusPrivacy","Status privacy")+
+      item("menuSettings","Settings")+
+      '</div><button class="btn alt" onclick="closeSheet()">Close</button>');
+    $("#menuStatusPrivacy").onclick=openStatusPrivacy;
+    $("#menuSettings").onclick=openSettings;
+    return;
+  }
+  if(tab==="communities"){
+    openSheet('<div class="setmenu">'+
+      item("menuSettings","Settings")+
+      '</div><button class="btn alt" onclick="closeSheet()">Close</button>');
+    $("#menuSettings").onclick=openSettings;
+    return;
+  }
+  if(tab==="calls"){
+    openSheet('<div class="setmenu">'+
+      item("menuClearCalls","Clear call log")+
+      item("menuSettings","Settings")+
+      '</div><button class="btn alt" onclick="closeSheet()">Close</button>');
+    $("#menuClearCalls").onclick=async()=>{
+      if(!confirm("Clear call log?"))return;
+      try{await api("/api/chat/calls/clear",{method:"POST",body:{}});closeSheet();calls=[];renderList();}
+      catch(e){alert(e.message);}
+    };
+    $("#menuSettings").onclick=openSettings;
+    return;
+  }
+  openSheet('<div class="setmenu">'+
+    item("menuNewGroup","New group")+
+    item("menuNewCommunity","New community")+
+    item("menuBroadcast","Broadcast lists")+
+    item("menuLinked","Linked devices")+
+    item("menuStarred","Starred")+
+    item("menuReadAll","Read all")+
+    item("menuStatusPrivacy","Status privacy")+
+    item("menuEvents","Events")+
+    item("menuSettings","Settings")+
+    item("menuSwitch","Switch account")+
     '</div><button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#menuNewGroup").onclick=openGroupCreate;
   $("#menuNewCommunity").onclick=openCreateCommunity;
@@ -3648,18 +3805,25 @@ function bindChatLongPress(wrap){
   });
 }
 function openChatRowMenu(c){
-  openSheet('<h3>'+esc(c.title||"Chat")+badgeHTML(c.verifiedBadge)+"</h3>"+
+  openSheet(
     '<div class="menulist">'+
-    '<button type="button" id="rowArchive">🗄 '+(c.archived?"Unarchive":"Archive")+"</button>"+
-    '<button type="button" id="rowPin">📌 '+(c.pinned?"Unpin":"Pin")+"</button>"+
-    '<button type="button" id="rowMute">'+(c.muted?"🔔 Unmute":"🔕 Mute")+"</button>"+
-    '<button type="button" id="rowLock">'+(c.locked?"🔓 Unlock chat":"🔒 Lock chat")+"</button>"+
-    '<button type="button" class="danger" id="rowDelete">🗑 Delete chat</button>'+
+    '<button type="button" id="rowArchive">'+(c.archived?"Unarchive chat":"Archive chat")+"</button>"+
+    '<button type="button" id="rowMute">'+(c.muted?"Unmute notifications":"Mute notifications")+"</button>"+
+    '<button type="button" class="danger" id="rowDelete">Delete chat</button>'+
+    '<button type="button" id="rowPin">'+(c.pinned?"Unpin chat":"Pin chat")+"</button>"+
+    '<button type="button" id="rowUnread">Mark as unread</button>'+
+    '<button type="button" id="rowLock">'+(c.locked?"Unlock chat":"Chat lock")+"</button>"+
     '</div><button class="btn alt" onclick="closeSheet()">Close</button>');
   $("#rowArchive").onclick=()=>setChatPref(c,{archived:!c.archived});
   $("#rowPin").onclick=()=>setChatPref(c,{pinned:!c.pinned});
   $("#rowMute").onclick=()=>setChatPref(c,{muted:!c.muted});
   $("#rowLock").onclick=()=>toggleChatLock(c,c);
+  $("#rowUnread").onclick=async()=>{
+    try{
+      await api("/api/chat/conversations/"+encodeURIComponent(c.id)+"/unread",{method:"POST",body:{}});
+      closeSheet();await loadConversations(true);
+    }catch(e){alert(e.message);}
+  };
   $("#rowDelete").onclick=async()=>{
     if(!confirm("Delete this chat? A new message will bring it back."))return;
     try{
@@ -3671,18 +3835,26 @@ function openChatRowMenu(c){
 function openAttachMenu(){
   if(!current)return;
   const item=(id,icon,label)=>'<button type="button" id="'+id+'"><span style="font-size:22px;width:34px;text-align:center">'+icon+'</span><span style="flex:1">'+label+"</span></button>";
-  openSheet('<h3>Send</h3><div class="menulist">'+
-    item("attPhoto","🖼","Photo")+
-    item("attViewOnce","📷","View once photo")+
+  openSheet('<div class="menulist">'+
     item("attDoc","📄","Document")+
+    item("attCamera","📷","Camera")+
+    item("attPhoto","🖼","Gallery")+
+    item("attViewOnce","👁","View once photo")+
     item("attLocation","📍","Location")+
-    item("attPoll","📊","Poll")+
     item("attContact","👤","Contact")+
+    item("attPoll","📊","Poll")+
     item("attSticker","😀","Sticker")+
     '</div><button class="btn alt" onclick="closeSheet()">Close</button>');
+  $("#attDoc").onclick=()=>{closeSheetRaw();$("#docInput").click();};
+  $("#attCamera").onclick=()=>{
+    closeSheetRaw();pendingViewOnce=false;
+    const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.setAttribute("capture","environment");
+    inp.onchange=()=>{const f=inp.files[0];if(!f)return;
+      const dt=new DataTransfer();dt.items.add(f);const pi=$("#photoInput");pi.files=dt.files;pi.dispatchEvent(new Event("change"));};
+    inp.click();
+  };
   $("#attPhoto").onclick=()=>{closeSheetRaw();pendingViewOnce=false;$("#photoInput").click();};
   $("#attViewOnce").onclick=()=>{closeSheetRaw();pendingViewOnce=true;$("#photoInput").click();};
-  $("#attDoc").onclick=()=>{closeSheetRaw();$("#docInput").click();};
   $("#attLocation").onclick=sendLocation;
   $("#attPoll").onclick=()=>openPollCreate(async meta=>{await sendMessage("",null,{meta:meta});});
   $("#attContact").onclick=openContactShare;
@@ -3817,7 +3989,7 @@ function openDisappearing(info){
   });
 }
 async function openGroupAdmin(info){
-  openSheet('<h3>Group admin</h3>'+
+  openSheet('<h3>Group settings</h3>'+
     '<label>Group name</label><input type="text" id="gaName" maxlength="80" value="'+esc(info.title||"")+'">'+
     '<label>Group photo</label><input type="file" id="gaPhoto" accept="image/*">'+
     '<button class="btn" id="gaSave">Save name / photo</button>'+

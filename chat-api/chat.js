@@ -1294,6 +1294,41 @@ async function toggleStarred(me, body) {
   }
   return { status: 200, body: { ok: true, starred: !!body.starred } };
 }
+async function listBlocked(me) {
+  const rows = (await L.q(
+    `SELECT u.id, u.name, u.phone, u.photo, u.photo_video, u.email, u.badge_verified
+     FROM chat_blocks b JOIN chat_users u ON u.id=b.blocked_id
+     WHERE b.blocker_id=$1 ORDER BY u.name`, [me.id])).rows;
+  return { status: 200, body: { blocked: rows.map((r) => ({
+    id: r.id, name: r.name, phone: r.phone, photo: r.photo || null,
+    photoVideo: r.photo_video || null,
+    verifiedBadge: badgeOf(r.email, r.badge_verified),
+  })) } };
+}
+async function setBlocked(me, body) {
+  const userId = String(body.userId || '');
+  if (!userId || userId === me.id) throw L.httpError(400, 'Sahi user chunein.');
+  if (body.blocked) {
+    await L.q('INSERT INTO chat_blocks (blocker_id, blocked_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [me.id, userId]);
+  } else {
+    await L.q('DELETE FROM chat_blocks WHERE blocker_id=$1 AND blocked_id=$2', [me.id, userId]);
+  }
+  return { status: 200, body: { ok: true, blocked: !!body.blocked } };
+}
+async function markUnread(me, convId) {
+  await memberRow(me, convId);
+  // WhatsApp-style: only the latest message counts as unread.
+  await L.q(
+    `UPDATE chat_members SET last_read_at=COALESCE(
+       (SELECT created_at FROM chat_messages WHERE conversation_id=$1
+        ORDER BY created_at DESC OFFSET 1 LIMIT 1), 'epoch'::timestamptz)
+     WHERE conversation_id=$1 AND user_id=$2`, [convId, me.id]);
+  return { status: 200, body: { ok: true } };
+}
+async function clearCallLog(me) {
+  await L.q('UPDATE chat_users SET calls_cleared_at=now() WHERE id=$1', [me.id]);
+  return { status: 200, body: { ok: true } };
+}
 async function listStarred(me) {
   const rows = (await L.q(
     `SELECT st.message_id, st.conversation_id, msg.body, msg.image, msg.audio, msg.meta, msg.created_at,
@@ -1721,7 +1756,8 @@ async function listCalls(me) {
      FROM chat_calls c
      JOIN chat_users cu ON cu.id=c.caller_id
      JOIN chat_users eu ON eu.id=c.callee_id
-     WHERE c.caller_id=$1 OR c.callee_id=$1
+     WHERE (c.caller_id=$1 OR c.callee_id=$1)
+       AND c.started_at > COALESCE((SELECT calls_cleared_at FROM chat_users WHERE id=$1), '-infinity'::timestamptz)
      ORDER BY c.started_at DESC LIMIT 50`, [me.id])).rows;
   return {
     status: 200,
@@ -2766,6 +2802,16 @@ module.exports = async function handler(req, res) {
         result = await groupInvite(me, b, await readBody(req).catch(() => ({})));
       } else if (a === 'groups' && b === 'join' && segments.length === 2 && method === 'POST') {
         result = await joinByInvite(me, await readBody(req));
+      } else if (a === 'blocked' && segments.length === 1 && method === 'GET') {
+        result = await listBlocked(me);
+      } else if (a === 'blocked' && segments.length === 1 && method === 'POST') {
+        result = await setBlocked(me, await readBody(req));
+      } else if (a === 'conversations' && segments.length === 3 && c === 'unread' && method === 'POST') {
+        await readBody(req).catch(() => ({}));
+        result = await markUnread(me, b);
+      } else if (a === 'calls' && b === 'clear' && segments.length === 2 && method === 'POST') {
+        await readBody(req).catch(() => ({}));
+        result = await clearCallLog(me);
       } else if (a === 'starred' && segments.length === 1 && method === 'GET') {
         result = await listStarred(me);
       } else if (a === 'starred' && segments.length === 1 && method === 'POST') {
