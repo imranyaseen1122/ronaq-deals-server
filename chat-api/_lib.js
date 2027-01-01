@@ -457,13 +457,14 @@ function secretMatches(secret, storedHash) {
 /* ---------------- email ----------------
  * Direct server-side sending in the same request (target: code in the
  * inbox within seconds), falling back to the queue + automatic hook.
- * Order: Resend HTTP API -> Brevo HTTP API -> SMTP (Gmail app password
+ * Order: Mailjet HTTP API -> Resend HTTP API -> Brevo HTTP API -> SMTP (Gmail app password
  * via GMAIL_SMTP_USER/GMAIL_SMTP_PASS, or generic SMTP_*) -> queue.
  * Secrets come only from hosting env vars, never hardcoded.
  * Returns { sent:true } or { queued:true }.
  */
 function directEmailConfigured() {
   return !!(
+    (process.env.MAILJET_API_KEY && process.env.MAILJET_SECRET_KEY && process.env.CHAT_FROM_EMAIL) ||
     (process.env.RESEND_API_KEY && process.env.CHAT_FROM_EMAIL) ||
     (process.env.BREVO_API_KEY && process.env.CHAT_FROM_EMAIL) ||
     (process.env.GMAIL_SMTP_USER && process.env.GMAIL_SMTP_PASS) ||
@@ -473,6 +474,33 @@ async function sendEmail(to, subject, text) {
   const from = String(process.env.CHAT_FROM_EMAIL || '').trim();
   const brevoKey = String(process.env.BREVO_API_KEY || '').trim();
   const resendKey = String(process.env.RESEND_API_KEY || '').trim();
+
+  const mailjetKey = String(process.env.MAILJET_API_KEY || '').trim();
+  const mailjetSecret = String(process.env.MAILJET_SECRET_KEY || '').trim();
+  if (mailjetKey && mailjetSecret && from && typeof fetch === 'function') {
+    try {
+      const r = await fetch('https://api.mailjet.com/v3.1/send', {
+        method: 'POST',
+        signal: AbortSignal.timeout(4000),
+        headers: {
+          Authorization: 'Basic ' + Buffer.from(mailjetKey + ':' + mailjetSecret).toString('base64'),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ Messages: [{
+          From: { Email: from, Name: 'RONAQ Chat' },
+          To: [{ Email: to }],
+          Subject: subject,
+          TextPart: text,
+        }] }),
+      });
+      if (r.ok) return { sent: true };
+      const detail = await r.text().catch(() => '');
+      throw new Error('Mailjet HTTP ' + r.status + ' ' + detail.slice(0, 200));
+    } catch (err) {
+      await queueEmail(to, subject, text, err.message);
+      return { queued: true, providerError: true };
+    }
+  }
 
   if (resendKey && from && typeof fetch === 'function') {
     try {
